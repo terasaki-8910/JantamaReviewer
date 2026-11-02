@@ -289,14 +289,24 @@ function AnsweringForm({ decision, quiz, pickedTile, options, calledFrom, dora }
 
 // ---- 答え合わせのあと ----
 
-/** 解き直しの結果（正解か・次の予定）。 */
+/** 出題の答え合わせで、次の予定の理由。保存してあった答えを開いたときは、理由を出さない（前の決まりで予定を立てた答えがあるため）。 */
+function quizWhy(verdict: NonNullable<QuizAnswer['verdict']>): string | null {
+  if (!verdict.fresh) return null;
+  if (!verdict.correct) return verdict.requeued ? '間違えたので、この回の最後にもう一度出します' : '間違えたので、1日後に出します';
+  if (verdict.reselected) return '答えを選び直したので、1日後に出します';
+  if (verdict.intervalDays > 1) return 'AI の1位と同じ手を一発で答えたので、1日を飛ばします';
+  return '正解ですが AI の1位ではないので、1日後に出します';
+}
+
+/** 答え合わせの結果（正解か・次の予定）。 */
 function Verdict({ decision, quiz, model, threshold }: { decision: Decision; quiz: QuizAnswer; model: RevealModel; threshold: number }) {
   const verdict = quiz.verdict;
   if (verdict === null || quiz.choice === null) return null;
   const what = choiceText(decision, quiz.choice);
   const previous = verdict.previousDays ?? 1;
-  let why: string;
-  if (!verdict.correct) why = '間違えたので、間隔を 1日に戻します';
+  let why: string | null;
+  if (quiz.row?.mode === 'quiz') why = quizWhy(verdict);
+  else if (!verdict.correct) why = verdict.requeued ? '間違えたので、間隔を 1日に戻し、この回の最後にもう一度出します' : '間違えたので、間隔を 1日に戻します';
   else if (verdict.reselected) why = `答えを選び直したので、間隔は伸ばしません（${previous}日のまま）`;
   else why = `間隔 ${previous}日 → ${verdict.intervalDays}日`;
   const percent = Math.round(threshold * 1000) / 10;
@@ -312,12 +322,20 @@ function Verdict({ decision, quiz, model, threshold }: { decision: Decision; qui
           <span className="v-rule">{percent}%以上なら正解</span>
         </span>
       </p>
-      <div className="v-next">
-        <p className="v-line">
-          次の解き直し <b>{verdict.intervalDays}日後</b>（{formatMonthDay(verdict.dueDate)}）
-        </p>
-        <p className="v-why">{why}</p>
-      </div>
+      {verdict.practice ? (
+        <div className="v-next">
+          <p className="v-why">
+            {verdict.correct ? 'もう一度の問題から外します。' : 'このあと、もう一度出します。'}この答えは記録せず、次の解き直しの日も変わりません
+          </p>
+        </div>
+      ) : (
+        <div className="v-next">
+          <p className="v-line">
+            次の解き直し <b>{verdict.intervalDays}日後</b>（{formatMonthDay(verdict.dueDate)}）
+          </p>
+          {why !== null && <p className="v-why">{why}</p>}
+        </div>
+      )}
     </div>
   );
 }
@@ -387,7 +405,7 @@ interface RevealProps extends AnswerPanelProps {
   focusOnMount: boolean;
 }
 
-function Reveal({ decision, mode, quiz, model, row, dora, threshold, nextLabel, onNext, focusOnMount, memoShown, above, shots, resolve, past = false }: RevealProps) {
+function Reveal({ decision, quiz, model, row, dora, threshold, nextLabel, onNext, focusOnMount, memoShown, above, shots, resolve, past = false }: RevealProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (focusOnMount) headingRef.current?.focus({ preventScroll: true });
@@ -423,7 +441,7 @@ function Reveal({ decision, mode, quiz, model, row, dora, threshold, nextLabel, 
         {shots}
         {above}
         <div className="only-revealed q-review" id="review">
-      {mode === 'review' && <Verdict decision={decision} quiz={quiz} model={model} threshold={threshold} />}
+      <Verdict decision={decision} quiz={quiz} model={model} threshold={threshold} />
       <div className="q-sec">
         <h2 className="sec-title sr-only" id="reveal-h" tabIndex={-1} ref={headingRef}>
           自分の答え
@@ -455,7 +473,8 @@ function Reveal({ decision, mode, quiz, model, row, dora, threshold, nextLabel, 
           <AnswerTabs label="答え合わせの内容" tabs={tabs} />
         </div>
       )}
-      <form className="q-sec learn" noValidate data-ai="learn" onSubmit={(event) => event.preventDefault()}>
+      {/* もう一度の問題は記録しないので、記録に書く欄を出さない（U-55） */}
+      {!quiz.practice && <form className="q-sec learn" noValidate data-ai="learn" onSubmit={(event) => event.preventDefault()}>
         <fieldset className="pills-set">
           <legend className="lbl">
             差の原因<span className="legend-note">（当てはまるものをいくつでも）</span>
@@ -509,7 +528,7 @@ function Reveal({ decision, mode, quiz, model, row, dora, threshold, nextLabel, 
           )}
         </div>
         {discard && <Maka decision={decision} model={model} move={notes.makaMove} onChange={notes.setMakaMove} />}
-      </form>
+      </form>}
         </div>
       </div>
     </>

@@ -203,9 +203,10 @@ describe('U-30 今週の数・差の原因の割合（局面に対する割合�
   it('今週の数: 解いた問題（出題・解き直し）・正解率・迷いマーク・半荘', async () => {
     const { user } = setup();
     await openWeek(user);
-    const [solved, rate, marks, games] = tiles();
+    const [solved, rate, topMatch, marks, games] = tiles();
     expect(solved).toBe('解いた問題4問出題 3・解き直し 1');
     expect(rate).toBe('正解率50%2 / 4問');
+    expect(topMatch).toBe('答えの AI 一致率100%4 / 4問');
     expect(marks).toMatch(/^迷いマーク6うち答えたもの \d+$/);
     expect(games).toBe('半荘1取り込んだ半荘');
   });
@@ -371,7 +372,7 @@ describe('U-46 迷いだけを記録する設定が入のとき、一致率と�
     const figs = [...document.querySelectorAll('figure[data-fig]')].map((f) => f.getAttribute('data-fig'));
     expect(figs.sort()).toEqual(['bars', 'multi', 'rec']);
     expect(screen.getAllByRole('button', { name: '表で見る' })).toHaveLength(3);
-    expect(tiles()).toHaveLength(4);
+    expect(tiles()).toHaveLength(5);
     expect(screen.getByRole('heading', { level: 2, name: '局面の種類' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: '成績（手入力）' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: '来週の重点' })).toBeInTheDocument();
@@ -559,7 +560,7 @@ describe('U-30 答えの無い週', () => {
     await openWeek(user);
     await user.click(prevButton());
     expect(range()).toBe('9月28日（月）〜10月4日（日）');
-    expect(tiles()).toEqual(['解いた問題0問出題 0・解き直し 0', '正解率—まだ答えがありません', '迷いマーク0', '半荘0']);
+    expect(tiles()).toEqual(['解いた問題0問出題 0・解き直し 0', '正解率—まだ答えがありません', '答えの AI 一致率—', '迷いマーク0', '半荘0']);
     expect(screen.getAllByText('この週は、答えた問題がありません。')).toHaveLength(2);
     expect(screen.getByText('この週は、評価を付けた局がありません。')).toBeInTheDocument();
     expect(document.querySelector('figure[data-fig="bars"]')).toBeNull();
@@ -596,8 +597,8 @@ describe('D-3 消した半荘（ごみ箱の中）の答えと半荘は、数え
     await user.click(await screen.findByRole('button', { name: '削除' }));
     // 今週の答えは、f9da の 1 つ（解き直し）だけになる
     await waitFor(() => expect(tiles()[0]).toBe('解いた問題1問出題 0・解き直し 1'), LOAD);
-    expect(tiles()[2]).toBe('迷いマーク0');
-    expect(tiles()[3]).toBe('半荘0');
+    expect(tiles()[3]).toBe('迷いマーク0');
+    expect(tiles()[4]).toBe('半荘0');
     expect(barRows()).toEqual([
       '受け入れ枚数100%（1局面）',
       '形の質0%（0局面）',

@@ -11,6 +11,7 @@ import type { CSSProperties } from 'react';
 import { Icon } from '../Icon';
 import { formatSessionShort } from '../format';
 import { KIND_NAME, formatMonthDayOfMs } from './labels';
+import { retryLabel } from './RetryFlow';
 import { StudyNotice } from './StudyNotice';
 import { useStudy } from './StudyProvider';
 import type { TodayItem } from './studyModel';
@@ -18,6 +19,8 @@ import type { TodayItem } from './studyModel';
 interface TodayPageProps {
   /** 問題を開く（半荘の名前と判断の鍵）。 */
   onOpen: (sessionId: string, key: string) => void;
+  /** もう一度の画面を開く（U-55）。 */
+  onRetry: () => void;
 }
 
 interface RowProps {
@@ -84,7 +87,7 @@ function ruleLine(items: readonly TodayItem[], sessionCount: number): string {
   return `${where}から${items.length}問。細かいミス（迷ったうえで実戦が AI の1位と違った局面）を先に、次にほかの迷い、最後に悪手を実戦の確率が低い順で入れています。1日に出す数は設定で変えられます。`;
 }
 
-export function TodayPage({ onOpen }: TodayPageProps) {
+export function TodayPage({ onOpen, onRetry }: TodayPageProps) {
   const study = useStudy();
   if (!study.ready) {
     return study.error === null ? (
@@ -110,6 +113,7 @@ export function TodayPage({ onOpen }: TodayPageProps) {
   // 続きは、まだ答えていない、解決していない問題から。答えないまま解決した問題は、進み具合の分母にも入れない（解決は、もう出さない印）
   const firstUnanswered = items.findIndex((item) => item.answer === null && !item.resolved);
   const total = items.length - resolvedOnly;
+  const retries = study.retryQueue.length;
   return (
     <>
       <header className="head qhead">
@@ -140,6 +144,11 @@ export function TodayPage({ onOpen }: TodayPageProps) {
               }}
             >
               {answered > 0 ? `続きから（${firstUnanswered + 1}問目）` : '出題を始める'}
+            </button>
+          )}
+          {retries > 0 && (
+            <button type="button" className={firstUnanswered >= 0 ? 'btn lg' : 'btn primary lg'} onClick={onRetry}>
+              {retryLabel(retries)}
             </button>
           )}
         </div>

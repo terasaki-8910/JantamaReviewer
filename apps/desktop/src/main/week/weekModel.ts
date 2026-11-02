@@ -101,6 +101,8 @@ export interface WeekAnswer {
   week: string;
   mode: AnswerMode;
   correct: boolean;
+  /** 答えた手が AI の1位と同じか。 */
+  topMatch: boolean;
   /** 差の原因。 */
   causes: readonly string[];
   /** 局面の種類（向聴数・鳴き・押し引き・序盤）。 */
@@ -162,6 +164,10 @@ export interface WeekSummary {
   correct: number;
   /** 正解率（%）。答えが無ければ null。 */
   correctPercent: number | null;
+  /** 答えた手が AI の1位と同じだった局面の数。 */
+  topMatched: number;
+  /** 答えの AI 一致率（%）。答えが無ければ null。 */
+  topMatchPercent: number | null;
   /** 原因ごとの、その原因が付いた局面の数。 */
   causeCounts: Readonly<Record<CauseId, number>>;
   /** 原因ごとの割合（%。答えた局面に対して。四捨五入）。答えが無ければ null。 */
@@ -202,6 +208,7 @@ function summarizeOne(
     }
   }
   const correct = answers.filter((a) => a.correct).length;
+  const topMatched = answers.filter((a) => a.topMatch).length;
   const causePercents: Record<CauseId, number> | null =
     answers.length === 0
       ? null
@@ -230,6 +237,8 @@ function summarizeOne(
     review: answers.filter((a) => a.mode === 'review').length,
     correct,
     correctPercent: answers.length === 0 ? null : percent(correct, answers.length),
+    topMatched,
+    topMatchPercent: answers.length === 0 ? null : percent(topMatched, answers.length),
     causeCounts,
     causePercents,
     phases,

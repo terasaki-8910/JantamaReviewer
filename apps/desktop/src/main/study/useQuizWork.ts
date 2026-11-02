@@ -27,7 +27,7 @@ import type { HandItem, HandMark } from './Hand';
 import { buildHandItems, handMarks, usedIndices } from './handMarks';
 import { relationName } from './labels';
 import { useStudy } from './StudyProvider';
-import { useQuizAnswer, type QuizAnswer, type QuizDraftStore } from './useQuizAnswer';
+import { useQuizAnswer, type QuizAnswer, type QuizAnswerOptions, type QuizDraftStore } from './useQuizAnswer';
 
 const NO_MARKS: ReadonlyMap<number, HandMark> = new Map();
 const NO_USED: ReadonlySet<number> = new Set();
@@ -45,6 +45,10 @@ export interface QuizWorkParams {
   previousIntervalDays: number | null;
   /** 答えの下書きの置き場（通して見る画面が、場面を離れて戻っても、下書きを残すため）。 */
   draft?: QuizDraftStore;
+  /** 答えを保存したあとに呼ぶ（`useQuizAnswer`）。 */
+  onAnswered?: QuizAnswerOptions['onAnswered'];
+  /** もう一度の問題（`useQuizAnswer`）。 */
+  practice?: QuizAnswerOptions['practice'];
 }
 
 export interface QuizWorkState {
@@ -85,7 +89,18 @@ function selectedIndexOf(items: readonly HandItem[], choice: QuizChoice | null):
   return index < 0 ? null : index;
 }
 
-export function useQuizWork({ decision, sessionId, mode, board, past, existing, previousIntervalDays, draft }: QuizWorkParams): QuizWorkState {
+export function useQuizWork({
+  decision,
+  sessionId,
+  mode,
+  board,
+  past,
+  existing,
+  previousIntervalDays,
+  draft,
+  onAnswered,
+  practice,
+}: QuizWorkParams): QuizWorkState {
   const study = useStudy();
   const quiz = useQuizAnswer({
     decision,
@@ -96,6 +111,8 @@ export function useQuizWork({ decision, sessionId, mode, board, past, existing, 
     existing,
     record: study.recordAnswer,
     draft,
+    onAnswered,
+    practice,
   });
 
   const options = useMemo(() => answerOptions(decision), [decision]);

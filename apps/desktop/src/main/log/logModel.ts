@@ -21,6 +21,7 @@ import {
   recordMakaMove,
   shantenTag,
   studyDate,
+  matchesTopChoice,
   topChoice,
   type CauseId,
   type DecisionKind,
@@ -166,6 +167,8 @@ export interface LogRow {
   /** MAKA の打牌を入れていて、Mortal の 1 位と食い違ったか。 */
   makaDiffers: boolean;
   hand: HandPreview;
+  /** 答えた手が AI の1位と同じか。 */
+  topMatch: boolean;
   /** 「答えを出す」を入れたときだけ画面に出す 3 つ。自分の答え・実戦の行動・AI の 1 位（言い方。例: 打3m・東をポン）。 */
   you: string;
   actual: string;
@@ -258,6 +261,7 @@ export function buildLogRows(input: LogInput): LogRow[] {
       nextDue: answer.due_date,
       makaDiffers: makaRecord !== null && makaRecord.equalsMortalTop === false,
       hand: handPreviewOf(decision),
+      topMatch: matchesTopChoice(decision, answer.choice),
       you: choiceText(decision, answer.choice),
       actual: actualText(decision),
       top: topPick === null ? '' : choiceText(decision, topPick),
@@ -306,6 +310,8 @@ export interface LogSummary {
   count: number;
   /** 正解の割合（%。四捨五入）。行が無ければ null。 */
   correctPercent: number | null;
+  /** 答えた手が AI の1位と同じだった割合（%。四捨五入）。行が無ければ null。 */
+  topMatchPercent: number | null;
   /** 答えるまでの平均（秒）。行が無ければ null。 */
   averageSeconds: number | null;
   /** 答えを選び直した問題の数。 */
@@ -316,12 +322,13 @@ export interface LogSummary {
 
 export function summarize(rows: readonly LogRow[]): LogSummary {
   const count = rows.length;
-  if (count === 0) return { count, correctPercent: null, averageSeconds: null, reselected: 0, makaDiffers: 0 };
+  if (count === 0) return { count, correctPercent: null, topMatchPercent: null, averageSeconds: null, reselected: 0, makaDiffers: 0 };
   const correct = rows.filter((row) => row.correct).length;
   const total = rows.reduce((sum, row) => sum + row.seconds, 0);
   return {
     count,
     correctPercent: Math.round((correct / count) * 100),
+    topMatchPercent: Math.round((rows.filter((row) => row.topMatch).length / count) * 100),
     averageSeconds: total / count,
     reselected: rows.filter((row) => row.reselects > 0).length,
     makaDiffers: rows.filter((row) => row.makaDiffers).length,
