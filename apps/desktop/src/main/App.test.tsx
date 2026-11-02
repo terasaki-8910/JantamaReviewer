@@ -92,9 +92,9 @@ describe('検討画面のシェル（U-8）', () => {
     // U-57: Ctrl+, で設定が開く。もう開いていれば、履歴を増やさない
     expect(settings).toHaveAttribute('title', '設定（Ctrl+,）');
     expect(settings).toHaveAttribute('aria-keyshortcuts', 'Control+,');
-    await user.keyboard('{Control>},{/Control}');
+    await user.keyboard('{Control>}[Comma]{/Control}');
     expect(await screen.findByRole('heading', { level: 1, name: '設定' })).toBeInTheDocument();
-    await user.keyboard('{Control>},{/Control}');
+    await user.keyboard('{Control>}[Comma]{/Control}');
     await user.keyboard('{Alt>}{ArrowLeft}{/Alt}');
     expect(await screen.findByRole('heading', { level: 1, name: /10月8日\(木\) 21:40/ })).toBeInTheDocument();
   });
