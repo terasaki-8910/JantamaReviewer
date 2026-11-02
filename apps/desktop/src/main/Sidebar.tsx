@@ -320,7 +320,8 @@ export function Sidebar({
             type="button"
             className="nav-item"
             aria-current={view.kind === 'settings' ? 'page' : undefined}
-            title="設定"
+            title={`設定（${modShortcut(',')}）`}
+            aria-keyshortcuts={ariaModShortcut(',')}
             onClick={onSettings}
           >
             <Icon name="settings" />

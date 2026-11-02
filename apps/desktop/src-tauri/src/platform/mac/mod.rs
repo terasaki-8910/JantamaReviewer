@@ -16,6 +16,7 @@ use std::sync::Arc;
 
 use jantama_input::logic::Report;
 use jantama_input::protocol::ToHelper;
+use objc2_foundation::{NSBundle, NSString};
 use tauri::{AppHandle, Builder, Manager, RunEvent, Runtime, WebviewWindow, WebviewWindowBuilder};
 
 use super::{Features, HelperHost, InputHook, Os, Platform};
@@ -42,6 +43,18 @@ pub const FEATURES: Features = Features {
     ocr: false,
     helper: false,
 };
+
+/// 窓の移動の判定に、子のフレームの移動も届くか。WKWebView は、どのフレームの移動も届く（wry の `navigation_policy`）。
+pub const NAVIGATION_SEES_SUBFRAMES: bool = true;
+
+/// mjai の窓の User-Agent: この Mac の Safari の版を名乗る（`mjai_nav::safari_user_agent`）。読めなければ WKWebView の既定のまま。
+pub fn mjai_user_agent() -> Option<String> {
+    let bundle = NSBundle::bundleWithPath(&NSString::from_str("/Applications/Safari.app"))?;
+    let version =
+        bundle.objectForInfoDictionaryKey(&NSString::from_str("CFBundleShortVersionString"))?;
+    let version = version.downcast::<NSString>().ok()?;
+    crate::import::mjai_nav::safari_user_agent(&version.to_string())
+}
 
 /// 「まだ対応していません」の文。`what` は、対応していないもの。
 fn not_yet(what: &str) -> String {

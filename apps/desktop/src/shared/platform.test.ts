@@ -6,6 +6,7 @@ import {
   historyKeyDirection,
   historyShortcut,
   isMac,
+  isSettingsShortcut,
   loadPlatform,
   MAC_STAGE_2_PLATFORM,
   modKeyName,
@@ -125,5 +126,32 @@ describe('画面の戻る・進むのキー', () => {
     expect(historyKeyDirection(key('[', { metaKey: true, altKey: true }))).toBeNull();
     expect(historyKeyDirection(key('[', { metaKey: true, ctrlKey: true }))).toBeNull();
     expect(historyKeyDirection(key('['))).toBeNull();
+  });
+});
+
+describe('設定を開くキー', () => {
+  const comma = (mods: Partial<KeyboardEvent> = {}) => ({
+    code: 'Comma',
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    ...mods,
+  });
+
+  it('Windows: Ctrl+, だけ。修飾キーが無い・増えたもの・Cmd+, は何でもない', () => {
+    expect(isSettingsShortcut(comma({ ctrlKey: true }))).toBe(true);
+    expect(isSettingsShortcut(comma())).toBe(false);
+    expect(isSettingsShortcut(comma({ metaKey: true }))).toBe(false);
+    expect(isSettingsShortcut(comma({ ctrlKey: true, shiftKey: true }))).toBe(false);
+    expect(isSettingsShortcut(comma({ ctrlKey: true, altKey: true }))).toBe(false);
+    expect(isSettingsShortcut({ ...comma({ ctrlKey: true }), code: 'Period' })).toBe(false);
+  });
+
+  it('macOS: Cmd+, だけ。Ctrl+, は何でもない', () => {
+    setPlatform(MAC_STAGE_2_PLATFORM);
+    expect(isSettingsShortcut(comma({ metaKey: true }))).toBe(true);
+    expect(isSettingsShortcut(comma({ ctrlKey: true }))).toBe(false);
+    expect(isSettingsShortcut(comma({ metaKey: true, shiftKey: true }))).toBe(false);
   });
 });

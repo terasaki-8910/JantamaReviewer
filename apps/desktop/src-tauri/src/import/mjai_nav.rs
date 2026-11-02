@@ -86,6 +86,44 @@ pub fn decide_navigation(url: &Url) -> MjaiNavigation {
     }
 }
 
+/// ページの中で作るフレームの中身か（`about:blank`・`about:srcdoc`、mjai のサイトか Cloudflare の確認の画面が作った `blob:`）。
+/// どれも外へ出る通信ではない。
+fn is_frame_local(url: &Url) -> bool {
+    match url.scheme() {
+        "about" => matches!(url.path(), "blank" | "srcdoc"),
+        "blob" => Url::parse(url.path()).is_ok_and(|origin| {
+            origin.scheme() == SECURE_SCHEME
+                && matches!(origin.host_str(), Some(MJAI_HOST | CHALLENGE_HOST))
+        }),
+        _ => false,
+    }
+}
+
+/// 子のフレームの移動も判定に届く OS（macOS の WKWebView）での扱いを決める。WebView2 は、一番上のフレームの移動だけが届く。
+/// Cloudflare の確認は、フレームの中にさらにフレームを作るので、`decide_navigation` のままだと止めてしまい、確認が終わらない。
+/// フレームの中身（`is_frame_local`）だけを足して通し、ほかは `decide_navigation` と同じ。
+pub fn decide_navigation_in_any_frame(url: &Url) -> MjaiNavigation {
+    if is_frame_local(url) {
+        MjaiNavigation::Allow
+    } else {
+        decide_navigation(url)
+    }
+}
+
+/// Safari の `version`（例: 18.5）を名乗る User-Agent（macOS の mjai の窓）。版の形が正しくなければ `None`。
+/// WKWebView の既定の User-Agent には Safari の名前と版が無く、Cloudflare の確認が終わらないことがある。中身は Safari と同じ WebKit。
+pub fn safari_user_agent(version: &str) -> Option<String> {
+    let valid = !version.is_empty()
+        && version
+            .split('.')
+            .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_digit()));
+    valid.then(|| {
+        format!(
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/{version} Safari/605.1.15"
+        )
+    })
+}
+
 /// 貼り付けられた文字から、結果の ID を探す（結果の URL を貼る取り込み方。F1）。
 /// 結果のページの URL（`/killerducky/?data=/report/<ID>.json`）か、結果の置き場所の URL（`/report/<ID>.json`）が
 /// 文の中にあればその ID。文字全体が ID だけでもよい。見つからなければ `None`。

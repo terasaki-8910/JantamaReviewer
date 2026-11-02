@@ -26,7 +26,8 @@ use tauri::{
 };
 
 use super::mjai_nav::{
-    decide_navigation, prefill_script, start_url, MjaiNavigation, MJAI_HOST, NATIVE_SCRIPT,
+    decide_navigation, decide_navigation_in_any_frame, prefill_script, start_url, MjaiNavigation,
+    MJAI_HOST, NATIVE_SCRIPT,
 };
 use super::report_id::ReportId;
 use crate::appearance::{parse_css_color, Rgb};
@@ -251,15 +252,22 @@ pub fn open<R: Runtime>(
         .general_autofill_enabled(options.general_autofill_enabled)
         .devtools(options.devtools)
         .initialization_script(NATIVE_SCRIPT)
-        .on_navigation(move |url| match decide_navigation(url) {
-            MjaiNavigation::Allow => true,
-            MjaiNavigation::ReportFound(id) => {
-                handle_found(&navigation_app, &navigation_session, &id);
-                false
-            }
-            MjaiNavigation::Block => {
-                eprintln!("mjai の窓の移動を止めました: {url}");
-                false
+        .on_navigation(move |url| {
+            let decision = if crate::platform::NAVIGATION_SEES_SUBFRAMES {
+                decide_navigation_in_any_frame(url)
+            } else {
+                decide_navigation(url)
+            };
+            match decision {
+                MjaiNavigation::Allow => true,
+                MjaiNavigation::ReportFound(id) => {
+                    handle_found(&navigation_app, &navigation_session, &id);
+                    false
+                }
+                MjaiNavigation::Block => {
+                    eprintln!("mjai の窓の移動を止めました: {url}");
+                    false
+                }
             }
         })
         .on_new_window(move |url, _features| {
@@ -290,6 +298,9 @@ pub fn open<R: Runtime>(
         });
     if let Some(Rgb(r, g, b)) = parse_css_color(background) {
         builder = builder.background_color(Color(r, g, b, 255));
+    }
+    if let Some(agent) = crate::platform::mjai_user_agent() {
+        builder = builder.user_agent(&agent);
     }
     if !options.drag_drop_handler {
         builder = builder.disable_drag_drop_handler();

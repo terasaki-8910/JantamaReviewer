@@ -8,8 +8,8 @@
 //! 実ブラウザで、入れるスクリプトが動くことは、`apps/desktop/tests/browser/mjai-prefill.browser.test.ts` が確かめる。
 
 use jantama_reviewer_lib::import::mjai_nav::{
-    decide_navigation, prefill_script, report_id_from_text, start_url, MjaiNavigation,
-    PrefillError, NATIVE_SCRIPT, PREFILL_FUNCTION,
+    decide_navigation, decide_navigation_in_any_frame, prefill_script, report_id_from_text,
+    safari_user_agent, start_url, MjaiNavigation, PrefillError, NATIVE_SCRIPT, PREFILL_FUNCTION,
 };
 use jantama_reviewer_lib::import::report_id::ReportId;
 use url::Url;
@@ -175,6 +175,66 @@ fn e10_everything_else_is_blocked() {
             MjaiNavigation::Block,
             "{page}"
         );
+    }
+}
+
+// ---- 子のフレームの移動も届く OS（macOS）の判定 ----
+
+#[test]
+fn frame_contents_are_allowed_only_where_subframes_reach_the_decision() {
+    for page in [
+        "about:blank",
+        "about:srcdoc",
+        "blob:https://challenges.cloudflare.com/1234",
+        "blob:https://mjai.ekyu.moe/1234",
+    ] {
+        assert_eq!(
+            decide_navigation_in_any_frame(&url(page)),
+            MjaiNavigation::Allow,
+            "{page}"
+        );
+        assert_eq!(
+            decide_navigation(&url(page)),
+            MjaiNavigation::Block,
+            "一番上のフレームだけが届く OS では止める: {page}"
+        );
+    }
+}
+
+#[test]
+fn every_other_decision_is_the_same_in_any_frame() {
+    for page in [
+        "https://example.com/",
+        "https://a.ekyu.moe/",
+        "http://mjai.ekyu.moe/",
+        "about:config",
+        "blob:https://example.com/1234",
+        "blob:http://mjai.ekyu.moe/1234",
+        "data:text/html,<h1>x</h1>",
+        "javascript:alert(1)",
+        "file:///C:/Windows/System32/calc.exe",
+    ] {
+        assert_eq!(
+            decide_navigation_in_any_frame(&url(page)),
+            MjaiNavigation::Block,
+            "{page}"
+        );
+    }
+    assert_eq!(
+        decide_navigation_in_any_frame(&url("https://challenges.cloudflare.com/x")),
+        MjaiNavigation::Allow
+    );
+    let result = format!("https://mjai.ekyu.moe/killerducky/?data=/report/{ID}.json");
+    assert_eq!(decide_navigation_in_any_frame(&url(&result)), found(ID));
+}
+
+#[test]
+fn the_safari_user_agent_names_the_version_and_refuses_anything_else() {
+    let agent = safari_user_agent("18.5").unwrap();
+    assert!(agent.contains("Version/18.5 Safari/605.1.15"), "{agent}");
+    assert!(agent.starts_with("Mozilla/5.0 (Macintosh;"), "{agent}");
+    for bad in ["", "18.", ".5", "18.5 beta", "18.5\nX", "abc"] {
+        assert_eq!(safari_user_agent(bad), None, "{bad:?}");
     }
 }
 

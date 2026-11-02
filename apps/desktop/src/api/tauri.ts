@@ -42,6 +42,8 @@ export const EVENT_SETTINGS_CHANGED = 'settings-changed';
 export const EVENT_INPUT_STATUS = 'input-status-changed';
 /** mjai の窓からの知らせのイベント名（Rust の `EVENT_MJAI`）。 */
 export const EVENT_MJAI_WINDOW = 'mjai-window';
+/** macOS のアプリのメニューの「設定…」のイベント名（Rust の `EVENT_OPEN_SETTINGS`）。 */
+export const EVENT_OPEN_SETTINGS = 'open-settings';
 /** 文字認識の進み具合のイベント名（Rust の `EVENT_OCR_PROGRESS`）。 */
 export const EVENT_OCR_PROGRESS = 'ocr-progress';
 /** 検討画面が前面に来たときのイベント名（Rust の `EVENT_MAIN_FOCUSED`）。 */
@@ -291,6 +293,10 @@ export function onSyncStatus(handler: (status: SyncStatus) => void): Promise<Unl
 
 export function onInputStatus(handler: (status: InputStatus) => void): Promise<UnlistenFn> {
   return listen<InputStatus>(EVENT_INPUT_STATUS, (event) => handler(event.payload));
+}
+
+export function onOpenSettings(handler: () => void): Promise<UnlistenFn> {
+  return listen(EVENT_OPEN_SETTINGS, () => handler());
 }
 
 export function onMjaiWindow(handler: (event: MjaiWindowEvent) => void): Promise<UnlistenFn> {

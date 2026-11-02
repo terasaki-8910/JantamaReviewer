@@ -3811,8 +3811,18 @@ fn mac_appkit_and_foundation_are_declared_with_a_fixed_short_feature_list() {
     );
     assert_eq!(
         declared_features(&manifest, "objc2-foundation"),
-        ["std", "NSError", "NSFileManager", "NSString", "NSURL"]
+        [
+            "std",
+            "NSBundle",
+            "NSError",
+            "NSFileManager",
+            "NSString",
+            "NSURL"
+        ]
     );
+    // NSBundle は、mjai の窓の User-Agent に入れる Safari の版を読むだけ（`mjai_user_agent` の 1 か所）。
+    let bundle_users = product_files_containing("NSBundle");
+    assert_eq!(bundle_users.len(), 1, "{bundle_users:?}");
     for name in ["objc2-app-kit", "objc2-foundation"] {
         let line = manifest
             .lines()

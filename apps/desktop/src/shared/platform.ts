@@ -115,3 +115,14 @@ export function historyKeyDirection(
   }
   return null;
 }
+
+/**
+ * 設定を開くキーか（Windows は Ctrl+,、macOS は Cmd+,）。ほかの修飾キーが付いたものは別の操作。
+ * macOS では、アプリのメニューの「設定…」が先に受ける（`menu.rs`）。
+ */
+export function isSettingsShortcut(
+  event: Pick<KeyboardEvent, 'code' | 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey'>,
+): boolean {
+  if (event.code !== 'Comma' || event.altKey || event.shiftKey) return false;
+  return isMac() ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+}
