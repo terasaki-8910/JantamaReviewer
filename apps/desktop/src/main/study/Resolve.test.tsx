@@ -262,7 +262,7 @@ describe('F16 解決した問題: 今日の出題', () => {
     expect(document.querySelector('.progress')?.textContent).toBe('3 / 5');
   });
 
-  it('組の最後まで解決した問題を飛ばすと、「今日の出題に戻る」になる', async () => {
+  it('組の最後まで解決した問題を飛ばすと、次の問題が無くなる', async () => {
     const { user } = setup({ study: dailyStudy(), resolved: ['k1h1e10', 'k2h1e6'] });
     await loaded('3');
     await openToday(user);
@@ -276,7 +276,8 @@ describe('F16 解決した問題: 今日の出題', () => {
     await user.click(screen.getByRole('button', { name: '次の問題へ' }));
     expect(await screen.findByRole('heading', { level: 1, name: '東1局 4巡目' })).toBeInTheDocument();
     await solve(user);
-    expect(screen.getByRole('button', { name: '今日の出題に戻る' })).toBeInTheDocument();
+    // 解決した問題は次の問題にならない。不正解があれば、最後の問題の次はもう一度（U-55）
+    expect(screen.getByRole('button', { name: /^(今日の出題に戻る|もう一度解く（d問）)$/ })).toBeInTheDocument();
   });
 
   it('解決を切ると、元に戻る（サイドバーの数も、一覧の印も）', async () => {

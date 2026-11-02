@@ -220,7 +220,7 @@ describe('U-29 ログの画面（サイドバー・行・要約）', () => {
     // 1 行に並ぶ（jsdom には配置が無いので、同じ入れ物の直下に、この順で並ぶことを見る。実際の並びは実ブラウザの検査）
     expect(buttons.every((button) => button.parentElement === group)).toBe(true);
     // 4 問・正解 2 問（B・CALL）= 50%・答えるまでの平均 (62+38+50+30)/4 = 45 秒・選び直しあり 2 問（A・CALL）・MAKA と食い違い 1 問（C）
-    expect(summary()).toBe('4問・正解 50%・答えるまで 平均 0:45・選び直しあり 2問・MAKA と食い違い 1問');
+    expect(summary()).toBe('4問・正解 50%・AI 1位と一致 100%・答えるまで 平均 0:45・選び直しあり 2問・MAKA と食い違い 1問');
     // 食い違いの行にだけ、印が付く
     const marked = rowButtons().filter((row) => row.querySelector('.q-tag.maka') !== null);
     expect(marked).toHaveLength(1);
@@ -406,7 +406,7 @@ describe('U-29 絞り込み', () => {
     expect(screen.getByRole('menu', { name: '結果' })).toBeInTheDocument();
     expect(screen.getByRole('menuitemcheckbox', { name: /^不正解/ })).toHaveAttribute('aria-checked', 'true');
     expect(rowButtons().map((row) => text(row.querySelector('.l-res')))).toEqual(['不正解', '不正解']);
-    expect(summary()).toBe('2問・正解 0%・答えるまで 平均 0:46・選び直しあり 1問・MAKA と食い違い 1問');
+    expect(summary()).toBe('2問・正解 0%・AI 1位と一致 100%・答えるまで 平均 0:46・選び直しあり 1問・MAKA と食い違い 1問');
     // 両方選ぶと、どちらも出る
     await user.click(screen.getByRole('menuitemcheckbox', { name: /^正解/ }));
     expect(rowButtons()).toHaveLength(4);
@@ -486,7 +486,7 @@ describe('U-29 絞り込み', () => {
     expect(screen.queryByRole('menu')).toBeNull();
     expect(filterButton(/^期間/)).toHaveTextContent('先週');
     expect(rowButtons().map((row) => text(row.querySelector('.l-date')))).toEqual(['10月2日', '10月1日']);
-    expect(summary()).toBe('2問・正解 50%・答えるまで 平均 0:38・選び直しあり 0問・MAKA と食い違い 0問');
+    expect(summary()).toBe('2問・正解 50%・AI 1位と一致 100%・答えるまで 平均 0:38・選び直しあり 0問・MAKA と食い違い 0問');
     await user.click(filterButton(/^期間/));
     await user.click(screen.getByRole('menuitemradio', { name: /^すべて/ }));
     expect(rowButtons()).toHaveLength(6);

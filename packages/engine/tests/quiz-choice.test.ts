@@ -12,6 +12,7 @@ import {
   choiceText,
   discardCandidates,
   discardProbability,
+  matchesTopChoice,
   sameChoice,
   topChoice,
 } from '../src/quiz-choice';
@@ -61,6 +62,23 @@ describe('U-16 出題の答え: 打牌以外は雀魂と同じ並びのボタン
     expect(choiceProbability(d, top ?? { type: 'dahai', tile: '' })).toBeCloseTo(candidates[0]?.probability ?? NaN, 12);
     // 手牌に無い牌（候補に無い牌）は 0
     expect(discardProbability(d.entry, 'C')).toBe(0);
+  });
+
+  it('E-57 AI の 1 位と同じ答えだけが一致する（赤五と普通の五は同じ牌。1 位が無ければ一致しない）', () => {
+    const decisions = fx4.decisions.filter((d) => d.kind === 'discard');
+    const differs = decisions.find((d) => {
+      const top = topChoice(d);
+      return top !== null && !sameChoice(actualChoice(d), top);
+    });
+    if (!differs) throw new Error('実戦が AI の 1 位と違う打牌の判断がありません');
+    const top = topChoice(differs);
+    if (top === null) throw new Error('AI の 1 位がありません');
+    expect(matchesTopChoice(differs, top)).toBe(true);
+    expect(matchesTopChoice(differs, actualChoice(differs))).toBe(false);
+    const noTop = { ...differs, entry: { ...differs.entry, details: [] } };
+    expect(matchesTopChoice(noTop, top)).toBe(false);
+    const red = { ...differs, entry: { ...differs.entry, details: [{ ...differs.entry.details[0], action: { type: 'dahai', actor: 0, pai: '5mr', tsumogiri: false } }] } } as typeof differs;
+    expect(matchesTopChoice(red, { type: 'dahai', tile: '5m' })).toBe(true);
   });
 
   it('U-16 赤五と普通の五は、同じ牌の答えとして扱う（候補が普通の五だけでも、赤五を選んだ答えが当たる）', () => {
