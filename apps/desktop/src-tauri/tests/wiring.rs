@@ -312,8 +312,11 @@ fn n1_to_n13_the_mjai_window_gets_every_browser_remnant_setting_and_every_naviga
         "crate::platform::harden_webview(&window, flags)",
         // ページの中でしか止められないもの（N-9、N-10）。
         ".initialization_script(NATIVE_SCRIPT)",
-        // 画面の遷移・新しい窓・ダウンロード（N-5、N-6）。E-10 の判定を通す。
-        ".on_navigation(move |url| match decide_navigation(url)",
+        // 画面の遷移・新しい窓・ダウンロード（N-5、N-6）。E-10 の判定を通す。子のフレームの移動も届く OS（macOS）だけ、E-58 の判定。
+        ".on_navigation(move |url| {",
+        "if crate::platform::NAVIGATION_SEES_SUBFRAMES {",
+        "decide_navigation_in_any_frame(url)",
+        "decide_navigation(url)",
         ".on_new_window(move |url, _features|",
         "NewWindowResponse::Deny",
         ".on_download(|_webview, event| download_hook(&event))",
