@@ -1954,6 +1954,59 @@ describe('U-43: 手牌の上の AI の評価の棒（実ブラウザ）', () => 
   });
 });
 
+describe('U-58: 初めの窓の大きさでも、手牌が切れない', () => {
+  for (const [width, height] of [
+    [1120, 760],
+    [1120, 680],
+    [1000, 700],
+    [900, 700],
+  ] as const) {
+    it(`${width}×${height}: 手牌が 1 段で、全部の牌が窓の中に入る`, async () => {
+      const { context, page } = await open({ width, height });
+      try {
+        await ensureSidebar(page);
+        await openRow(page, 1);
+        const measured = await page.evaluate(() => {
+          const slots = [...document.querySelectorAll('.hand .slot')].map((slot) => slot.getBoundingClientRect());
+          const right = document.querySelector('.board-col')?.getBoundingClientRect().right ?? 0;
+          return {
+            count: slots.length,
+            tops: new Set(slots.map((slot) => Math.round(slot.top))).size,
+            bottom: Math.max(...slots.map((slot) => slot.bottom)),
+            right: Math.max(...slots.map((slot) => slot.right)),
+            columnRight: right,
+            window: window.innerHeight,
+          };
+        });
+        expect(measured.count).toBeGreaterThanOrEqual(13);
+        expect(measured.tops, '手牌は 1 段').toBe(1);
+        expect(measured.bottom, '手牌が窓の中').toBeLessThanOrEqual(measured.window);
+        expect(measured.right, '手牌が列の中').toBeLessThanOrEqual(measured.columnRight + 1);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+
+  it('1120×760 では、卓と答えの欄が横に並び、文書はスクロールしない', async () => {
+    const { context, page } = await open({ width: 1120, height: 760 });
+    try {
+      await ensureSidebar(page);
+      await openRow(page, 1);
+      const measured = await page.evaluate(() => ({
+        document: document.documentElement.scrollHeight,
+        window: window.innerHeight,
+        columnRight: document.querySelector('.board-col')?.getBoundingClientRect().right ?? 0,
+        answerLeft: document.querySelector('.answer')?.getBoundingClientRect().left ?? 0,
+      }));
+      expect(measured.answerLeft).toBeGreaterThanOrEqual(measured.columnRight);
+      expect(measured.document).toBeLessThanOrEqual(measured.window);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
 describe('U-39: 棒の帯と印の行を取ったあとも、文書はスクロールしない（出題・解き直し。答える前後）', () => {
   for (const [width, height] of [
     [1280, 800],
@@ -2343,3 +2396,4 @@ describe('U-45: 迷いのスクショの欄（出題。実ブラウザ）', () =
     }
   });
 });
+

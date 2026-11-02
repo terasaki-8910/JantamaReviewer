@@ -191,7 +191,7 @@
   align-items: start;
 }
 
-@container main (width >= 840px) {
+@container main (width >= 760px) {
   .work {
     grid-template-columns: minmax(0, 1fr) 336px;
     gap: 28px;
@@ -1237,7 +1237,7 @@
   border-top: 1px solid var(--line);
 }
 
-@container main (width >= 840px) {
+@container main (width >= 760px) {
   /* 高さは、窓から .main の上下の余白（18px + 28px）を引いたもの。文書全体がスクロールしないように（U-39） */
   .qz:has(> .head) {
     display: grid;
@@ -2843,4 +2843,39 @@ button.qrow.next {
 .memo-editor .memo + .memo {
   padding-top: var(--s3);
   border-top: 1px solid var(--line);
+}
+
+/* ---------- 窓の大きさに合わせた配置（U-58） ---------- */
+
+/* 卓と欄が横に並ぶ配置では、列が狭くても手牌を折り返さない（文書がスクロールしないので、2 段目が窓の下に切れる）。 */
+@container main (width >= 760px) {
+  @container board (width <= 480px) {
+    .work .hand {
+      --tw: clamp(22px, calc((100cqw - 40px) / 14), 36px);
+
+      flex-wrap: nowrap;
+      justify-content: center;
+      row-gap: 0;
+    }
+
+    .work .slot.draw {
+      margin-left: 12px;
+    }
+
+    .work .hand-wrap[data-kind="discard"] {
+      padding-bottom: calc(var(--s2) + var(--marks));
+    }
+
+    .work .hand-wrap[data-kind="discard"] .hand {
+      row-gap: 0;
+    }
+  }
+}
+
+/* 卓と欄が縦に並ぶ配置では、卓の列を 639px までにする。卓の牌の下限（36px。列が 640px 以上のとき）が外れ、窓の高さに合わせて小さくなるので、手牌が窓に入る。 */
+@container main (580px <= width < 760px) {
+  .work > .board-col {
+    width: min(100%, 639px);
+    justify-self: center;
+  }
 }

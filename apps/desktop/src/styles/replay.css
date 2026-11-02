@@ -51,7 +51,7 @@
   --chrome-h: 476px;
 }
 
-@container main (width >= 840px) {
+@container main (width >= 760px) {
   /* 高さは、窓から .main の上下の余白（18px + 28px）を引いたもの。文書全体がスクロールしないように（U-39） */
   .rp {
     display: grid;
@@ -483,10 +483,10 @@
 }
 
 /*
-  卓と欄が横に並ぶとき（.work と同じ、主の欄が 840px 以上）は、場面の一覧の高さを決めて、一覧の中でスクロールする
+  卓と欄が横に並ぶとき（.work と同じ、主の欄が 760px 以上）は、場面の一覧の高さを決めて、一覧の中でスクロールする
   （不一致を増やす設定のとき、場面が 40 を超えることがあり、ページが一覧の長さだけ伸びるため）。縦に並ぶ狭いときは、ページをスクロールする。
 */
-@container main (width >= 840px) {
+@container main (width >= 760px) {
   .scenes {
     max-height: min(26rem, 52vh);
     overflow-y: auto;
@@ -618,11 +618,11 @@
 }
 
 /*
-  リンクがあるとき、主の欄が 600px 以上 840px 未満では、1 段目に、リンクの分の幅が足りなくなる（局の頭・局の終わりは、すでにアイコンだけ）。
+  リンクがあるとき、主の欄が 600px 以上 760px 未満では、1 段目に、リンクの分の幅が足りなくなる（局の頭・局の終わりは、すでにアイコンだけ）。
   そこでは、進める・戻るのボタンの文字を省いてアイコンだけにする（狭いときと同じ形。名前は title と読み上げに残る）。
   リンクを足したせいで、操作の段が 1 行増えないようにするため
 */
-@container main (600px <= width < 840px) {
+@container main (600px <= width < 760px) {
   .pb-row.top:has(.naga-btn) .pb-steps .btn .lbl {
     position: absolute;
     width: 1px;
@@ -810,7 +810,7 @@
 }
 
 /* 卓と欄が横に並ぶとき: 見出し（操作の段）と卓の間の余白は、卓の上の 1 行（盤面の見方）が受け持つ（quiz.css の `.work`） */
-@container main (width >= 840px) {
+@container main (width >= 760px) {
   .rp .work,
   .rp[data-compact="1"] .work {
     padding-top: 6px;
@@ -956,10 +956,10 @@
 }
 
 /*
-  主の欄が 840px 未満（卓と欄が縦に並ぶとき。アプリの初めの窓 1120px も）は、局の頭・局の終わりを、アイコンだけにする
+  主の欄が 760px 未満（卓と欄が縦に並ぶとき）は、局の頭・局の終わりを、アイコンだけにする
   （名前は title と読み上げに残る）。局の名前が長い（東2局1本場）ときも、キーの一覧のアイコンが 1 行目に入る。
 */
-@container main (width < 840px) {
+@container main (width < 760px) {
   #b-kstart .lbl,
   #b-kend .lbl {
     position: absolute;
