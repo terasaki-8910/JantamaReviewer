@@ -173,7 +173,7 @@ export type ChordCheck = { kind: 'ok' } | { kind: 'reserved' } | { kind: 'unusab
 
 /**
  * 割り当てられる入力か。
- * - reserved: 画面の操作（Tab・Esc・Enter・Space）、画面の戻る・進む（Alt+← →）、検索（Ctrl+K）、取り消しとやり直し（Ctrl+Z・Ctrl+Y）
+ * - reserved: 画面の操作（Tab・Esc・Enter・Space）、画面の戻る・進む（Alt+← →）、検索（Ctrl+K）、取り消しとやり直し（Ctrl+Z・Ctrl+Y）、設定（Ctrl+,）
  * - unusable: 使えないキー（F キー・Win キー・かな変換のキーなど）
  */
 export function checkChord(chord: string): ChordCheck {
@@ -182,6 +182,7 @@ export function checkChord(chord: string): ChordCheck {
   const { ctrl, alt, shift, code } = parts;
   if (RESERVED_CODES.has(code)) return { kind: 'reserved' };
   if (ctrl && (code === 'KeyK' || code === 'KeyZ' || code === 'KeyY')) return { kind: 'reserved' };
+  if (ctrl && !alt && !shift && code === 'Comma') return { kind: 'reserved' };
   if (alt && !ctrl && !shift && (code === 'ArrowLeft' || code === 'ArrowRight')) return { kind: 'reserved' };
   return isUsableCode(code) ? { kind: 'ok' } : { kind: 'unusable' };
 }

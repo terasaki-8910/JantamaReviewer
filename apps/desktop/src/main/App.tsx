@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 
-import { api, errorMessage } from '../api/tauri';
+import { api, errorMessage, onOpenSettings } from '../api/tauri';
 import type { AnswerMode, SessionRecord } from '../api/types';
-import { ariaModShortcut, historyKeyDirection, modShortcut } from '../shared/platform';
+import { ariaModShortcut, historyKeyDirection, isSettingsShortcut, modShortcut } from '../shared/platform';
 import { applyTheme, effectiveTheme, storeTheme, type ThemeChoice } from '../shared/theme';
 import { reportBackground, signalWindowReady } from '../shared/windowReady';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -255,6 +255,13 @@ function Shell({ solvedProblems, recordsNotice, startOnSettings, onRecordsReplac
   );
 
   const onHistoryKey = useEffectEvent((event: KeyboardEvent) => {
+    // 設定を開く（Windows は Ctrl+,、macOS は Cmd+,）。入力欄の中からでも開く。
+    if (isSettingsShortcut(event)) {
+      if (shortcutsBlocked()) return;
+      event.preventDefault();
+      if (view.kind !== 'settings') dispatch({ type: 'push', view: { kind: 'settings' } });
+      return;
+    }
     // Windows は Alt+← →、macOS は Cmd+[ ]（Option+← → は、入力欄の単語の移動なので使わない）。
     const direction = historyKeyDirection(event);
     if (direction === null) return;
@@ -267,6 +274,24 @@ function Shell({ solvedProblems, recordsNotice, startOnSettings, onRecordsReplac
     const handler = (event: KeyboardEvent) => onHistoryKey(event);
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
+  }, []);
+
+  // macOS のアプリのメニューの「設定…」（Cmd+,）からの知らせ。窓を前面に出すのは Rust 側。
+  const onOpenSettingsEvent = useEffectEvent(() => {
+    if (shortcutsBlocked()) return;
+    if (view.kind !== 'settings') dispatch({ type: 'push', view: { kind: 'settings' } });
+  });
+  useEffect(() => {
+    let alive = true;
+    let dispose: (() => void) | null = null;
+    void onOpenSettings(() => onOpenSettingsEvent()).then((fn) => {
+      if (alive) dispose = fn;
+      else fn();
+    });
+    return () => {
+      alive = false;
+      dispose?.();
+    };
   }, []);
 
   // ---- 画面の切り替え ----

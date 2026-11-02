@@ -8,6 +8,7 @@
 //! - 管理者の補助プログラムは macOS には無い（ブラウザは普通の権限で動くので、入力が届かない問題が起きない）。
 
 mod clipboard;
+mod safari;
 mod trash;
 
 use std::io;
@@ -26,6 +27,7 @@ use crate::webview_policy::WebviewFlags;
 use crate::widget_window::WindowSpec;
 
 pub use clipboard::read_string as read_clipboard_string;
+pub use safari::mjai_user_agent;
 pub use trash::recycler;
 
 /// 子のプロセス（解析エンジン）が、コンソールの窓を出さないようにする。macOS には、そのような窓は無いので、何もしない。
@@ -42,6 +44,9 @@ pub const FEATURES: Features = Features {
     ocr: false,
     helper: false,
 };
+
+/// 窓の移動の判定に、子のフレームの移動も届くか。WKWebView は、どのフレームの移動も届く（wry の `navigation_policy`）。
+pub const NAVIGATION_SEES_SUBFRAMES: bool = true;
 
 /// 「まだ対応していません」の文。`what` は、対応していないもの。
 fn not_yet(what: &str) -> String {

@@ -8,23 +8,30 @@
 //! （ウィジェットが 48px 角の「迷い」ボタン 1 つで、取り消しのボタンが無いため）。「取り消し」は、最後の記録が無いとき押せない。
 //! 2 つのメニューの項目は、設定が変わったとき（設定のチェックからも、同期からも）と、記録の状態が変わったときに、その場で合わせる。
 //!
-//! macOS のアプリのメニュー（メニューバー。`mac_app_menu`）も、ここで作る。Quit（Cmd+Q）と、入力欄の取り消し・切り取り・
+//! macOS のアプリのメニュー（メニューバー。`mac_app_menu`）も、ここで作る。Quit（Cmd+Q）と、設定（Cmd+,）と、入力欄の取り消し・切り取り・
 //! コピー・貼り付け・すべてを選択（Cmd+Z/X/C/V/A）に要る編集のメニュー、窓のメニューだけで、
 //! ブラウザの機能（再読み込み・印刷・検索）は入れない。
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu, WINDOW_SUBMENU_ID};
-use tauri::{AppHandle, Manager, Runtime};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use crate::commands;
+use crate::widget_window::MAIN_LABEL;
 
 pub const MENU_NEW_SESSION: &str = "new_session";
 pub const MENU_TOGGLE_ORIENTATION: &str = "toggle_orientation";
 pub const MENU_UNDO: &str = "undo";
 pub const MENU_TOGGLE_SOUND: &str = "toggle_sound";
 pub const MENU_OPEN_MAIN: &str = "open_main";
+pub const MENU_OPEN_SETTINGS: &str = "open_settings";
 pub const MENU_QUIT: &str = "quit";
+
+/// 検討画面に「設定を開く」と知らせるイベントの名前（macOS のアプリのメニューの「設定…」）。
+pub const EVENT_OPEN_SETTINGS: &str = "open-settings";
+/// macOS の、設定を開くキー。
+const MAC_SETTINGS_ACCELERATOR: &str = "Cmd+,";
 
 /// メニューの 1 行。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -258,6 +265,8 @@ pub enum MacItem {
 pub enum MacEntry {
     /// 標準の項目（表示の文字）。
     Item(MacItem, &'static str),
+    /// 設定を開く項目（表示の文字。キーは Cmd+,）。
+    Settings(&'static str),
     /// 区切り線。
     Separator,
 }
@@ -276,6 +285,8 @@ pub const MAC_MENUS: [MacMenu; 3] = [
         title: None,
         entries: &[
             MacEntry::Item(MacItem::About, "JantamaReviewer について"),
+            MacEntry::Separator,
+            MacEntry::Settings("設定…"),
             MacEntry::Separator,
             MacEntry::Item(MacItem::Services, "サービス"),
             MacEntry::Separator,
@@ -353,6 +364,13 @@ pub fn mac_app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         for entry in spec.entries {
             match entry {
                 MacEntry::Item(item, label) => submenu.append(&mac_item(app, *item, label)?)?,
+                MacEntry::Settings(label) => submenu.append(&MenuItem::with_id(
+                    app,
+                    MENU_OPEN_SETTINGS,
+                    *label,
+                    true,
+                    Some(MAC_SETTINGS_ACCELERATOR),
+                )?)?,
                 MacEntry::Separator => submenu.append(&PredefinedMenuItem::separator(app)?)?,
             }
         }
@@ -385,6 +403,12 @@ pub fn handle_menu_event<R: Runtime>(app: &AppHandle<R>, id: &str) {
             }
         }
         MENU_OPEN_MAIN => commands::open_main_window_now(app),
+        MENU_OPEN_SETTINGS => {
+            commands::open_main_window_now(app);
+            if let Err(e) = app.emit_to(MAIN_LABEL, EVENT_OPEN_SETTINGS, ()) {
+                eprintln!("設定を開く知らせを送れませんでした: {e}");
+            }
+        }
         MENU_QUIT => app.exit(0),
         _ => {}
     }
@@ -662,7 +686,7 @@ mod tests {
             .iter()
             .filter_map(|entry| match entry {
                 MacEntry::Item(item, _) => Some(*item),
-                MacEntry::Separator => None,
+                MacEntry::Settings(_) | MacEntry::Separator => None,
             })
             .collect()
     }
@@ -672,12 +696,21 @@ mod tests {
         for menu in &MAC_MENUS {
             labels.extend(menu.title);
             for entry in menu.entries {
-                if let MacEntry::Item(_, label) = entry {
+                if let MacEntry::Item(_, label) | MacEntry::Settings(label) = entry {
                     labels.push(*label);
                 }
             }
         }
         labels
+    }
+
+    #[test]
+    fn the_macos_app_menu_opens_settings_with_cmd_comma() {
+        assert_eq!(MAC_SETTINGS_ACCELERATOR, "Cmd+,");
+        assert!(MAC_MENUS[0]
+            .entries
+            .iter()
+            .any(|entry| matches!(entry, MacEntry::Settings(_))));
     }
 
     #[test]

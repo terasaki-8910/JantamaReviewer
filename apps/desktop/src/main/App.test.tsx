@@ -88,6 +88,15 @@ describe('検討画面のシェル（U-8）', () => {
     expect(await screen.findByRole('heading', { level: 1, name: /10月8日\(木\) 21:40/ })).toBeInTheDocument();
     expect(rows[1]).toHaveAttribute('aria-current', 'true');
     expect(settings).not.toHaveAttribute('aria-current');
+
+    // U-57: Ctrl+, で設定が開く。もう開いていれば、履歴を増やさない
+    expect(settings).toHaveAttribute('title', '設定（Ctrl+,）');
+    expect(settings).toHaveAttribute('aria-keyshortcuts', 'Control+,');
+    await user.keyboard('{Control>}[Comma]{/Control}');
+    expect(await screen.findByRole('heading', { level: 1, name: '設定' })).toBeInTheDocument();
+    await user.keyboard('{Control>}[Comma]{/Control}');
+    await user.keyboard('{Alt>}{ArrowLeft}{/Alt}');
+    expect(await screen.findByRole('heading', { level: 1, name: /10月8日\(木\) 21:40/ })).toBeInTheDocument();
   });
 
   it('半荘が 1 つも無いときは、本文に短い案内を出し、一覧にも「半荘がありません」と出す（検索・選択の欄は出さない）', async () => {

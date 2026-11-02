@@ -41,6 +41,14 @@ pub const FEATURES: Features = Features {
     helper: true,
 };
 
+/// 窓の移動の判定に、子のフレームの移動も届くか。WebView2 は、一番上のフレームの移動だけが届く。
+pub const NAVIGATION_SEES_SUBFRAMES: bool = false;
+
+/// mjai の窓の User-Agent。WebView2 の既定のまま（Edge を名乗る）。
+pub fn mjai_user_agent() -> Option<String> {
+    None
+}
+
 /// 窓を作るときに渡す、WebView の設定。WebView2 の設定は、窓を作ったあとに書き込む（`harden_webview`）ので、ここでは何もしない。
 /// 保存領域は、`data_directory`（`widget_window::build_window`・mjai の窓）で分ける。
 pub fn with_webview_options<'a, R: Runtime, M: Manager<R>>(

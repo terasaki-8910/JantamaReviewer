@@ -187,6 +187,10 @@ pub fn is_reserved(chord: &str) -> bool {
     if ctrl && matches!(code, "KeyK" | "KeyZ" | "KeyY") {
         return true;
     }
+    // 設定を開く（Ctrl+,）
+    if ctrl && !alt && !shift && code == "Comma" {
+        return true;
+    }
     alt && !ctrl && !shift && matches!(code, "ArrowLeft" | "ArrowRight")
 }
 
@@ -358,6 +362,7 @@ mod tests {
             "Ctrl+KeyK",
             "Ctrl+KeyZ",
             "Ctrl+KeyY",
+            "Ctrl+Comma",
             "Ctrl+Shift+KeyZ",
             "Tab",
             "Shift+Tab",
