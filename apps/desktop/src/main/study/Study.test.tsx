@@ -118,6 +118,10 @@ describe('U-55 もう一度', () => {
     await user.click(screen.getByRole('button', { name: '出題を始める' }));
     for (let n = 1; n <= 4; n += 1) {
       await solve(user);
+      // 保存したあとも、いま答えた結果の理由が残る
+      if (document.querySelector('[data-ai="verdict"]')?.getAttribute('data-result') === 'ng') {
+        expect(document.querySelector('.v-why')?.textContent).toBe('間違えたので、この回の最後にもう一度出します');
+      }
       await user.click(screen.getByRole('button', { name: '次の問題へ' }));
     }
     await solve(user);

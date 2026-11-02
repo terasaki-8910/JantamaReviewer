@@ -118,6 +118,8 @@ export function useQuizAnswer(options: QuizAnswerOptions): QuizAnswer {
   const { decision, sessionId, mode, threshold, previousIntervalDays, existing, record, draft, onAnswered, practice } = options;
   // 前に預けた下書き（すでに答えた問題では使わない）
   const [restored] = useState(() => (existing === null ? (draft?.initial ?? null) : null));
+  // この画面で答える問題か（答えを保存すると、呼ぶ側の `existing` は埋まるので、最初の値を覚えておく）
+  const [fresh] = useState(existing === null);
   // 問題を見せた時刻（見せたあとの最初の描画で決める。呼ぶ側は、問題ごとに作り直す。下書きがあれば、最初に見せた時刻のまま）
   const shownAt = useRef(restored?.shownAt ?? 0);
   useEffect(() => {
@@ -220,11 +222,11 @@ export function useQuizAnswer(options: QuizAnswerOptions): QuizAnswer {
       dueDate: row.due_date,
       previousDays: previousIntervalDays,
       reselected: row.reselect_count >= 1,
-      fresh: existing === null,
-      requeued: existing === null && onAnswered !== undefined && !row.correct,
+      fresh,
+      requeued: fresh && onAnswered !== undefined && !row.correct,
       practice: practice !== undefined,
     };
-  }, [stage, row, previousIntervalDays, existing, onAnswered, practice]);
+  }, [stage, row, previousIntervalDays, fresh, onAnswered, practice]);
 
   return {
     stage,
