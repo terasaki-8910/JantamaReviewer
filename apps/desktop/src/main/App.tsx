@@ -24,6 +24,7 @@ import { SessionPage } from './SessionPage';
 import { SettingsPage } from './SettingsPage';
 import { Sidebar, TopBar } from './Sidebar';
 import { QuizPage } from './study/QuizPage';
+import { RetryPage } from './study/RetryFlow';
 import { ReviewPage } from './study/ReviewPage';
 import { StudyProvider, useStudyData, type StudyValue } from './study/StudyProvider';
 import { TodayPage } from './study/TodayPage';
@@ -320,6 +321,7 @@ function Shell({ solvedProblems, recordsNotice, startOnSettings, onRecordsReplac
   const openFromList = useCallback((sessionId: string) => push(sessionView(sessionId)), [push]);
   const openToday = useCallback(() => push({ kind: 'today' }), [push]);
   const openReview = useCallback(() => push({ kind: 'review' }), [push]);
+  const openRetry = useCallback(() => push({ kind: 'retry' }), [push]);
   const openLog = useCallback(() => push({ kind: 'log' }), [push]);
   const openWeek = useCallback(() => push({ kind: 'week' }), [push]);
   // ログの行: 保存した答えで開く（答えの種類は、最後の答えのもの）
@@ -548,8 +550,9 @@ function Shell({ solvedProblems, recordsNotice, startOnSettings, onRecordsReplac
             />
           )}
           {view.kind === 'import' && <ImportPage flow={flow} onOpenSession={openSession} />}
-          {view.kind === 'today' && <TodayPage onOpen={openProblem} />}
+          {view.kind === 'today' && <TodayPage onOpen={openProblem} onRetry={openRetry} />}
           {view.kind === 'review' && <ReviewPage />}
+          {view.kind === 'retry' && <RetryPage onDone={openToday} />}
           {view.kind === 'log' && <LogPage state={log} onOpen={openLogged} />}
           {view.kind === 'week' && <WeekPage sessions={sessions ?? NO_SESSIONS} summaries={summaries} />}
           {view.kind === 'replay' && <ReplayPage sessionId={view.sessionId} startKey={view.key} />}
@@ -561,6 +564,7 @@ function Shell({ solvedProblems, recordsNotice, startOnSettings, onRecordsReplac
               onOpen={openProblem}
               onToday={openToday}
               onReview={openReview}
+              onRetry={openRetry}
             />
           )}
           {selectedSession !== null && (

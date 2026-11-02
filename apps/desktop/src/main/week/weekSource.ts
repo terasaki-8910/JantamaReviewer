@@ -10,7 +10,7 @@
  * 数える週（`weeks`）の外のものは、作らない（局の表の組み立ては、局の評価の結びつけを当てはめ直すので、少し重い）。
  * 局の表の組み立ては、半荘・まとめ・再生した結果が同じものである間は、覚えておく。
  */
-import { markOffsetFromGrade, problemId, type HanchanSummary, type Problem } from '@jantama/engine';
+import { markOffsetFromGrade, matchesTopChoice, problemId, type HanchanSummary, type Problem } from '@jantama/engine';
 
 import type { AnswerRow, SessionRecord } from '../../api/types';
 import { buildHandTable } from '../handRows';
@@ -74,6 +74,7 @@ export function buildWeekSource(input: WeekSourceInput): WeekSource {
       week,
       mode: answer.mode,
       correct: answer.correct,
+      topMatch: matchesTopChoice(found.decision, answer.choice),
       causes: answer.causes,
       phases: phasesOf(found.decision.shanten, found.decision.tags),
     });

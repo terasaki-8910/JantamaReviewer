@@ -14,7 +14,7 @@ import {
 
 describe('N-5: 画面の解決（メモリの中の状態だけで持つ）', () => {
   it('いま在る画面は、そのまま画面になる', () => {
-    expect(VIEW_KINDS).toEqual(['none', 'session', 'import', 'settings', 'today', 'quiz', 'review', 'log', 'week', 'replay']);
+    expect(VIEW_KINDS).toEqual(['none', 'session', 'import', 'settings', 'today', 'quiz', 'review', 'retry', 'log', 'week', 'replay']);
     const views: View[] = [
       { kind: 'none' },
       sessionView('20261009-161200'),
@@ -22,6 +22,7 @@ describe('N-5: 画面の解決（メモリの中の状態だけで持つ）', ()
       { kind: 'settings' },
       { kind: 'today' },
       { kind: 'review' },
+      { kind: 'retry' },
       { kind: 'log' },
       { kind: 'week' },
       quizView('20261009-161200', 'k2h1e14'),

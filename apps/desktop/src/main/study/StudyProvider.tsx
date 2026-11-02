@@ -31,7 +31,7 @@ import {
 } from 'react';
 
 import { api, errorMessage, onSettingsChanged } from '../../api/tauri';
-import type { AnswerNotes, AnswerRow, NewAnswer, SessionRecord, Settings, StoredProblemRef } from '../../api/types';
+import type { AnswerMode, AnswerNotes, AnswerRow, NewAnswer, SessionRecord, Settings, StoredProblemRef } from '../../api/types';
 import { useUndo } from '../undo/UndoProvider';
 import { GameStore, type GameState } from './gameStore';
 import { resolveCommand } from './resolveEdits';
@@ -84,6 +84,13 @@ export interface Located {
   decision: Decision;
 }
 
+/** もう一度解く問題（U-55）。不正解だった回の答えの種類（出題は見出しに実戦の行動を出し、解き直しは出さない）。 */
+export interface RetryEntry {
+  sessionId: string;
+  key: string;
+  mode: AnswerMode;
+}
+
 export interface StudyValue {
   /** 設定・答え・すべての半荘の結果を読み終えた（数と組を出してよい）。 */
   ready: boolean;
@@ -125,6 +132,12 @@ export interface StudyValue {
    * 保存のコマンドは、状態の変化も知らせるので、一覧はそれでも読み直される。これは、保存が済んだ直後に、確かに反映するため。
    */
   reloadSessions: () => Promise<void>;
+  /** 今日のもう一度解く問題（前から順に出す）。解決した問題・消した半荘の問題は入らない。アプリを閉じる・日が替わると消える。 */
+  retryQueue: readonly RetryEntry[];
+  /** 不正解だった問題を、もう一度の後ろに足す（もう入っていれば、何もしない）。 */
+  addRetry: (entry: RetryEntry) => void;
+  /** もう一度の答えを受ける。正解なら外し、不正解なら後ろに回す。 */
+  settleRetry: (entry: RetryEntry, correct: boolean) => void;
 }
 
 const EMPTY_MODEL: StudyModel = {
@@ -314,6 +327,34 @@ export function useStudyData(sessions: readonly SessionRecord[] | null, reloadSe
     [sessionList, games],
   );
 
+  // もう一度解く問題。記録しないので、メモリの中だけに持つ。日付つきで持って、日が替わったら無いものとして扱う
+  const [retry, setRetry] = useState<{ day: string; entries: readonly RetryEntry[] }>({ day: studyDay, entries: [] });
+  const sameRetry = (a: RetryEntry, b: RetryEntry) => a.sessionId === b.sessionId && a.key === b.key;
+  const addRetry = useCallback(
+    (entry: RetryEntry) => {
+      setRetry((now) => {
+        const entries = now.day === studyDay ? now.entries : [];
+        return entries.some((other) => sameRetry(other, entry)) ? now : { day: studyDay, entries: [...entries, entry] };
+      });
+    },
+    [studyDay],
+  );
+  const settleRetry = useCallback((entry: RetryEntry, correct: boolean) => {
+    setRetry((now) => {
+      const others = now.entries.filter((other) => !sameRetry(other, entry));
+      return { day: now.day, entries: correct ? others : [...others, entry] };
+    });
+  }, []);
+  const retryQueue = useMemo(
+    () =>
+      retry.day !== studyDay
+        ? []
+        : retry.entries.filter(
+            (entry) => !resolvedIds.has(problemId({ sessionId: entry.sessionId, key: entry.key })) && locate(entry.sessionId, entry.key) !== null,
+          ),
+    [retry, studyDay, resolvedIds, locate],
+  );
+
   const gameState = useCallback((sessionId: string) => games.get(sessionId), [games]);
   const session = useCallback((sessionId: string) => sessionList.find((s) => s.id === sessionId), [sessionList]);
 
@@ -342,6 +383,9 @@ export function useStudyData(sessions: readonly SessionRecord[] | null, reloadSe
       updateNotes,
       setResolved,
       reloadSessions,
+      retryQueue,
+      addRetry,
+      settleRetry,
     }),
     [
       ready,
@@ -361,6 +405,9 @@ export function useStudyData(sessions: readonly SessionRecord[] | null, reloadSe
       updateNotes,
       setResolved,
       reloadSessions,
+      retryQueue,
+      addRetry,
+      settleRetry,
     ],
   );
 }

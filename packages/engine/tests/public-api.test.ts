@@ -162,6 +162,8 @@ describe('公開 API（src/index.ts）', () => {
       'keyOfDecision',
       'studyDate',
       'scheduleFirstReview',
+      'isFirstTryCorrect',
+      'matchesTopChoice',
       'answerOptions',
       'discardCandidates',
       'choiceProbability',

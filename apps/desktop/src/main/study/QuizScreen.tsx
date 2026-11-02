@@ -44,6 +44,10 @@ export interface QuizScreenProps {
   previousIntervalDays: number | null;
   nextLabel: string;
   onNext: () => void;
+  /** 答えを保存したあとに呼ぶ（今日の出題・解き直しが、不正解を「もう一度」に回す）。 */
+  onAnswered?: (row: AnswerRow) => void;
+  /** もう一度の問題（答えを記録しない。U-55）。 */
+  practice?: { onSettled: (correct: boolean) => void };
 }
 
 function TriangleLeft() {
@@ -74,6 +78,8 @@ export function QuizScreen({
   previousIntervalDays,
   nextLabel,
   onNext,
+  onAnswered,
+  practice,
 }: QuizScreenProps) {
   const study = useStudy();
   const { game, decision, session } = located;
@@ -87,7 +93,7 @@ export function QuizScreen({
 
   const board = steps[step] ?? decision.board;
   const past = step < last;
-  const work = useQuizWork({ decision, sessionId: session.id, mode, board, past, existing, previousIntervalDays });
+  const work = useQuizWork({ decision, sessionId: session.id, mode, board, past, existing, previousIntervalDays, onAnswered, practice });
   // 読み（F23）: 答え合わせのあとにだけ作る（答える前は null）
   const { work: reads, reserved: readsReserved } = useQuizReads({ sessionId: session.id, game, decision, past, revealed: work.revealed });
   const info = useMemo(() => boardInfoOf(decision.board, steps), [decision.board, steps]);

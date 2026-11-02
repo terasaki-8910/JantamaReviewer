@@ -97,6 +97,7 @@ const answer = (week: string, patch: Partial<WeekAnswer> = {}): WeekAnswer => ({
   week,
   mode: 'quiz',
   correct: true,
+  topMatch: false,
   causes: [],
   phases: ['1向聴'],
   ...patch,
@@ -117,7 +118,7 @@ describe('U-30 今週の数・差の原因の割合（局面に対する割合�
         answers: [
           answer(W, { mode: 'quiz', correct: true }),
           answer(W, { mode: 'quiz', correct: false }),
-          answer(W, { mode: 'review', correct: true }),
+          answer(W, { mode: 'review', correct: true, topMatch: true }),
           answer(W, { mode: 'review', correct: true }),
           answer(PREV, { mode: 'quiz', correct: false }),
         ],
@@ -128,8 +129,12 @@ describe('U-30 今週の数・差の原因の割合（局面に対する割合�
     expect([week?.quiz, week?.review]).toEqual([2, 2]);
     expect(week?.correct).toBe(3);
     expect(week?.correctPercent).toBe(75);
+    // U-56 答えの AI 一致率: 5% の正解とは別に、AI の1位と同じだった割合
+    expect(week?.topMatched).toBe(1);
+    expect(week?.topMatchPercent).toBe(25);
     expect(s.get(PREV)?.answers).toBe(1);
     expect(s.get(PREV)?.correctPercent).toBe(0);
+    expect(s.get(PREV)?.topMatchPercent).toBe(0);
   });
 
   it('原因の割合は、答えた局面に対して。2 つ付いた局面は両方に数えるので、合計が 100% を超える', () => {
@@ -180,6 +185,7 @@ describe('U-30 今週の数・差の原因の割合（局面に対する割合�
     const s = summarizeWeeks([W], source({})).get(W);
     expect(s?.answers).toBe(0);
     expect(s?.correctPercent).toBeNull();
+    expect(s?.topMatchPercent).toBeNull();
     expect(s?.causePercents).toBeNull();
     expect(s?.causeCounts).toEqual({ ukeire: 0, shape: 0, value: 0, defense: 0, other: 0 });
     expect(s?.agreePercent).toBeNull();

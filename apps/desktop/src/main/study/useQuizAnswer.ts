@@ -11,7 +11,9 @@
  * 呼ぶ側の置き場（`draft`）に預けられる。戻ったときは、その下書きから始める（答えるまでの時間は、最初に見せたときから数える）。
  */
 import {
+  isFirstTryCorrect,
   keyOfDecision,
+  matchesTopChoice,
   plainTile,
   scheduleFirstReview,
   scheduleReview,
@@ -57,9 +59,13 @@ export interface QuizAnswerOptions {
   record: (answer: NewAnswer) => Promise<AnswerRow>;
   /** 答える前の下書きの置き場（任意）。すでに答えた問題には使わない。 */
   draft?: QuizDraftStore;
+  /** 答えを保存したあとに呼ぶ（今日の出題・解き直しが、不正解を「もう一度」に回す）。 */
+  onAnswered?: (row: AnswerRow) => void;
+  /** もう一度の問題（U-55）。答えを保存せず、正解かどうかだけを知らせる。間隔も期限も変えない。 */
+  practice?: { onSettled: (correct: boolean) => void };
 }
 
-/** 解き直しの結果（E-5・R8-6）。 */
+/** 答え合わせの結果（E-5・E-57・R8-6）。 */
 export interface Verdict {
   correct: boolean;
   /** 次の解き直しまでの間隔（日）と、その日（YYYY-MM-DD）。 */
@@ -68,6 +74,12 @@ export interface Verdict {
   /** 前の間隔（日）。 */
   previousDays: number | null;
   reselected: boolean;
+  /** いま答えた結果か（保存してあった答えを開いたときは false）。 */
+  fresh: boolean;
+  /** 不正解を、この回の最後のもう一度に回したか。 */
+  requeued: boolean;
+  /** もう一度の問題の結果か（記録しない）。 */
+  practice: boolean;
 }
 
 export interface QuizAnswer {
@@ -87,18 +99,23 @@ export interface QuizAnswer {
   row: AnswerRow | null;
   /** 答え合わせの内容（AI の評価）。答え合わせのあとだけ。 */
   model: RevealModel | null;
-  /** 解き直しの結果（解き直しの答え合わせのあと）。 */
+  /** 答え合わせの結果（答え合わせのあと）。 */
   verdict: Verdict | null;
+  /** もう一度の問題か（答えを記録しない）。 */
+  practice: boolean;
   /** 保存できなかった理由。 */
   error: string | null;
 }
+
+/** もう一度の問題の、保存しない答えの番号（保存した答えの番号は 1 から）。 */
+const PRACTICE_ROW_ID = -1;
 
 function keyOf(choice: QuizChoice): string {
   return choice.type === 'dahai' ? plainTile(choice.tile) : choice.id;
 }
 
 export function useQuizAnswer(options: QuizAnswerOptions): QuizAnswer {
-  const { decision, sessionId, mode, threshold, previousIntervalDays, existing, record, draft } = options;
+  const { decision, sessionId, mode, threshold, previousIntervalDays, existing, record, draft, onAnswered, practice } = options;
   // 前に預けた下書き（すでに答えた問題では使わない）
   const [restored] = useState(() => (existing === null ? (draft?.initial ?? null) : null));
   // 問題を見せた時刻（見せたあとの最初の描画で決める。呼ぶ側は、問題ごとに作り直す。下書きがあれば、最初に見せた時刻のまま）
@@ -144,40 +161,51 @@ export function useQuizAnswer(options: QuizAnswerOptions): QuizAnswer {
     const durationMs = Math.max(0, answeredAt - shownAt.current);
     const model = buildReveal(decision, choice, threshold);
     const today = studyDate(new Date(answeredAt));
+    const firstTry = isFirstTryCorrect(model.correct, reselects, matchesTopChoice(decision, choice));
     const schedule =
       mode === 'quiz'
-        ? scheduleFirstReview(today)
+        ? scheduleFirstReview(today, firstTry)
         : scheduleReview(previousIntervalDays, model.correct, today, reselects);
+    const answer: NewAnswer = {
+      session_id: sessionId,
+      decision_key: keyOfDecision(decision),
+      mode,
+      shown_at: shownAt.current,
+      answered_at: answeredAt,
+      choice,
+      reason: reason.trim(),
+      duration_ms: durationMs,
+      reselect_count: reselects,
+      correct: model.correct,
+      causes: [],
+      principle: '',
+      maka_move: null,
+      interval_days: schedule.intervalDays,
+      due_date: schedule.dueDate,
+    };
+    // もう一度の問題は、保存しない（答えの行を増やさず、間隔も期限も変えない。U-55）
+    if (practice !== undefined) {
+      setRow({ ...answer, id: PRACTICE_ROW_ID, causes: [], principle: '', maka_move: null });
+      setElapsedSec(durationMs / 1000);
+      setStage('revealed');
+      practice.onSettled(model.correct);
+      return true;
+    }
     setStage('saving');
     setError(null);
     try {
-      const saved = await record({
-        session_id: sessionId,
-        decision_key: keyOfDecision(decision),
-        mode,
-        shown_at: shownAt.current,
-        answered_at: answeredAt,
-        choice,
-        reason: reason.trim(),
-        duration_ms: durationMs,
-        reselect_count: reselects,
-        correct: model.correct,
-        causes: [],
-        principle: '',
-        maka_move: null,
-        interval_days: schedule.intervalDays,
-        due_date: schedule.dueDate,
-      });
+      const saved = await record(answer);
       setRow(saved);
       setElapsedSec(durationMs / 1000);
       setStage('revealed');
+      onAnswered?.(saved);
       return true;
     } catch (failure) {
       setStage('answering');
       setError(`答えを保存できませんでした: ${errorMessage(failure)}`);
       return false;
     }
-  }, [canReveal, choice, decision, mode, previousIntervalDays, reason, record, reselects, sessionId, threshold]);
+  }, [canReveal, choice, decision, mode, onAnswered, practice, previousIntervalDays, reason, record, reselects, sessionId, threshold]);
 
   const model = useMemo(
     () => (stage === 'revealed' && choice !== null ? buildReveal(decision, choice, threshold) : null),
@@ -185,17 +213,35 @@ export function useQuizAnswer(options: QuizAnswerOptions): QuizAnswer {
   );
 
   const verdict = useMemo<Verdict | null>(() => {
-    if (mode !== 'review' || stage !== 'revealed' || row === null) return null;
+    if (stage !== 'revealed' || row === null) return null;
     return {
       correct: row.correct,
       intervalDays: row.interval_days,
       dueDate: row.due_date,
       previousDays: previousIntervalDays,
       reselected: row.reselect_count >= 1,
+      fresh: existing === null,
+      requeued: existing === null && onAnswered !== undefined && !row.correct,
+      practice: practice !== undefined,
     };
-  }, [mode, stage, row, previousIntervalDays]);
+  }, [stage, row, previousIntervalDays, existing, onAnswered, practice]);
 
-  return { stage, choice, reason, setReason, choose, reselects, canReveal, reveal, elapsedSec, row, model, verdict, error };
+  return {
+    stage,
+    choice,
+    reason,
+    setReason,
+    choose,
+    reselects,
+    canReveal,
+    reveal,
+    elapsedSec,
+    row,
+    model,
+    verdict,
+    practice: practice !== undefined,
+    error,
+  };
 }
 
 

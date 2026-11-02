@@ -29,6 +29,7 @@ export type View =
   | { kind: 'today' }
   | { kind: 'quiz'; sessionId: string; key: string; mode: AnswerMode }
   | { kind: 'review' }
+  | { kind: 'retry' }
   | { kind: 'log' }
   | { kind: 'week' }
   | { kind: 'replay'; sessionId: string; key?: string };
@@ -43,6 +44,7 @@ export const VIEW_KINDS: readonly ViewKind[] = [
   'today',
   'quiz',
   'review',
+  'retry',
   'log',
   'week',
   'replay',
@@ -86,6 +88,8 @@ export function resolveView(value: unknown): View {
       return { kind: 'today' };
     case 'review':
       return { kind: 'review' };
+    case 'retry':
+      return { kind: 'retry' };
     case 'log':
       return { kind: 'log' };
     case 'week':

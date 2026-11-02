@@ -1,10 +1,11 @@
 /**
  * 出題の画面（今日の出題の 1 問、または、残りから追加で解く 1 問、解き直しの 1 問を直接開いたとき）。
  * 出題は、今日の組の何問目かを見出しに出し、答え合わせのあとは「次の問題へ」で、今日の次の問題に進む。
- * 組の最後（または組に入っていない問題）では、今日の出題に戻る。
+ * 組の最後（または組に入っていない問題）では、今日の出題に戻る。不正解だった問題があれば、その前に、もう一度解く（U-55）。
  */
 import type { AnswerMode, AnswerRow } from '../../api/types';
 import { QuizScreen } from './QuizScreen';
+import { retryLabel } from './RetryFlow';
 import { StudyNotice } from './StudyNotice';
 import { useStudy } from './StudyProvider';
 
@@ -16,6 +17,8 @@ interface QuizPageProps {
   onOpen: (sessionId: string, key: string) => void;
   onToday: () => void;
   onReview: () => void;
+  /** もう一度の画面を開く。 */
+  onRetry: () => void;
 }
 
 /** その問題の、いちばん新しい答え（`mode` を渡せば、その種類の中で）。無ければ null。 */
@@ -45,7 +48,7 @@ function answerBefore(answers: readonly AnswerRow[], row: AnswerRow): AnswerRow 
   return found;
 }
 
-export function QuizPage({ sessionId, decisionKey, mode, onOpen, onToday, onReview }: QuizPageProps) {
+export function QuizPage({ sessionId, decisionKey, mode, onOpen, onToday, onReview, onRetry }: QuizPageProps) {
   const study = useStudy();
   if (!study.ready) {
     return <StudyNotice title="出題">読み込み中です。</StudyNotice>;
@@ -93,10 +96,12 @@ export function QuizPage({ sessionId, decisionKey, mode, onOpen, onToday, onRevi
     .map((item, at) => ({ item, at }))
     .filter(({ item, at }) => item.answer === null && !item.resolved && isOther(item, at));
   const nextItem = (pending.find(({ at }) => at > index) ?? pending[0])?.item;
+  const retries = study.retryQueue.length;
   const openNext = () => {
     // 答えた直後の一覧を見る（画面の描き直しを待たずに、いまの答えの数で決める）
-    if (nextItem === undefined) onToday();
-    else onOpen(nextItem.problem.sessionId, nextItem.problem.key);
+    if (nextItem !== undefined) onOpen(nextItem.problem.sessionId, nextItem.problem.key);
+    else if (retries > 0) onRetry();
+    else onToday();
   };
 
   return (
@@ -110,8 +115,11 @@ export function QuizPage({ sessionId, decisionKey, mode, onOpen, onToday, onRevi
       badMove={problem?.kind === 'disagreement'}
       existing={existing}
       previousIntervalDays={null}
-      nextLabel={nextItem === undefined ? '今日の出題に戻る' : '次の問題へ'}
+      nextLabel={nextItem !== undefined ? '次の問題へ' : retries > 0 ? retryLabel(retries) : '今日の出題に戻る'}
       onNext={openNext}
+      onAnswered={(row) => {
+        if (!row.correct) study.addRetry({ sessionId: row.session_id, key: row.decision_key, mode: 'quiz' });
+      }}
     />
   );
 }

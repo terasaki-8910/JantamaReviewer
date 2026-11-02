@@ -3,7 +3,7 @@
  * アプリ全体（App）を、半荘の保存先の偽物と、答えの記録の偽物の上で動かして、使う人と同じ操作で確かめる。
  * 実ブラウザでの見え方（横スクロール・axe・描かれた色）は、tests/browser/quiz.browser.test.ts が確かめる。
  */
-import { findDecisionByKey, listProblems } from '@jantama/engine';
+import { answerOptions, findDecisionByKey, listProblems, topChoice } from '@jantama/engine';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,8 +13,9 @@ import { FakeStudyStore, answerRow, gameOf } from '../../../tests/fake-study';
 import { fx4Ocr, fx4Session } from '../../../tests/import-fixtures';
 import { baseSettings, installTauriMock } from '../../../tests/tauri-mock';
 import { revealed } from '../../../tests/reveal';
-import type { Settings } from '../../api/types';
+import type { AnswerRow, Settings } from '../../api/types';
 import { App } from '../App';
+import { tileName } from './tiles';
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn(),
@@ -91,6 +92,89 @@ async function solve(user: ReturnType<typeof userEvent.setup>, reason = '試験�
   await user.click(screen.getByRole('button', { name: '答え合わせ' }));
   await revealed();
 }
+
+/** いま出ている問題に、AI の 1 位で答える（`rows` は、不正解だった答え。見出しから問題を探す）。 */
+async function answerTop(user: ReturnType<typeof userEvent.setup>, rows: readonly AnswerRow[]) {
+  await screen.findByLabelText('理由（1行）');
+  const heading = screen.getByRole('heading', { level: 1 }).textContent;
+  const decision = rows
+    .map((row) => findDecisionByKey(gameOf('fx4'), row.decision_key))
+    .find((found) => found !== undefined && `${found.kyokuLabel} ${found.junme}巡目` === heading);
+  if (decision === undefined) throw new Error(`問題が見つからない: ${heading}`);
+  const top = topChoice(decision);
+  if (top?.type === 'dahai') {
+    await user.click(screen.getAllByRole('button', { name: new RegExp(`^${tileName(top.tile)}`) })[0] as HTMLElement);
+  } else if (top?.type === 'option') {
+    const option = answerOptions(decision).find((candidate) => candidate.id === top.id);
+    await user.click(screen.getByRole('radio', { name: new RegExp(option?.label ?? '') }));
+  }
+  await user.click(screen.getByRole('button', { name: '答え合わせ' }));
+  await revealed();
+}
+
+describe('U-55 もう一度', () => {
+  /** 今日の出題を最後まで解いて、最後の問題の答え合わせで止める。 */
+  async function solveAllToday(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole('button', { name: '出題を始める' }));
+    for (let n = 1; n <= 4; n += 1) {
+      await solve(user);
+      await user.click(screen.getByRole('button', { name: '次の問題へ' }));
+    }
+    await solve(user);
+  }
+
+  it('不正解の問題は、最後の次に記録せずに出る。不正解なら残り、AI の 1 位で正解すると外れて、今日の出題に戻る', async () => {
+    const { user, study } = setup({ only: 'fx4' });
+    await loaded();
+    await openToday(user);
+    await solveAllToday(user);
+    const saved = study.rows.length;
+    const wrong = study.rows.filter((row) => !row.correct);
+    expect(wrong.length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: `もう一度解く（${wrong.length}問）` }));
+
+    let left = wrong.length;
+    let missed = false;
+    while (left > 0) {
+      // 答える前は、AI の情報が無い。もう一度の見出しが出る
+      await screen.findByLabelText('理由（1行）');
+      expect(document.querySelector('[data-ai]')).toBeNull();
+      expect(document.querySelector('.kicker')?.textContent).toBe(`もう一度 · 残り ${left}問`);
+      if (!missed) {
+        // 同じ手でもう一度間違える。記録に書く欄は無く、後ろに回る
+        missed = true;
+        await solve(user);
+        expect(document.querySelector('[data-ai="verdict"]')?.getAttribute('data-result')).toBe('ng');
+        expect(document.querySelector('[data-ai="learn"]')).toBeNull();
+        expect(document.querySelector('.v-why')?.textContent).toContain('記録せず');
+        expect(study.rows).toHaveLength(saved);
+        await user.click(screen.getByRole('button', { name: '次へ' }));
+        continue;
+      }
+      await answerTop(user, wrong);
+      expect(document.querySelector('[data-ai="verdict"]')?.getAttribute('data-result')).toBe('ok');
+      expect(study.rows).toHaveLength(saved);
+      left -= 1;
+      await user.click(screen.getByRole('button', { name: left === 0 ? '今日の出題に戻る' : '次へ' }));
+    }
+    expect(await screen.findByRole('heading', { level: 1, name: '今日の出題' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /もう一度解く/ })).toBeNull();
+    // 期限は、最初の答えのまま
+    expect(study.rows.filter((row) => !row.correct).every((row) => row.interval_days === 1)).toBe(true);
+  }, 90_000);
+
+  it('今日の出題の画面に、残っている数のボタンが出る', async () => {
+    const { user, study } = setup({ only: 'fx4' });
+    await loaded();
+    await openToday(user);
+    await solveAllToday(user);
+    const wrong = study.rows.filter((row) => !row.correct).length;
+    await openToday(user);
+    await user.click(screen.getByRole('button', { name: `もう一度解く（${wrong}問）` }));
+    expect(await screen.findByLabelText('理由（1行）')).toBeInTheDocument();
+    expect(sideButton(/^今日の出題/)).toHaveAttribute('aria-current', 'page');
+  }, 90_000);
+});
 
 describe('U-15 サイドバーの今日の出題・解き直し', () => {
   it('今日の出題の数（まだ解いていない問題）と、解き直しの数（今日が期限）を、行の右に出す。読み込みが終わるまでは出さない', async () => {
@@ -264,7 +348,7 @@ describe('U-16 出題と答え合わせ（今日の出題を順に解く）', ()
     expect(await screen.findByRole('heading', { level: 1, name: '東2局 11巡目' })).toBeInTheDocument();
   });
 
-  it('5 問とも解くと、最後の問題の次は「今日の出題に戻る」。一覧は 5 / 5 で、始めるボタンは無い', async () => {
+  it('5 問とも解くと、一覧は 5 / 5 で、始めるボタンは無い', async () => {
     const { user } = setup();
     await loaded();
     await openToday(user);
@@ -276,8 +360,8 @@ describe('U-16 出題と答え合わせ（今日の出題を順に解く）', ()
     }
     await solve(user);
     expect(screen.queryByRole('button', { name: '次の問題へ' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: '今日の出題に戻る' }));
-    expect(await screen.findByRole('heading', { level: 1, name: '今日の出題' })).toBeInTheDocument();
+    // 不正解があれば、最後の問題の次はもう一度（U-55。全部正解のときの「今日の出題に戻る」も、そこで確かめる）
+    await openToday(user);
     expect(document.querySelector('.nums')?.textContent).toBe('5 / 5 問を解きました');
     expect(screen.queryByRole('button', { name: /出題を始める|続きから/ })).toBeNull();
     expect(sideCount(/^今日の出題/)).toBe('0');
@@ -426,7 +510,19 @@ describe('U-17 解き直し', () => {
       await waitFor(() => expect(document.querySelector('.progress')?.textContent).toBe(`${n + 1} / 3`));
     }
     await solve(user);
-    await user.click(screen.getByRole('button', { name: '解き直しを終える' }));
+    // 不正解は、もう一度解いてから終わる（U-55）。もう一度の答えは記録されない
+    const saved = study.rows.length;
+    const wrong = study.rows.filter((row) => row.mode === 'review' && !row.correct);
+    if (wrong.length > 0) {
+      await user.click(screen.getByRole('button', { name: `もう一度解く（${wrong.length}問）` }));
+      for (let left = wrong.length; left > 0; left -= 1) {
+        await answerTop(user, wrong);
+        await user.click(screen.getByRole('button', { name: left === 1 ? '解き直しを終える' : '次へ' }));
+      }
+    } else {
+      await user.click(screen.getByRole('button', { name: '解き直しを終える' }));
+    }
+    expect(study.rows).toHaveLength(saved);
     expect(await screen.findByText(/今日の解き直しは、終わりました（3問のうち、正解 \d問）。/)).toBeInTheDocument();
     expect(screen.getByText(/次の解き直しは、10月1[0-6]日です。/)).toBeInTheDocument();
     expect(sideCount(/^解き直し/)).toBe('0');

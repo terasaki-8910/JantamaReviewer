@@ -101,6 +101,20 @@ export function TilesSection({ summary: s, isCurrent }: Pick<WindowProps, 'summa
           }
           sub={s.answers === 0 ? 'まだ答えがありません' : `${s.correct} / ${s.answers}問`}
         />
+        <Tile
+          k="答えの AI 一致率"
+          value={
+            s.topMatchPercent === null ? (
+              '—'
+            ) : (
+              <>
+                {s.topMatchPercent}
+                <small>%</small>
+              </>
+            )
+          }
+          sub={s.answers === 0 ? '' : `${s.topMatched} / ${s.answers}問`}
+        />
         <Tile k="迷いマーク" value={s.marks} sub={s.marks === 0 ? '' : `うち答えたもの ${s.marksAnswered}`} />
         <Tile k="半荘" value={s.games} sub={s.games === 0 ? '' : '取り込んだ半荘'} />
       </ul>

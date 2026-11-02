@@ -6,6 +6,7 @@ import {
   addDays,
   isCorrectAnswer,
   isDue,
+  isFirstTryCorrect,
   nextIntervalDays,
   scheduleFirstReview,
   scheduleReview,
@@ -145,6 +146,20 @@ describe('E-25 出題で答えた問題は、正解かどうかにかかわら�
         expect(scheduleReview(null, correct, '2026-10-09', reselect)).toEqual(scheduleFirstReview('2026-10-09'));
       }
     }
+  });
+
+  it('E-57 一発正解は 3日後。そのあとは 7 → 14 → 30 → 60日と進み、間違えると1日に戻る', () => {
+    expect(scheduleFirstReview('2026-10-09', true)).toEqual({ intervalDays: 3, dueDate: '2026-10-12' });
+    expect(scheduleFirstReview('2026-12-30', true)).toEqual({ intervalDays: 3, dueDate: '2027-01-02' });
+    expect(scheduleReview(3, true, '2026-10-12')).toEqual({ intervalDays: 7, dueDate: '2026-10-19' });
+    expect(scheduleReview(3, false, '2026-10-12')).toEqual({ intervalDays: 1, dueDate: '2026-10-13' });
+  });
+
+  it('E-57 一発正解は、正解で、選び直しが 0 回で、AI の1位と同じ手のときだけ', () => {
+    expect(isFirstTryCorrect(true, 0, true)).toBe(true);
+    expect(isFirstTryCorrect(false, 0, true)).toBe(false);
+    expect(isFirstTryCorrect(true, 1, true)).toBe(false);
+    expect(isFirstTryCorrect(true, 0, false)).toBe(false);
   });
 
   const answer = (key: string, answeredAt: number, dueDate: string): AnswerLike => ({

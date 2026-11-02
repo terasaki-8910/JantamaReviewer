@@ -160,7 +160,7 @@ function SummaryLine({ summary }: { summary: LogSummary }): ReactNode {
   }
   return (
     <>
-      <b>{summary.count}</b>問・正解 <b>{summary.correctPercent}</b>%・答えるまで 平均 <b>{formatElapsed(summary.averageSeconds)}</b>・選び直しあり{' '}
+      <b>{summary.count}</b>問・正解 <b>{summary.correctPercent}</b>%・AI 1位と一致 <b>{summary.topMatchPercent}</b>%・答えるまで 平均 <b>{formatElapsed(summary.averageSeconds)}</b>・選び直しあり{' '}
       <b>{summary.reselected}</b>問・MAKA と食い違い <b>{summary.makaDiffers}</b>問
     </>
   );

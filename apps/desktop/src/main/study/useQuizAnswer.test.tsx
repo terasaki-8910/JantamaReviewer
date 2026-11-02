@@ -156,7 +156,7 @@ describe('U-16 答えの保存', () => {
         reason: '受け入れを広く',
         duration_ms: 38_000,
         reselect_count: 1,
-        // 打7s は AI の 1 位
+        // 打7s は AI の 1 位（選び直したので、一発正解にはならない）
         correct: true,
         causes: [],
         principle: '',
@@ -169,7 +169,67 @@ describe('U-16 答えの保存', () => {
     expect(result.current.elapsedSec).toBe(38);
     expect(result.current.model?.correct).toBe(true);
     expect(result.current.row?.id).toBe(5);
-    expect(result.current.verdict).toBeNull();
+    expect(result.current.verdict).toMatchObject({ correct: true, intervalDays: 1, reselected: true, fresh: true, practice: false });
+  });
+
+  it('E-57 AI の 1 位を選び直しなしで答えた出題は、3 日後に出す', async () => {
+    const { result, recorded } = setup();
+    act(() => result.current.choose(dahai('7s')));
+    await act(async () => {
+      await result.current.reveal();
+    });
+    expect(recorded[0]).toMatchObject({ correct: true, reselect_count: 0, interval_days: 3, due_date: '2026-10-12' });
+  });
+
+  it('U-55 もう一度の問題は、保存せず、正解かどうかだけを知らせる', async () => {
+    const recorded: NewAnswer[] = [];
+    const settled: boolean[] = [];
+    const { result } = renderHook(() =>
+      useQuizAnswer({
+        decision: discard,
+        sessionId: 'sess',
+        mode: 'quiz',
+        threshold: 0.05,
+        previousIntervalDays: null,
+        existing: null,
+        record: (answer) => {
+          recorded.push(answer);
+          return Promise.reject(new Error('呼ばない'));
+        },
+        practice: { onSettled: (correct) => settled.push(correct) },
+      }),
+    );
+    act(() => result.current.choose(dahai('9p')));
+    await act(async () => {
+      await result.current.reveal();
+    });
+    expect(recorded).toEqual([]);
+    expect(settled).toEqual([false]);
+    expect(result.current.stage).toBe('revealed');
+    expect(result.current.practice).toBe(true);
+    expect(result.current.verdict).toMatchObject({ correct: false, practice: true, requeued: false });
+  });
+
+  it('U-55 不正解を保存したら、呼ぶ側に知らせる（もう一度に回す）', async () => {
+    const answered: boolean[] = [];
+    const { result } = renderHook(() =>
+      useQuizAnswer({
+        decision: discard,
+        sessionId: 'sess',
+        mode: 'quiz',
+        threshold: 0.05,
+        previousIntervalDays: null,
+        existing: null,
+        record: async (answer) => answerRow({ ...answer, id: 5, causes: [], principle: '', maka_move: null }),
+        onAnswered: (row) => answered.push(row.correct),
+      }),
+    );
+    act(() => result.current.choose(dahai('9p')));
+    await act(async () => {
+      await result.current.reveal();
+    });
+    expect(answered).toEqual([false]);
+    expect(result.current.verdict).toMatchObject({ correct: false, requeued: true, intervalDays: 1 });
   });
 
   it('間違えた出題の答えも、次の予定は 1 日後。「今日」は午前 4 時まで前の日（深夜 3 時の答えは、その前の日の分）', async () => {
@@ -245,6 +305,9 @@ describe('E-5 解き直しの結果と次の予定', () => {
       dueDate: '2026-10-12',
       previousDays: 3,
       reselected: true,
+      fresh: true,
+      requeued: false,
+      practice: false,
     });
   });
 

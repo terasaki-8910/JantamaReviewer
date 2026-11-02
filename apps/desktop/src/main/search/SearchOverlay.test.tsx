@@ -58,6 +58,9 @@ function studyValue(fixture: SearchFixture, options: Options): StudyValue {
     setResolved: () => Promise.resolve(),
     recordAnswer: () => Promise.reject(new Error('使わない')),
     updateNotes: () => Promise.reject(new Error('使わない')),
+    retryQueue: [],
+    addRetry: () => undefined,
+    settleRetry: () => undefined,
   };
 }
 

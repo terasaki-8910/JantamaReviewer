@@ -307,6 +307,9 @@ describe('U-29 要約（絞り込んだ行の数と合う）', () => {
     const summary = summarize(rows);
     expect(summary.count).toBe(4);
     expect(summary.correctPercent).toBe(50);
+    // U-56: AI の1位と同じだった割合（行の答えから数える）
+    expect(summary.topMatchPercent).toBe(Math.round((rows.filter((row) => row.topMatch).length / 4) * 100));
+    expect(summarize(rows.map((row, i) => ({ ...row, topMatch: i === 0 }))).topMatchPercent).toBe(25);
     expect(summary.averageSeconds).toBe(45);
     expect(summary.reselected).toBe(2);
     expect(summary.makaDiffers).toBe(rows.filter((row) => row.makaDiffers).length);
@@ -316,7 +319,7 @@ describe('U-29 要約（絞り込んだ行の数と合う）', () => {
     // 3 問中 2 問正解 = 66.67% → 67
     expect(summarize(rows.slice(0, 3).map((row, i) => ({ ...row, correct: i < 2 }))).correctPercent).toBe(67);
     // 行が無いとき
-    expect(summarize([])).toEqual({ count: 0, correctPercent: null, averageSeconds: null, reselected: 0, makaDiffers: 0 });
+    expect(summarize([])).toEqual({ count: 0, correctPercent: null, topMatchPercent: null, averageSeconds: null, reselected: 0, makaDiffers: 0 });
   });
 });
 

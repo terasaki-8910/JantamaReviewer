@@ -123,6 +123,9 @@ function HarnessInner({ decision, imported, probe, ...options }: HarnessProps) {
     gameState: () => undefined,
     session: () => undefined,
     reloadSessions: async () => undefined,
+    retryQueue: [],
+    addRetry: () => undefined,
+    settleRetry: () => undefined,
     setResolved: async (_session, key, on) => {
       const before = resolvedKeys.includes(key);
       if (before === on) return;

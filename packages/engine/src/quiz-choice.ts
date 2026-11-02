@@ -266,6 +266,12 @@ export function topChoice(decision: Pick<Decision, 'kind' | 'entry' | 'board'>):
   return best === undefined ? null : { type: 'option', id: best.id };
 }
 
+/** 答えが AI の1位と同じか（打牌は、赤五と普通の五を同じ牌として）。AI の1位が無ければ false。 */
+export function matchesTopChoice(decision: Pick<Decision, 'kind' | 'entry' | 'board'>, choice: QuizChoice): boolean {
+  const top = topChoice(decision);
+  return top !== null && sameChoice(choice, top);
+}
+
 /** 同じ答えか（打牌は、赤五と普通の五を同じ牌として）。 */
 export function sameChoice(a: QuizChoice, b: QuizChoice): boolean {
   if (a.type === 'dahai' && b.type === 'dahai') return plainTile(a.tile) === plainTile(b.tile);
