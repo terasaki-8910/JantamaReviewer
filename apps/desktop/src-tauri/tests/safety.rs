@@ -3843,12 +3843,16 @@ fn mac_appkit_and_foundation_are_declared_with_a_fixed_short_feature_list() {
         .map(|file| file.to_string_lossy().replace('\\', "/"))
         .collect();
     users.sort();
-    assert_eq!(users.len(), 2, "{users:?}");
+    assert_eq!(users.len(), 3, "{users:?}");
     assert!(
         users[0].ends_with("src/platform/mac/clipboard.rs"),
         "{users:?}"
     );
-    assert!(users[1].ends_with("src/platform/mac/trash.rs"), "{users:?}");
+    assert!(
+        users[1].ends_with("src/platform/mac/safari.rs"),
+        "{users:?}"
+    );
+    assert!(users[2].ends_with("src/platform/mac/trash.rs"), "{users:?}");
 }
 
 #[test]
