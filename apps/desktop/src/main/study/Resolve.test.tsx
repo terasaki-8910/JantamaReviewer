@@ -277,7 +277,7 @@ describe('F16 解決した問題: 今日の出題', () => {
     expect(await screen.findByRole('heading', { level: 1, name: '東1局 4巡目' })).toBeInTheDocument();
     await solve(user);
     // 解決した問題は次の問題にならない。不正解があれば、最後の問題の次はもう一度（U-55）
-    expect(screen.getByRole('button', { name: /^(今日の出題に戻る|もう一度解く（d問）)$/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^(今日の出題に戻る|もう一度解く（\d問）)$/ })).toBeInTheDocument();
   });
 
   it('解決を切ると、元に戻る（サイドバーの数も、一覧の印も）', async () => {
