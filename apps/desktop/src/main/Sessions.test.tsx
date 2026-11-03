@@ -318,9 +318,9 @@ describe('U-12: 検索と段階の絞り込み', () => {
     await user.type(screen.getByRole('searchbox'), '昨日');
     await user.click(screen.getByRole('button', { name: /^段階/ }));
     await user.click(within(screen.getByRole('menu')).getByRole('menuitemradio', { name: /^A 以下/ }));
-    // 昨日の 2 つは、どちらも A 以下（A と A+）。
-    expect(visibleTimes()).toEqual(['21:40', '20:55']);
-    expect(within(listNav()).getByText('A 以下 · 「昨日」 2件')).toBeInTheDocument();
+    // 昨日の 2 つのうち、A 以下は 21:40（86.7 の A+）だけ。20:55（90.2）は S。
+    expect(visibleTimes()).toEqual(['21:40']);
+    expect(within(listNav()).getByText('A 以下 · 「昨日」 1件')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^段階/ }));
     await user.click(within(screen.getByRole('menu')).getByRole('menuitemradio', { name: /^B 以下/ }));
     expect(rowButtons()).toHaveLength(0);

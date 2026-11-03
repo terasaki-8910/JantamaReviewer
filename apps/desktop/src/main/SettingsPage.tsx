@@ -21,8 +21,26 @@ const ORIENTATION_CHOICES: ReadonlyArray<{ value: Orientation; label: string }> 
   { value: 'horizontal', label: '横長' },
 ];
 
-/** 出題の設定の範囲（settings.rs と同じ。範囲の外は、保存側が断る）。 */
-const DAILY_COUNT_RANGE = { min: 1, max: 50 } as const;
+/** 1日に出す数の選べる数（押して選ぶ。2026-11-03 の答え「3・5・10・15・20」）。保存できる範囲（1〜50。settings.rs）は変えない。 */
+export const DAILY_COUNT_CHOICES = [3, 5, 10, 15, 20] as const;
+
+/** 1日に出す数の既定（settings.rs の DEFAULT_DAILY_COUNT と、出題の側の既定と同じ）。 */
+export const DEFAULT_DAILY_COUNT = 5;
+
+/** 保存してある 1日に出す数。数でない・無い（古い設定・作りかけの設定）ときは、既定の 5（出題の側と同じ扱い）。 */
+export function dailyCountOf(value: unknown): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : DEFAULT_DAILY_COUNT;
+}
+
+/**
+ * 1日に出す数の切り替えに並べる数。前に手で入れた数（8 など、選べる数に無い数）が保存されていれば、それも並べる（選ばれた形で出す。
+ * ほかを選ぶと消える）。小さい順。
+ */
+export function dailyCountChoices(current: number): number[] {
+  const choices: number[] = [...DAILY_COUNT_CHOICES];
+  if (!choices.includes(current)) choices.push(current);
+  return choices.sort((a, b) => a - b);
+}
 
 const PROBE_IDLE = 'ボタンを押すと、ここに表示されます。迷いマークは記録しません';
 
@@ -74,8 +92,6 @@ export function SettingsPage({ onRecordsModal, onRecordsReplaced, recordsNotice 
   const [saved, setSaved] = useState('');
   // 窓を探す語の編集中の文字（確定するまで設定は変えない）。
   const [keywordsDraft, setKeywordsDraft] = useState<string | null>(null);
-  // 数の欄の編集中の文字（欄の外へ出る・Enter で確定するまで設定は変えない）。
-  const [dailyDraft, setDailyDraft] = useState<string | null>(null);
   const startButton = useRef<HTMLButtonElement>(null);
   const listening = useRef<HTMLParagraphElement>(null);
   const wasRegistering = useRef(false);
@@ -208,27 +224,6 @@ export function SettingsPage({ onRecordsModal, onRecordsReplaced, recordsNotice 
   const doubtOnly = settings.doubt_only === true;
   const probeMs = input?.probe_ms ?? null;
   const helper = input?.helper ?? null;
-
-  /** 数の欄を確定する。範囲の外・数でないときは、理由を出して元の値に戻す。 */
-  const commitNumber = (
-    draft: string | null,
-    clear: () => void,
-    current: number,
-    range: { min: number; max: number },
-    name: string,
-    unit: string,
-    patch: (value: number) => Partial<Settings>,
-  ) => {
-    if (draft === null) return;
-    clear();
-    const value = Number(draft.trim());
-    if (draft.trim() === '' || !Number.isInteger(value) || value < range.min || value > range.max) {
-      setError(`${name}は ${range.min}${unit} から ${range.max}${unit} の間の整数で指定してください`);
-      setSaved('');
-      return;
-    }
-    if (value !== current) void update(patch(value));
-  };
 
   const commitKeywords = () => {
     if (keywordsDraft === null) return;
@@ -422,32 +417,26 @@ export function SettingsPage({ onRecordsModal, onRecordsReplaced, recordsNotice 
             </div>
           )}
 
-          <div className="setting field">
-            <label htmlFor="daily-count">1日に出す数</label>
-            <input
-              id="daily-count"
-              className="input num"
-              type="number"
-              inputMode="numeric"
-              min={DAILY_COUNT_RANGE.min}
-              max={DAILY_COUNT_RANGE.max}
-              step={1}
-              value={dailyDraft ?? String(settings.daily_count)}
-              aria-describedby="daily-count-help"
-              onChange={(e) => setDailyDraft(e.target.value)}
-              onBlur={() =>
-                commitNumber(dailyDraft, () => setDailyDraft(null), settings.daily_count, DAILY_COUNT_RANGE, '1日に出す数', '', (value) => ({
-                  daily_count: value,
-                }))
-              }
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') e.currentTarget.blur();
-              }}
-            />
+          <fieldset className="setting pills-set" aria-describedby="daily-count-help">
+            <legend className="lbl">1日に出す数</legend>
+            <div className="pills">
+              {dailyCountChoices(dailyCountOf(settings.daily_count)).map((count) => (
+                <label className="pill" key={count}>
+                  <input
+                    type="radio"
+                    name="daily-count"
+                    value={count}
+                    checked={dailyCountOf(settings.daily_count) === count}
+                    onChange={() => void update({ daily_count: count })}
+                  />
+                  <span>{count}</span>
+                </label>
+              ))}
+            </div>
             <p className="quiet" id="daily-count-help">
               今日の出題に入れる問題の数です（既定は5）。
             </p>
-          </div>
+          </fieldset>
 
           <div className="setting">
             <label className="check">

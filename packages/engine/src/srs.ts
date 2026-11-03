@@ -3,7 +3,7 @@
  *
  * 間隔は 1 → 3 → 7 → 14 → 30 → 60日。正解が続くと次の間隔へ進み（60日からは進まない）、間違えると1日に戻る。
  * 正解でも、答えを選び直した（選び直した回数が 1 以上の）問題は、間隔を進めず同じ間隔でもう一度出す（R8-6）。
- * 正解は、AI がその行動に付けた確率が5%以上のとき（F2 の基準と同じ）。
+ * 正解は、答えが AI の1位と同じか、答えの確率が 1位の確率の半分以上のとき（E-59。2026-11-03 に、5% 以上から改めた）。
  * 出題（今日の出題）で答えた問題は、一発正解（正解で、選び直しなしで、AI の1位と同じ手）なら3日後、それ以外は1日後に解き直しに出る（E-25、E-57）。
  * 日付は、利用者の地域の暦の日付（YYYY-MM-DD の文字列）で扱う。UTC ではなく、手元の暦で数える。
  * 今日の日付は引数で渡す（関数の中で現在時刻を読まないので、テストで固定できる）。
@@ -16,12 +16,30 @@ export const REVIEW_INTERVALS_DAYS = [1, 3, 7, 14, 30, 60] as const;
 /** 一発正解の問題の、最初の間隔（日。1日を飛ばす。E-57）。 */
 export const FIRST_TRY_INTERVAL_DAYS = 3;
 
-/** 正解とする、AI がその行動に付けた確率の下限（5%）。 */
-export const CORRECT_PROBABILITY_THRESHOLD = 0.05;
+/**
+ * 正解とする、答えの確率の下限の、AI の1位の確率に対する割合（1/2。E-59。2026-11-03 の答え「1位の半分以上」）。
+ * Mortal の確率は、評価値を温度つきで softmax したものなので、1位との確率の比は評価値の差だけで決まる（1/2 は、評価値がほぼ同じ手）。
+ */
+export const CORRECT_TOP_RATIO = 0.5;
 
-/** AI がその行動に付けた確率が基準以上なら正解。 */
-export function isCorrectAnswer(prob: number, threshold: number = CORRECT_PROBABILITY_THRESHOLD): boolean {
-  return prob >= threshold;
+/** 前の決まり（2026-11-02 まで）の、正解とする確率の下限（5%）。前の決まりで判定した答えを見分けるのに使う。 */
+export const LEGACY_CORRECT_PROBABILITY = 0.05;
+
+/** 浮動小数点の誤差を見込む幅（1位のちょうど半分の確率を、半分以上として数えるため）。 */
+const RATIO_EPSILON = 1e-12;
+
+/**
+ * 正解か（E-59）。答えが AI の1位と同じ（`matchesTop`）か、答えの確率 `prob` が 1位の確率 `topProb` の半分以上なら正解。
+ * 確率は、答えのボタンと同じまとめ方のもの（打牌は同じ牌、チーは組み合わせ、しない・スルーは合計）。確率が 0 の答えは、1位でなければ不正解。
+ */
+export function isCorrectAnswer(prob: number, topProb: number, matchesTop = false): boolean {
+  if (matchesTop) return true;
+  return prob > 0 && prob >= topProb * CORRECT_TOP_RATIO - RATIO_EPSILON;
+}
+
+/** 前の決まり（確率 5% 以上なら正解）での判定。保存してある答えが、前の決まりで判定されたものかを見分けるのに使う。 */
+export function isCorrectByLegacyRule(prob: number): boolean {
+  return prob >= LEGACY_CORRECT_PROBABILITY;
 }
 
 /**
@@ -101,7 +119,7 @@ export function scheduleReview(
   return { intervalDays, dueDate: addDays(today, intervalDays) };
 }
 
-/** 一発正解か: 正解で、答えを選び直しておらず、AI の1位と同じ手（E-57）。5%以上でも1位でない手は、当たらない。 */
+/** 一発正解か: 正解で、答えを選び直しておらず、AI の1位と同じ手（E-57）。1位の半分以上でも1位でない手は、当たらない。 */
 export function isFirstTryCorrect(correct: boolean, reselectCount: number, matchesTop: boolean): boolean {
   return correct && reselectCount === 0 && matchesTop;
 }

@@ -1,5 +1,6 @@
 /**
- * 週の集計の「取り込んだ半荘から数えた値（参考）」の元になる数（F14、E-42、U-37。R15-7 の B、R14-4）を、取り込んだ半荘から組み立てる。
+ * 週の集計の「この週の成績（取り込んだ半荘から数えた値）」の元になる数（F14、E-42、U-37。R15-7 の B、R14-4）を、取り込んだ半荘から組み立てる。
+ * 成績の画面（U-59）も、半荘を数える部分（`collectImportedRows`）を、ここから使う。
  *
  * - 数える半荘: 消していない半荘（一覧に出ているもの。ごみ箱の半荘は、一覧に無いので数えない）のうち、結果を取り込んでいて、
  *   半荘を始めた時刻が見ている週（月曜から日曜。日の区切りは午前 4 時。週の集計のほかの数と同じ `weekOfInstant`）に入るもの
@@ -35,6 +36,8 @@ export interface ImportedHanchanRow {
   label: string;
   /** 卓の呼び名。例: 玉の間・南。まとめが読めていなければ null。 */
   room: string | null;
+  /** 半荘を始めた時刻（ミリ秒）。 */
+  startedMs: number;
   stat: HanchanStat;
   /** その半荘の平均和了点。和了が無ければ null。 */
   averageWinPoints: number | null;
@@ -85,15 +88,30 @@ export interface ImportedStatsInput {
   week: string;
 }
 
-export function buildImportedStats(input: ImportedStatsInput): ImportedWeekStats {
-  const { sessions, summaries, gameState, week } = input;
-  const inWeek = sessions
-    .filter((session) => session.report_path !== null && weekOfInstant(session.started_ms) === week)
-    .sort((a, b) => a.started_ms - b.started_ms);
+/** 取り込んだ半荘を、数えた半荘（古い順）・読み込み中・数えられなかったものに分けた結果。 */
+export interface ImportedRows {
+  /** 渡した半荘のうち、結果を取り込んだ半荘の数（数えられなかったものも含む）。 */
+  imported: number;
+  loading: number;
+  unreadable: number;
+  /** 数えた半荘（古い順）。 */
+  rows: ImportedHanchanRow[];
+}
+
+/**
+ * 渡した半荘のうち、結果を取り込んだものを数える（週の集計の表と、成績の画面で同じ数え方。U-37、U-59）。
+ * 半荘は、始めた時刻の古い順に並べる。まだ読み込み中の半荘と、牌譜が読めない半荘は、数に入れず、その数を返す。
+ */
+export function collectImportedRows(
+  sessions: readonly SessionRecord[],
+  summaries: SummaryMap,
+  gameState: (sessionId: string) => GameState | undefined,
+): ImportedRows {
+  const imported = sessions.filter((session) => session.report_path !== null).sort((a, b) => a.started_ms - b.started_ms);
   const rows: ImportedHanchanRow[] = [];
   let loading = 0;
   let unreadable = 0;
-  for (const session of inWeek) {
+  for (const session of imported) {
     const state = gameState(session.id);
     if (state === undefined || state.status === 'loading') {
       loading += 1;
@@ -112,11 +130,19 @@ export function buildImportedStats(input: ImportedStatsInput): ImportedWeekStats
       room: summary?.status === 'ready' ? summary.summary.room : null,
       stat,
       averageWinPoints: stat.winCount === 0 ? null : stat.winPointsSum / stat.winCount,
+      startedMs: session.started_ms,
       ai: aiMetricsOf(report),
     });
   }
+  return { imported: imported.length, loading, unreadable, rows };
+}
+
+export function buildImportedStats(input: ImportedStatsInput): ImportedWeekStats {
+  const { sessions, summaries, gameState, week } = input;
+  const inWeek = sessions.filter((session) => weekOfInstant(session.started_ms) === week);
+  const { imported, loading, unreadable, rows } = collectImportedRows(inWeek, summaries, gameState);
   return {
-    imported: inWeek.length,
+    imported,
     loading,
     unreadable,
     rows,

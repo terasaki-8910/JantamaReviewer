@@ -59,7 +59,7 @@ const C = discards(fx1aGame)[12] as Decision;
 const D = discards(fx1aGame)[30] as Decision;
 const E = discards(fx1aGame)[45] as Decision;
 
-/** FX-4 の半荘（10/9 19:09）。自分の〇△✕: 東1局 △・東2局 ✕・東2局1本場 △・東3局 ✕・東3局1本場 ✕（AI 基準は S+・S-・A・S・S-。A だけが△の帯で、あとは〇の帯）。 */
+/** FX-4 の半荘（10/9 19:09）。自分の〇△✕: 東1局 △・東2局 ✕・東2局1本場 △・東3局 ✕・東3局1本場 ✕（AI 基準は S+・S・A+・S・S。A+ だけが△の帯で、あとは〇の帯）。 */
 function fx4(): SessionRecord {
   const base = fx4Session(FX4_ID, local(2026, 10, 9, 19, 9), {
     report_path: `C:\\data\\games\\${FX4_ID}\\report.json`,
@@ -368,17 +368,16 @@ describe('U-46 迷いだけを記録する設定が入のとき、一致率と�
     expect(screen.queryByRole('button', { name: '一致率とずれの説明' })).toBeNull();
     expect(screen.queryByText('自分の〇△✕が AI 基準と合った割合')).toBeNull();
     expect(screen.queryByText(/AIより低く付けた/)).toBeNull();
-    // 残るのは 3 つの図（差の原因の横棒と推移・成績）。「表で見る」も 3 つ
+    // 残るのは 2 つの図（差の原因の横棒と推移）。「表で見る」も 2 つ
     const figs = [...document.querySelectorAll('figure[data-fig]')].map((f) => f.getAttribute('data-fig'));
-    expect(figs.sort()).toEqual(['bars', 'multi', 'rec']);
-    expect(screen.getAllByRole('button', { name: '表で見る' })).toHaveLength(3);
+    expect(figs.sort()).toEqual(['bars', 'multi']);
+    expect(screen.getAllByRole('button', { name: '表で見る' })).toHaveLength(2);
     expect(tiles()).toHaveLength(5);
     expect(screen.getByRole('heading', { level: 2, name: '局面の種類' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: '成績（手入力）' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: '来週の重点' })).toBeInTheDocument();
-    // 区画の順は、今週の数・差の原因・局面の種類・成績・来週の重点（局の評価が抜けるだけ）
+    // 区画の順は、今週の数・差の原因・局面の種類・この週の成績・来週の重点（局の評価が抜けるだけ）
     const headings = [...document.querySelectorAll('.page h2.sec-title')].map((h) => textOf(h));
-    expect(headings).toEqual(['今週の数', '差の原因', '局面の種類', '成績（手入力）', '取り込んだ半荘から数えた値（参考）', '来週の重点']);
+    expect(headings).toEqual(['今週の数', '差の原因', '局面の種類', 'この週の成績（取り込んだ半荘から数えた値）', '来週の重点']);
   });
 
   it('設定を切ると、元どおり出る（付け直した評価も、一致率に反映されたまま）。入れ直すと、また隠れる', async () => {
@@ -393,7 +392,7 @@ describe('U-46 迷いだけを記録する設定が入のとき、一致率と�
     expect(textOf(figure('agree').querySelector('.wk-big .v'))).toBe('60%');
     expect(textOf(figure('dots').querySelector('.dp-dir'))).toBe('AIより低く付けた ← → AIより高く付けた');
     expect(screen.getByRole('heading', { level: 2, name: '局の評価' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: '表で見る' })).toHaveLength(5);
+    expect(screen.getAllByRole('button', { name: '表で見る' })).toHaveLength(4);
     act(() => {
       mock.emit('settings-changed', { ...baseSettings, doubt_only: true } satisfies Settings);
     });
@@ -488,11 +487,11 @@ describe('U-30 図の吹き出し（マウス・キーボード）と「表で�
     await waitFor(() => expect(document.querySelector('[aria-live="polite"].sr-only')?.textContent).toContain('50%（2局面）'));
   });
 
-  it('どの図にも「表で見る」がある（5 つ）。押すと同じ数の表に替わり、「グラフで見る」でもとに戻る', async () => {
+  it('どの図にも「表で見る」がある（4 つ）。押すと同じ数の表に替わり、「グラフで見る」でもとに戻る', async () => {
     const { user } = setup();
     await openWeek(user);
     const figs = [...document.querySelectorAll('figure[data-fig]')].map((f) => f.getAttribute('data-fig'));
-    expect(figs.sort()).toEqual(['agree', 'bars', 'dots', 'multi', 'rec']);
+    expect(figs.sort()).toEqual(['agree', 'bars', 'dots', 'multi']);
     const expectations: Record<string, { caption: string; head: string[]; first: string[] }> = {
       bars: { caption: '原因ごとの割合と局面の数', head: ['原因', '割合', '局面の数'], first: ['受け入れ枚数', '50%', '2局面'] },
       multi: {
@@ -502,11 +501,6 @@ describe('U-30 図の吹き出し（マウス・キーボード）と「表で�
       },
       agree: { caption: '一致率の直近8週', head: ['週', '一致率'], first: ['8/17の週', '—'] },
       dots: { caption: '局の結果ごとの、自分の評価と AI 基準の差の平均（段階）', head: ['結果', '局数', '差の平均（段階）'], first: ['自分の和了', '1局', '0.0'] },
-      rec: {
-        caption: '週ごとの成績（直近8週）',
-        head: ['週', '4位率', '放銃率', '平均順位', '和了率', '副露率', '立直率'],
-        first: ['8/17の週', '—', '—', '—', '—', '—', '—'],
-      },
     };
     for (const id of figs as string[]) {
       const fig = within(figure(id));
@@ -555,7 +549,7 @@ describe('U-30 答えの無い週', () => {
     answers: [answer(1, FX4_ID, A, { answered_at: local(2026, 10, 9, 20, 0), correct: true, causes: ['shape'] })],
   });
 
-  it('数は 0 と —、原因・局面・評価の区画は「答えた問題がありません」「評価を付けた局がありません」。直近 8 週の線は出し、成績の欄は空', async () => {
+  it('数は 0 と —、原因・局面・評価の区画は「答えた問題がありません」「評価を付けた局がありません」。直近 8 週の線は出す', async () => {
     const { user } = setup(onlyThisWeek());
     await openWeek(user);
     await user.click(prevButton());
@@ -569,7 +563,6 @@ describe('U-30 答えの無い週', () => {
     expect(within(figure('multi')).getAllByRole('group')).toHaveLength(5);
     expect(figure('multi').querySelectorAll('.dot.cur')).toHaveLength(0);
     expect(figure('multi').querySelectorAll('.band')).toHaveLength(5);
-    for (const input of document.querySelectorAll<HTMLInputElement>('.wk-recc input')) expect(input.value).toBe('');
     // 説明のアイコン（差の原因・局面の種類）は、空の週には出さない
     expect(screen.queryByRole('button', { name: '差の原因の割合の説明' })).toBeNull();
     expect(screen.queryByRole('button', { name: '局面の種類の説明' })).toBeNull();
@@ -611,105 +604,25 @@ describe('D-3 消した半荘（ごみ箱の中）の答えと半荘は、数え
   });
 });
 
-describe('U-30 成績（手入力）と来週の重点: 入れて、保存して、開き直しても残る', () => {
-  const field = (name: string) => screen.getByRole('textbox', { name });
-
-  it('成績は 6 つの欄（4位率・放銃率・平均順位・和了率・副露率・立直率）。説明は説明のアイコンにある', async () => {
-    const { user } = setup();
+describe('U-30 来週の重点: 入れて、保存して、開き直しても残る（成績の手入力の欄は 2026-11-03 にやめた）', () => {
+  it('成績（手入力）の欄は無い。前に入れた成績は、記録に残り、重点を保存しても消えない', async () => {
+    const study = new FakeStudyStore(answers());
+    study.weeks.set('2026-10-05', { week: '2026-10-05', stats: { rank4: 20.4, avg: 2.41 }, focus: '' });
+    const { user } = setup({ study });
     await openWeek(user);
-    const record = section('成績（手入力）');
-    expect(within(record).getAllByRole('textbox').map((input) => input.getAttribute('id') && textOf(record.querySelector(`label[for="${input.id}"]`)))).toEqual([
-      '4位率',
-      '放銃率',
-      '平均順位',
-      '和了率',
-      '副露率',
-      '立直率',
-    ]);
-    expect(within(record).getByRole('button', { name: '成績の入れ方の説明' })).toHaveAccessibleDescription('雀魂の成績の画面を見て入れます。');
-    expect(record.querySelector('.wk-note')).toBeNull();
-    for (const input of within(record).getAllByRole('textbox')) {
-      expect(input).toHaveAttribute('autocomplete', 'off');
-      expect(input).toHaveAttribute('spellcheck', 'false');
-    }
+    expect(screen.queryByRole('heading', { level: 2, name: '成績（手入力）' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: '4位率' })).toBeNull();
+    expect(document.querySelector('figure[data-fig="rec"]')).toBeNull();
+    expect(screen.queryByRole('button', { name: '成績の入れ方の説明' })).toBeNull();
+    await user.type(screen.getByRole('textbox', { name: '来週の重点（任意。1〜3行）' }), '受け入れを数える。');
+    await user.tab();
+    await waitFor(() => expect(study.weeks.get('2026-10-05')?.focus).toBe('受け入れを数える。'), LOAD);
+    expect(study.weeks.get('2026-10-05')?.stats).toEqual({ rank4: 20.4, avg: 2.41 });
   });
 
-  it('数を入れて欄を離れる（または Enter）と保存する。「保存しました」が出て、保存した形に整う（20 → 20.0）', async () => {
-    const { user, study } = setup();
-    await openWeek(user);
-    await user.type(field('4位率'), '20.4');
-    await user.tab();
-    await screen.findByText('保存しました');
-    expect(study.weeks.get('2026-10-05')).toEqual({ week: '2026-10-05', stats: { rank4: 20.4 }, focus: '' });
-    await user.type(field('平均順位'), '２．４１{Enter}');
-    await waitFor(() => expect(study.weeks.get('2026-10-05')?.stats).toEqual({ rank4: 20.4, avg: 2.41 }), LOAD);
-    await user.type(field('和了率'), '22');
-    await user.tab();
-    await waitFor(() => expect(study.weeks.get('2026-10-05')?.stats.win).toBe(22), LOAD);
-    expect(field('和了率')).toHaveValue('22.0');
-    expect(field('平均順位')).toHaveValue('2.41');
-    // 入力が始まると「保存しました」は消える
-    await user.type(field('副露率'), '3');
-    expect(screen.queryByText('保存しました')).toBeNull();
-  });
-
-  it('数でない・範囲の外は、理由を出して保存しない。直すと、理由は消えて保存される', async () => {
-    const { user, study } = setup();
-    await openWeek(user);
-    await user.type(field('4位率'), '101');
-    await user.tab();
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('4位率は、0 から 100 の数で入れてください');
-    expect(field('4位率')).toHaveAttribute('aria-invalid', 'true');
-    expect(field('4位率')).toHaveAccessibleDescription('4位率は、0 から 100 の数で入れてください');
-    expect(study.weekCalls).toEqual([]);
-    await user.clear(field('4位率'));
-    await user.type(field('4位率'), 'abc');
-    await user.tab();
-    expect(await screen.findByRole('alert')).toHaveTextContent('4位率は、数で入れてください（小数は 2 桁まで）');
-    await user.clear(field('4位率'));
-    await user.type(field('4位率'), '18.5');
-    await user.tab();
-    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    expect(study.weeks.get('2026-10-05')?.stats.rank4).toBe(18.5);
-    await user.type(field('平均順位'), '4.5');
-    await user.tab();
-    expect(await screen.findByRole('alert')).toHaveTextContent('平均順位は、1 から 4 の数で入れてください');
-    expect(study.weekCalls).toHaveLength(1);
-  });
-
-  it('保存できなかったときは、理由を出す（入れた文字は残る）。ほかの欄の保存は、続けられる', async () => {
-    const { user, study } = setup();
-    await openWeek(user);
-    study.failNextWeek = '保存先がいっぱいです';
-    await user.type(field('4位率'), '20');
-    await user.tab();
-    expect(await screen.findByRole('alert')).toHaveTextContent('保存先がいっぱいです');
-    expect(field('4位率')).toHaveValue('20');
-    expect(screen.queryByText('保存しました')).toBeNull();
-    await user.type(field('放銃率'), '11.6');
-    await user.tab();
-    await waitFor(() => expect(study.weeks.get('2026-10-05')?.stats).toEqual({ deal: 11.6 }), LOAD);
-  });
-
-  it('欄を空にすると、その成績を消す。成績も重点も空になると、その週の記録ごと消える', async () => {
-    const { user, study } = setup();
-    await openWeek(user);
-    await user.type(field('4位率'), '20');
-    await user.tab();
-    await waitFor(() => expect(study.weeks.size).toBe(1), LOAD);
-    await user.clear(field('4位率'));
-    await user.tab();
-    await waitFor(() => expect(study.weeks.size).toBe(0), LOAD);
-  });
-
-  it('開き直しても、入れた成績と重点が残る（保存した記録から、欄に入る）', async () => {
+  it('開き直しても、入れた重点が残る（保存した記録から、欄に入る）', async () => {
     const first = setup();
     await openWeek(first.user);
-    await first.user.type(field('4位率'), '20.4');
-    await first.user.tab();
-    await first.user.type(field('平均順位'), '2.41');
-    await first.user.tab();
     await first.user.type(screen.getByRole('textbox', { name: '来週の重点（任意。1〜3行）' }), '受け入れを数える。{Enter}鳴く前に打点を確認する。');
     await first.user.tab();
     await waitFor(() => expect(first.study.weeks.get('2026-10-05')?.focus).toBe('受け入れを数える。\n鳴く前に打点を確認する。'), LOAD);
@@ -721,20 +634,10 @@ describe('U-30 成績（手入力）と来週の重点: 入れて、保存して
     const user = userEvent.setup();
     render(<App />);
     await openWeek(user);
-    await waitFor(() => expect(field('4位率')).toHaveValue('20.4'), LOAD);
-    expect(field('平均順位')).toHaveValue('2.41');
-    expect(field('和了率')).toHaveValue('');
-    expect(screen.getByRole('textbox', { name: '来週の重点（任意。1〜3行）' })).toHaveValue('受け入れを数える。\n鳴く前に打点を確認する。');
-    // 成績の小さな線に、入れた値が出る（今週の点と吹き出し）
-    const plot = within(section('成績（手入力）')).getByRole('group', { name: '4位率（直近8週）（矢印キーで週を選ぶ）' });
-    act(() => plot.focus());
-    expect(tipText()).toBe('20.4% | 4位率・10月5日の週');
-    // 表で見ると、同じ値
-    await user.click(within(figure('rec')).getByRole('button', { name: '表で見る' }));
-    const last = within(figure('rec')).getAllByRole('row')[8] as HTMLElement;
-    expect([...last.children].map((c) => textOf(c))).toEqual(['10/5の週', '20.4%', '—', '2.41位', '—', '—', '—']);
-    // 表を見ている間も、入力欄は残る
-    expect(field('4位率')).toHaveValue('20.4');
+    await waitFor(
+      () => expect(screen.getByRole('textbox', { name: '来週の重点（任意。1〜3行）' })).toHaveValue('受け入れを数える。\n鳴く前に打点を確認する。'),
+      LOAD,
+    );
   });
 
   it('重点は 1〜3 行（任意）。4 行は断る。保存は欄を離れたとき。空にすると、書いていないことになる', async () => {
@@ -774,7 +677,7 @@ describe('U-30 成績（手入力）と来週の重点: 入れて、保存して
     expect(prev.compareDocumentPosition(field2) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('成績・重点が読めなかったときは、理由を出し、入力欄は出さない（読めていない値を、空の欄から上書きしないため）', async () => {
+  it('重点が読めなかったときは、理由を出し、入力欄は出さない（読めていない値を、空の欄から上書きしないため）', async () => {
     const { user } = setup({
       handlers: {
         list_weeks: () => {
@@ -783,24 +686,23 @@ describe('U-30 成績（手入力）と来週の重点: 入れて、保存して
       },
     });
     await openWeek(user);
-    expect(await screen.findByText(/成績と重点を読めませんでした: ファイルを開けません/)).toBeInTheDocument();
-    expect(screen.queryByRole('textbox', { name: '4位率' })).toBeNull();
+    expect(await screen.findByText(/重点を読めませんでした: ファイルを開けません/)).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: '来週の重点（任意。1〜3行）' })).toBeNull();
   });
 });
 
 describe('R11-1 操作の説明の文は、本文に出さず、説明のアイコン（i）に載せる', () => {
-  it('週の集計の説明（差の原因・局面の種類・局の評価・成績の入れ方）は、どれも見出しのそばの説明のアイコン。本文の段落には無い', async () => {
+  it('週の集計の説明（差の原因・局面の種類・局の評価・この週の成績）は、どれも見出しのそばの説明のアイコン。本文の段落には無い', async () => {
     const { user } = setup();
     await openWeek(user);
-    for (const label of ['差の原因の割合の説明', '局面の種類の説明', '一致率とずれの説明', '成績の入れ方の説明']) {
+    for (const label of ['差の原因の割合の説明', '局面の種類の説明', '一致率とずれの説明', 'この週の成績の説明']) {
       expect(screen.getByRole('button', { name: label }), label).toBeInTheDocument();
     }
     expect(document.querySelectorAll('.wk-note.quiet')).toHaveLength(0);
     // 本文（説明の重なり以外）に、説明の文は出ない
     const page = document.querySelector('.page') as HTMLElement;
     expect(textOf(page)).not.toContain('1つの局面に原因が2つ付くと');
-    expect(textOf(page)).not.toContain('雀魂の成績の画面を見て入れます');
+    expect(textOf(page)).not.toContain('雀魂の成績の画面は読みません');
     expect(textOf(page)).not.toContain('種類は重なります');
     expect(textOf(page)).not.toContain('〇を3・△を2・✕を1として');
   });

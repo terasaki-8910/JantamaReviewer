@@ -1255,7 +1255,7 @@ describe('U-1 この画面に AI の答えは出さない（実ブラウザ）',
     try {
       const scan = () =>
         page.evaluate(() => {
-          // MAKA の当てはめの見込みの 1 行（U-31）の「34%」は、AI の確率ではないので、検査から外す（tests/fit-line.ts）。
+          // 段階の区切りと MAKA の評価の一致の 1 行（U-31）の「43%」は、AI の確率ではないので、検査から外す（tests/fit-line.ts）。
           // 見出しの AI 一致率・類似度・悪手率の 1 行（U-48）と、その説明の文（「確率」が入る）も、半荘全体の割合なので、外す
           const html = document.body.innerHTML
             .replace(/ src="[^"]*"/g, '')
@@ -1527,15 +1527,15 @@ describe('U-25: 説明のアイコン（局の評価の表の迷いの札）', (
   }
 });
 
-describe('U-31 MAKA の当てはめの見込み（実ブラウザ。局の評価の表の下の 1 行）', () => {
-  const START =
-    'MAKA の評価 67局ぶんで合わせた見込み: ぴったり 34%・±1段階以内 66%（1半荘ずつ外して確かめた値。MAKA の評価を入れるたびに合わせ直します）';
+describe('U-31 段階の区切りと MAKA の評価の一致（実ブラウザ。局の評価の表の下の 1 行）', () => {
+  const TAIL = '（区切りは決まった表です。MAKA の評価を入れると、その局も比べます）';
+  const START = `段階の区切りと MAKA の評価 67局: ぴったり 43%・±1段階以内 67%${TAIL}`;
   const fitLine = (page: Page) =>
     page.evaluate(() => (document.getElementById('fit-line')?.textContent ?? '').replace(/\s+/g, ' ').trim());
 
   for (const scheme of SCHEMES) {
     for (const width of [390, 768, 1280] as const) {
-      it(`幅 ${width}px ${scheme}: 見込みの 1 行は、表の下にあり、窓の幅に収まる。承認済みの文のとおり。入れたあとの「合わせ直しました」も収まる`, async () => {
+      it(`幅 ${width}px ${scheme}: 一致の 1 行は、表の下にあり、窓の幅に収まる。説明のアイコンで区切りの表が出る。MAKA の評価を入れると数え直し、段階は替わらない`, async () => {
         const { context, page, problems } = await open({ width, scheme });
         try {
           expect(await fitLine(page)).toBe(START);
@@ -1548,36 +1548,37 @@ describe('U-31 MAKA の当てはめの見込み（実ブラウザ。局の評価
                 below: rect.top >= table.getBoundingClientRect().bottom - 1,
                 inside: rect.left >= 0 && rect.right <= document.documentElement.clientWidth,
                 scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-                icon: line.querySelector('.fit-ic svg') !== null,
-                done: document.querySelector('.fit-done .tag')?.textContent ?? null,
-                doneInside: (() => {
-                  const done = document.querySelector('.fit-done');
-                  return done === null ? true : done.getBoundingClientRect().right <= document.documentElement.clientWidth;
-                })(),
+                icons: line.querySelectorAll('svg').length,
+                tip: line.querySelector('.fit-ic button')?.getAttribute('aria-label') ?? null,
               };
             });
           const before = await geometry();
-          expect(before).toMatchObject({ below: true, inside: true, icon: true, done: null });
+          expect(before).toMatchObject({ below: true, inside: true, icons: 1, tip: 'AI 基準の区切りの説明' });
           expect(before.scroll).toBeLessThanOrEqual(0);
-          // 東2局に S+ と入れる: 68局・ぴったり 34%・±1段階以内 65%。「合わせ直しました」が出る
+          // 説明のアイコンを押すと、区切りの表が窓の中に出る
+          await page.getByRole('button', { name: 'AI 基準の区切りの説明' }).click();
+          const tip = page.getByRole('tooltip');
+          await tip.waitFor();
+          expect(await tip.textContent()).toContain('S+ 95 以上、S 90〜95、S- 87〜90、A+ 83〜87、A 80〜83');
+          const box = (await tip.boundingBox()) as { x: number; width: number };
+          expect(box.x).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width).toBeLessThanOrEqual(width);
+          await page.keyboard.press('Escape');
+          // 東2局（91.6 で S）に S+ と入れる: 68局・ぴったり 43%・±1段階以内 68%。段階は替わらない
           await (await reveal(page, page.getByRole('button', { name: '東2局の MAKA を入力' }))).click();
           await page.getByRole('menuitemradio', { name: 'S+', exact: true }).click();
-          await poll(() => fitLine(page)).toBe(
-            'MAKA の評価 68局ぶんで合わせた見込み: ぴったり 34%・±1段階以内 65%（1半荘ずつ外して確かめた値。MAKA の評価を入れるたびに合わせ直します）',
-          );
+          await poll(() => fitLine(page)).toBe(`段階の区切りと MAKA の評価 68局: ぴったり 43%・±1段階以内 68%${TAIL}`);
           const after = await geometry();
-          expect(after).toMatchObject({ below: true, inside: true, done: '合わせ直しました', doneInside: true });
+          expect(after).toMatchObject({ below: true, inside: true });
           expect(after.scroll).toBeLessThanOrEqual(0);
-          // 半荘全体の段階も、新しい当てはめ（S- から S）
           expect(await page.locator('.head-score .grade').textContent()).toBe('S');
           const axe = await runAxe(page);
           expect(seriousViolations(axe)).toEqual([]);
           expect(problems).toEqual([]);
-          // Ctrl+Z で、基礎の 67局に戻る。「合わせ直しました」は出たまま
+          // Ctrl+Z で、基礎の 67局に戻る
           await page.keyboard.press('Control+z');
           await poll(() => fitLine(page)).toBe(START);
-          expect(await page.locator('.fit-done .tag').count()).toBe(1);
-          expect(await page.locator('.head-score .grade').textContent()).toBe('S-');
+          expect(await page.locator('.head-score .grade').textContent()).toBe('S');
         } finally {
           await context.close();
         }

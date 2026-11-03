@@ -71,8 +71,8 @@ describe('F10 自己評価と AI 基準の食い違い（R13-3 の帯）', () =>
     const placed: HandMark[] = ['fair', 'bad', 'fair', 'bad', 'bad'];
     const flagged = kyokus.filter((k, i) => disagreesWithGrade(placed[i] ?? null, k.grade)).map((k) => k.label);
     expect(flagged).toEqual(['東2局', '東3局', '東3局1本場']);
-    // 局ごとの段階（既定の当てはめ）。
-    expect(kyokus.map((k) => k.grade)).toEqual(['S+', 'S-', 'A', 'S', 'S-']);
+    // 局ごとの段階（決まった区切り。E-60）。
+    expect(kyokus.map((k) => k.grade)).toEqual(['S+', 'S', 'A+', 'S', 'S']);
   });
 });
 

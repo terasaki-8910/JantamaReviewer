@@ -17,7 +17,6 @@ import {
   sharedCauseMax,
   slashText,
   summarizeWeeks,
-  valueSparkRange,
   weekBounds,
   weekNameText,
   weekOfInstant,
@@ -342,14 +341,4 @@ describe('U-30 小さな図の縦の範囲', () => {
     expect(percentSparkRange([null, null])).toEqual({ min: 0, max: 100 });
   });
 
-  it('成績の線の範囲は、値の幅の 3 割を上下に足す。1 つだけ・全部同じなら、その値の前後', () => {
-    const r = valueSparkRange([20, null, 22, 21], 1);
-    expect(r.min).toBeCloseTo(19.4, 10);
-    expect(r.max).toBeCloseTo(22.6, 10);
-    expect(valueSparkRange([20.4], 1)).toEqual({ min: 19.4, max: 21.4 });
-    const flat = valueSparkRange([2.4, 2.4], 0.05);
-    expect(flat.min).toBeCloseTo(2.35, 10);
-    expect(flat.max).toBeCloseTo(2.45, 10);
-    expect(valueSparkRange([null, null], 1)).toEqual({ min: 0, max: 1 });
-  });
 });

@@ -1,15 +1,13 @@
 /**
  * 週の集計の元の数（ACCEPTANCE の U-30。D-3）の単体試験: 作った答えと、取り込んだ半荘（FX-4・FX-1）から、週ごとの数が手で数えた値になる。
  * - 消した半荘（一覧に無い半荘）の答えは数えない。結果を読めない半荘の答えも数えない
- * - 評価は、局の表の自分の〇△✕と AI 基準（局の表の旗と同じ帯の規則）から。FX-4 の AI 基準は S+・S-・A・S・S-（A だけが△の帯で、あとは〇の帯）
+ * - 評価は、局の表の自分の〇△✕と AI 基準（局の表の旗と同じ帯の規則）から。FX-4 の AI 基準は S+・S・A+・S・S（A+ だけが△の帯で、あとは〇の帯）
  */
 import {
   RATING_LINK_VERSION,
-  fitGradeModel,
   findDecisionByKey,
   keyOfDecision,
   problemId,
-  regradeSummary,
   type Decision,
   type ImportedGame,
   type Problem,
@@ -200,7 +198,7 @@ describe('U-30 週の元の数（答え・半荘から）', () => {
 
   it('評価: 自分の〇△✕と AI 基準がそろった局が、結果つきで入る。FX-4 は 5 局（東2局1本場の△と A だけが同じ帯）', () => {
     const { source } = sourceOf(setup, [PREV, W]);
-    // 東1局 △（S+）・東2局 ✕（S-）・東2局1本場 △（A）・東3局 ✕（S）・東3局1本場 ✕（S-）。自分 - AI 基準 = -1・-2・0・-2・-2
+    // 東1局 △（S+）・東2局 ✕（S）・東2局1本場 △（A+）・東3局 ✕（S）・東3局1本場 ✕（S）。自分 - AI 基準 = -1・-2・0・-2・-2
     // 結果: 他家のツモ・他家のツモ・自分の和了・放銃・放銃
     expect(source.evaluations.map((e) => [e.week, e.result, e.offset])).toEqual([
       [W, 'others', -1],
@@ -228,7 +226,7 @@ describe('U-30 週の元の数（答え・半荘から）', () => {
       self_ratings: { kyokus: { k0h0: 'good', k1h0: 'none', k2h0: 'good' } },
     };
     const { source } = sourceOf({ sessions: [edited, fx1a()], answers: [] }, [W]);
-    // 東1局 〇（S+）= 0、東2局 評価なし、東2局1本場 △（A）= 0、東3局 〇（S）= 0、東3局1本場 ✕（S-）= -2
+    // 東1局 〇（S+）= 0、東2局 評価なし、東2局1本場 △（A+）= 0、東3局 〇（S）= 0、東3局1本場 ✕（S）= -2
     expect(source.evaluations.map((e) => [e.result, e.offset])).toEqual([
       ['others', 0],
       ['win', 0],
@@ -236,16 +234,16 @@ describe('U-30 週の元の数（答え・半荘から）', () => {
       ['dealIn', -2],
     ]);
     const week = summarizeWeeks([W], source).get(W);
-    // 東1局・東2局1本場・東3局 が同じ帯で一致、東3局1本場（✕と S-）だけがずれる
+    // 東1局・東2局1本場・東3局 が同じ帯で一致、東3局1本場（✕と S）だけがずれる
     expect([week?.evaluated, week?.agreed, week?.agreePercent]).toEqual([4, 3, 75]);
   });
 
-  it('AI 基準の段階は、渡したまとめの段階（MAKA の評価から合わせ直した当てはめのもの）から決まる', () => {
-    // 点数がどれも C- になる当てはめ（✕の帯）に付け直したまとめ: 自分 ✕ の局は一致（0）、△ の局は +1
-    const low = fitGradeModel([{ game: 'x', score: 90, grade: 'C-' }]);
+  it('AI 基準の段階は、渡したまとめの段階から決まる（まとめの段階を、そのまま使う）', () => {
+    // 段階がどれも C-（✕の帯）のまとめ: 自分 ✕ の局は一致（0）、△ の局は +1
     const state = summarizeReportText(FX4_TEXT);
     if (state.status !== 'ready') throw new Error('読めない');
-    const regraded: SummaryMap = new Map([[FX4_ID, { status: 'ready', summary: regradeSummary(state.summary, low) }]]);
+    const low = { ...state.summary, grade: 'C-' as const, kyokus: state.summary.kyokus.map((k) => ({ ...k, grade: 'C-' as const })) };
+    const regraded: SummaryMap = new Map([[FX4_ID, { status: 'ready', summary: low }]]);
     const base = sourceOf({ sessions: [fx4()], answers: [] }, [W]);
     const source = buildWeekSource({ ...base.input, summaries: regraded });
     // 東1局 △・東2局 ✕・東2局1本場 △・東3局 ✕・東3局1本場 ✕。AI 基準はすべて C-（✕の帯）

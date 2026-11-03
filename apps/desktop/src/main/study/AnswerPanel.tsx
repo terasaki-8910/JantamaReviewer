@@ -52,8 +52,6 @@ export interface AnswerPanelProps {
   /** 他家の打牌への判断で、鳴く牌を打った人の呼び名（対面など）。 */
   calledFrom: string | null;
   dora: ReadonlySet<number> | null;
-  /** 正解とする確率の下限（0.05 など）。 */
-  threshold: number;
   nextLabel: string;
   onNext: () => void;
   /**
@@ -298,8 +296,22 @@ function quizWhy(verdict: NonNullable<QuizAnswer['verdict']>): string | null {
   return '正解ですが AI の1位ではないので、1日後に出します';
 }
 
+/**
+ * 正解の決まりの一言（E-59）。自分の答えが AI の1位なら「AI の1位の手です」。そうでなければ、1位の手と確率、その半分の確率を出す
+ * （例: 「正解は、AI の1位（打5m 76.00%）か、その半分の 38.00% 以上の手」）。
+ */
+export function verdictRuleText(model: Pick<RevealModel, 'matchesTop' | 'topProbability' | 'topText'>): string {
+  if (model.matchesTop) return 'AI の1位の手です（1位か、1位の確率の半分以上の手が正解）';
+  const top = formatProbability(model.topProbability);
+  const label = model.topText === null ? top : `${model.topText} ${top}`;
+  return `正解は、AI の1位（${label}）か、その半分の ${formatProbability(model.topProbability / 2)} 以上の手`;
+}
+
+/** 前の決まりで判定した答えの一言（保存してある判定が、いまの決まりと違い、前の決まりと同じとき）。 */
+export const LEGACY_VERDICT_TEXT = 'この答えは、前の決まり（AI の確率 5% 以上で正解）で判定しました';
+
 /** 答え合わせの結果（正解か・次の予定）。 */
-function Verdict({ decision, quiz, model, threshold }: { decision: Decision; quiz: QuizAnswer; model: RevealModel; threshold: number }) {
+function Verdict({ decision, quiz, model }: { decision: Decision; quiz: QuizAnswer; model: RevealModel }) {
   const verdict = quiz.verdict;
   if (verdict === null || quiz.choice === null) return null;
   const what = choiceText(decision, quiz.choice);
@@ -309,7 +321,6 @@ function Verdict({ decision, quiz, model, threshold }: { decision: Decision; qui
   else if (!verdict.correct) why = verdict.requeued ? '間違えたので、間隔を 1日に戻し、この回の最後にもう一度出します' : '間違えたので、間隔を 1日に戻します';
   else if (verdict.reselected) why = `答えを選び直したので、間隔は伸ばしません（${previous}日のまま）`;
   else why = `間隔 ${previous}日 → ${verdict.intervalDays}日`;
-  const percent = Math.round(threshold * 1000) / 10;
   return (
     <div className="q-sec verdict" data-ai="verdict" data-result={verdict.correct ? 'ok' : 'ng'}>
       <p className="v-main">
@@ -319,7 +330,10 @@ function Verdict({ decision, quiz, model, threshold }: { decision: Decision; qui
         </span>
         <span className="v-text">
           {what} は AI が {formatProbability(model.probability)} の確率で選ぶ手です
-          <span className="v-rule">{percent}%以上なら正解</span>
+          <span className="v-rule">{verdictRuleText(model)}</span>
+          {verdict.correct !== model.correct && verdict.correct === model.legacyCorrect && (
+            <span className="v-rule v-old">{LEGACY_VERDICT_TEXT}</span>
+          )}
         </span>
       </p>
       {verdict.practice ? (
@@ -405,7 +419,7 @@ interface RevealProps extends AnswerPanelProps {
   focusOnMount: boolean;
 }
 
-function Reveal({ decision, quiz, model, row, dora, threshold, nextLabel, onNext, focusOnMount, memoShown, above, shots, resolve, past = false }: RevealProps) {
+function Reveal({ decision, quiz, model, row, dora, nextLabel, onNext, focusOnMount, memoShown, above, shots, resolve, past = false }: RevealProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (focusOnMount) headingRef.current?.focus({ preventScroll: true });
@@ -441,7 +455,7 @@ function Reveal({ decision, quiz, model, row, dora, threshold, nextLabel, onNext
         {shots}
         {above}
         <div className="only-revealed q-review" id="review">
-      <Verdict decision={decision} quiz={quiz} model={model} threshold={threshold} />
+      <Verdict decision={decision} quiz={quiz} model={model} />
       <div className="q-sec">
         <h2 className="sec-title sr-only" id="reveal-h" tabIndex={-1} ref={headingRef}>
           自分の答え

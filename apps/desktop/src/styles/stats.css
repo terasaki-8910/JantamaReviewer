@@ -1,0 +1,42 @@
+/*
+  stats.css: 成績の画面（F8、U-59）。図の部品（数の札・横棒・折れ線・表）は week.css のものを使い、ここは並べ方と、順位の点だけ。
+  色は書かない。すべて tokens.css のトークンから。順位の点は墨（--ink）の小さな丸で、平均の線（accent）と見分ける。
+*/
+
+.st-title {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.st-head {
+  display: grid;
+  gap: var(--s2);
+  margin: 0 0 var(--s5);
+}
+
+.st-range {
+  min-width: 0;
+}
+
+.st-span {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+/* 順位の推移: 半荘ごとの順位の点（墨の丸。8px で 2px の面の輪つき。週の図と同じ約束）。選んでいる半荘は、週の折れ線と同じ点（.dot.hov）を重ねる */
+.st-trend .st-pt {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  background: var(--muted);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface);
+  pointer-events: none;
+}
+
+.st-bars {
+  max-width: 560px;
+}

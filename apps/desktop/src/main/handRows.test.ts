@@ -43,7 +43,7 @@ describe('F10 局の評価の表の行（FX-4）', () => {
     expect(rows.map((r) => r.key)).toEqual(['k0h0', 'k1h0', 'k1h1', 'k2h0', 'k2h1']);
     expect(rows.map((r) => r.resultText)).toEqual(['他家のツモ', '他家のツモ', '和了', '放銃', '放銃']);
     expect(rows.map((r) => r.deltaText)).toEqual(['−6,000', '−3,900', '+1,300', '−12,000', '−8,300']);
-    expect(rows.map((r) => r.grade)).toEqual(['S+', 'S-', 'A', 'S', 'S-']);
+    expect(rows.map((r) => r.grade)).toEqual(['S+', 'S', 'A+', 'S', 'S']);
     expect(rows.map((r) => r.ratingText)).toEqual(['100.0', '91.6', '86.5', '94.6', '91.6']);
   });
 
@@ -62,7 +62,7 @@ describe('F10 局の評価の表の行（FX-4）', () => {
     const all = build(session({ ratings: ['good', 'good', 'good', 'good', 'good'] }));
     expect(all.flaggedCount).toBe(0);
     const bad = build(session({ ratings: ['bad', 'bad', 'bad', 'bad', 'bad'] }));
-    // AI 基準は S+・S-・A・S・S-。東2局1本場だけが A（△の帯）で、✕とは帯が 1 つしか離れないので印は付かない
+    // AI 基準は S+・S・A+・S・S。東2局1本場だけが A+（△の帯）で、✕とは帯が 1 つしか離れないので印は付かない
     expect(bad.rows.map((r) => r.flagged)).toEqual([true, true, false, true, true]);
     expect(bad.flaggedCount).toBe(4);
   });

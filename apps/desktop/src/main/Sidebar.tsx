@@ -171,16 +171,18 @@ interface SidebarProps extends HeaderToolsProps {
   onReview: () => void;
   onLog: () => void;
   onWeek: () => void;
+  onStats: () => void;
   /** 半荘の一覧。 */
   children: ReactNode;
 }
 
 /** この画面が、サイドバーのどの行き先に当たるか。 */
-function destinationOf(view: View): 'today' | 'review' | 'log' | 'week' | null {
+function destinationOf(view: View): 'today' | 'review' | 'log' | 'week' | 'stats' | null {
   if (view.kind === 'today' || view.kind === 'retry') return 'today';
   if (view.kind === 'review') return 'review';
   if (view.kind === 'log') return 'log';
   if (view.kind === 'week') return 'week';
+  if (view.kind === 'stats') return 'stats';
   if (view.kind === 'quiz') return view.mode === 'review' ? 'review' : 'today';
   return null;
 }
@@ -208,6 +210,7 @@ export function Sidebar({
   onReview,
   onLog,
   onWeek,
+  onStats,
   children,
 }: SidebarProps) {
   const here = destinationOf(view);
@@ -309,6 +312,18 @@ export function Sidebar({
                 >
                   <Icon name="chart" />
                   <span className="label">週の集計</span>
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  className="nav-item"
+                  aria-current={here === 'stats' ? 'page' : undefined}
+                  title="成績"
+                  onClick={onStats}
+                >
+                  <Icon name="trend" />
+                  <span className="label">成績</span>
                 </button>
               </li>
             </ul>

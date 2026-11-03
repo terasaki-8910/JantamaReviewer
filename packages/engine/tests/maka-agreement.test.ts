@@ -1,22 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_GRADE_MODEL } from '../src/default-grade-model';
-import { type Grade, GRADES, evaluateLeaveOneGameOut, fitGradeModel, predictGrade } from '../src/grade';
+import { type Grade, GRADES, gradeOfScore } from '../src/grade';
 import { summarizeHanchan } from '../src/hanchan-summary';
 import {
   type FitKyoku,
   type FitSession,
   type UserMakaGrade,
   SCORE_MATCH_EPSILON,
-  baseGradeRecords,
-  baseMakaFit,
+  baseMakaAgreement,
+  baseMakaRecords,
   baseScore,
-  fitMaka,
   gameNamesOf,
-  makaFitRecords,
+  makaAgreement,
+  makaRecords,
   matchBaseGame,
   percentOf,
-} from '../src/maka-fit';
+} from '../src/maka-agreement';
 import { MAKA_BASE_RECORDS } from '../src/maka-fit-base';
 import { parseReportText } from '../src/report';
 import { FX1_IDS, FX4_ID, loadReportText } from './helpers/fixtures';
@@ -31,26 +30,29 @@ function kyokusOf(id: string): FitKyoku[] {
 }
 
 const F9DA = 'f9da87cbcd7af5e9';
-const percents = (fit: ReturnType<typeof fitMaka>) => [percentOf(fit.exact), percentOf(fit.withinOne)];
+const percents = (agreement: ReturnType<typeof makaAgreement>) => [percentOf(agreement.exact), percentOf(agreement.withinOne)];
+/** 割合を、比べた局の数に直す（ぴったり・±1段階以内の局数）。 */
+const counts = (agreement: ReturnType<typeof makaAgreement>) => [
+  Math.round((agreement.exact ?? Number.NaN) * agreement.recordCount),
+  Math.round((agreement.withinOne ?? Number.NaN) * agreement.recordCount),
+];
 
-describe('U-31 基礎の記録だけの当てはめ（利用者の評価が 0 件）', () => {
-  it('67 局・ぴったり 34%・±1段階以内 66%（E-13 の値）で、既定の当てはめと完全に同じモデル', () => {
-    const fit = fitMaka();
-    expect(fit.recordCount).toBe(67);
-    expect(fit.userCount).toBe(0);
-    expect(fit.replacedCount).toBe(0);
-    expect(percents(fit)).toEqual([34, 66]);
-    expect(fit.model).toEqual(DEFAULT_GRADE_MODEL);
-    expect(baseMakaFit().recordCount).toBe(67);
-    expect(percents(baseMakaFit())).toEqual([34, 66]);
+describe('U-31 基礎の記録だけの一致（利用者の評価が 0 件）', () => {
+  it('67 局・ぴったり 43%（29 局）・±1段階以内 67%（45 局）（E-13 の値）', () => {
+    const agreement = makaAgreement();
+    expect(agreement.recordCount).toBe(67);
+    expect(agreement.userCount).toBe(0);
+    expect(agreement.replacedCount).toBe(0);
+    expect(percents(agreement)).toEqual([43, 67]);
+    expect(counts(agreement)).toEqual([29, 45]);
+    expect(baseMakaAgreement()).toEqual(agreement);
   });
 
   it('基礎の記録は、半荘 5 つの 67 局。点数は dataset.csv の Rating の 100 倍', () => {
-    const records = baseGradeRecords();
+    const records = baseMakaRecords();
     expect(records).toHaveLength(67);
     expect(new Set(records.map((r) => r.game)).size).toBe(5);
     expect(records.map((r) => r.score)).toEqual(MAKA_BASE_RECORDS.map(baseScore));
-    expect(evaluateLeaveOneGameOut(records)?.agreement.count).toBe(67);
   });
 });
 
@@ -80,7 +82,7 @@ describe('U-31 取り込んだ半荘と、基礎の半荘の突き合わせ（�
     expect(matchBaseGame(own.map((k) => ({ ...k, score: k.score + SCORE_MATCH_EPSILON * 10 })))).toBeNull();
   });
 
-  it('半荘の名前 → 当てはめでの半荘: 基礎と同じ半荘は基礎の名前、そうでなければ半荘ごとに別', () => {
+  it('半荘の名前 → 比べるときの半荘: 基礎と同じ半荘は基礎の名前、そうでなければ半荘ごとに別', () => {
     const sessions: FitSession[] = [
       { sessionId: '20261009-171200', kyokus: kyokusOf(F9DA) },
       { sessionId: '20261009-190953', kyokus: kyokusOf(FX4_ID) },
@@ -92,95 +94,79 @@ describe('U-31 取り込んだ半荘と、基礎の半荘の突き合わせ（�
   });
 });
 
-describe('U-31 利用者の MAKA の評価を入れて当てはめ直す', () => {
+describe('U-31 利用者の MAKA の評価を入れて、一致を数え直す（区切りは替えない）', () => {
   const fx4 = kyokusOf(FX4_ID);
   const fx4Session: FitSession = { sessionId: '20261009-190953', kyokus: fx4 };
   const gradeOn = (sessionId: string, k: FitKyoku, grade: Grade): UserMakaGrade => ({ sessionId, ...k, grade });
 
-  it('基礎に無い半荘の評価を 1 つ入れると、記録が 68 局になり、モデルと見込みが替わる', () => {
-    const user = gradeOn(fx4Session.sessionId, fx4[2] as FitKyoku, 'A-');
-    const fit = fitMaka([user], [fx4Session]);
-    expect(fit.recordCount).toBe(68);
-    expect(fit.userCount).toBe(1);
-    expect(fit.replacedCount).toBe(0);
-    expect(fit.model.recordCount).toBe(68);
-    expect(fit.model).not.toEqual(DEFAULT_GRADE_MODEL);
-    // 見込みは、新しい半荘も 1 つの半荘として外して確かめた値（6 半荘・68 局）
-    const records = makaFitRecords([user], [fx4Session]).records;
-    expect(new Set(records.map((r) => r.game)).size).toBe(6);
-    const loo = evaluateLeaveOneGameOut(records);
-    expect(fit.exact).toBe(loo?.agreement.exact);
-    expect(fit.withinOne).toBe(loo?.agreement.withinOne);
-    expect(fit.model).toEqual(fitGradeModel(records));
+  it('基礎に無い半荘の評価を 1 つ入れると、比べる局が 68 局になり、その局の区切りの段階と比べた分だけ数が替わる', () => {
+    // FX-4 の 東2局1本場 は 86.5 で、区切りでは A+
+    const kyoku = fx4[2] as FitKyoku;
+    expect(gradeOfScore(kyoku.score)).toBe('A+');
+    const same = makaAgreement([gradeOn(fx4Session.sessionId, kyoku, 'A+')], [fx4Session]);
+    expect([same.recordCount, same.userCount, same.replacedCount]).toEqual([68, 1, 0]);
+    expect(counts(same)).toEqual([30, 46]);
+    const near = makaAgreement([gradeOn(fx4Session.sessionId, kyoku, 'S-')], [fx4Session]);
+    expect(counts(near)).toEqual([29, 46]);
+    const far = makaAgreement([gradeOn(fx4Session.sessionId, kyoku, 'A-')], [fx4Session]);
+    expect(counts(far)).toEqual([29, 45]);
+    // 区切りは MAKA の評価で替わらない
+    expect(gradeOfScore(kyoku.score)).toBe('A+');
   });
 
   it('評価を 1 つ足すたびに、局数が 1 ずつ増える（同じ局を入れ直しても増えない）', () => {
     const grades: UserMakaGrade[] = [];
-    const counts: number[] = [];
+    const recordCounts: number[] = [];
     for (const [i, g] of (['S', 'A', 'B', 'C', 'D'] as const).entries()) {
       grades.push(gradeOn(fx4Session.sessionId, fx4[i] as FitKyoku, g));
-      counts.push(fitMaka(grades, [fx4Session]).recordCount);
+      recordCounts.push(makaAgreement(grades, [fx4Session]).recordCount);
     }
-    expect(counts).toEqual([68, 69, 70, 71, 72]);
+    expect(recordCounts).toEqual([68, 69, 70, 71, 72]);
     // 同じ局に 2 つ渡すと、あとのもの 1 つだけ
     const twice = [gradeOn(fx4Session.sessionId, fx4[0] as FitKyoku, 'S'), gradeOn(fx4Session.sessionId, fx4[0] as FitKyoku, 'D')];
-    const records = makaFitRecords(twice, [fx4Session]).records;
+    const records = makaRecords(twice, [fx4Session]).records;
     expect(records).toHaveLength(68);
     expect(records.at(-1)?.grade).toBe('D');
   });
 
-  it('基礎の半荘の局に評価を入れると、その基礎の記録を置き換える（記録は 67 局のまま。同じ半荘として外れる）', () => {
+  it('基礎の半荘の局に評価を入れると、その基礎の記録を置き換える（記録は 67 局のまま）', () => {
     const own = kyokusOf(F9DA);
     const session: FitSession = { sessionId: '20261009-171200', kyokus: own };
     const baseGrade = MAKA_BASE_RECORDS.find((r) => r.game === F9DA && r.label === '東2局')?.grade as Grade;
+    // 東2局 は 97.2 で区切りでは S+、MAKA は S（±1段階以内だが、ぴったりではない）
     expect(baseGrade).toBe('S');
-    const user = gradeOn(session.sessionId, own[1] as FitKyoku, 'D');
-    const { records, replaced } = makaFitRecords([user], [session]);
+    expect(gradeOfScore((own[1] as FitKyoku).score)).toBe('S+');
+    const user = gradeOn(session.sessionId, own[1] as FitKyoku, 'S+');
+    const { records, replaced } = makaRecords([user], [session]);
     expect(replaced).toBe(1);
     expect(records).toHaveLength(67);
     expect(records.filter((r) => r.game === F9DA)).toHaveLength(12);
-    expect(records[1]).toEqual({ game: F9DA, score: user.score, grade: 'D' });
+    expect(records[1]).toEqual({ game: F9DA, score: user.score, grade: 'S+' });
     expect(records.filter((r, i) => i !== 1 && r.grade !== MAKA_BASE_RECORDS[i]?.grade)).toEqual([]);
-    const fit = fitMaka([user], [session]);
-    expect(fit.recordCount).toBe(67);
-    expect(fit.userCount).toBe(1);
-    expect(fit.replacedCount).toBe(1);
-    expect(fit.model).not.toEqual(DEFAULT_GRADE_MODEL);
-    // 基礎と同じ評価を入れ直しても、モデルは変わらない
-    const same = fitMaka([gradeOn(session.sessionId, own[1] as FitKyoku, baseGrade)], [session]);
-    expect(same.model).toEqual(DEFAULT_GRADE_MODEL);
-    expect(percents(same)).toEqual([34, 66]);
+    const agreement = makaAgreement([user], [session]);
+    expect([agreement.recordCount, agreement.userCount, agreement.replacedCount]).toEqual([67, 1, 1]);
+    expect(counts(agreement)).toEqual([30, 45]);
+    // 基礎と同じ評価を入れ直しても、数は変わらない
+    const same = makaAgreement([gradeOn(session.sessionId, own[1] as FitKyoku, baseGrade)], [session]);
+    expect(counts(same)).toEqual([29, 45]);
+    expect(percents(same)).toEqual([43, 67]);
   });
 
   it('基礎の半荘の、基礎に無い評価（別の局の名前）は、足される', () => {
     const own = kyokusOf(F9DA);
     const session: FitSession = { sessionId: 's', kyokus: own };
     const extra: UserMakaGrade = { sessionId: 's', label: '西4局', score: 90, grade: 'B' };
-    const { records, replaced } = makaFitRecords([extra], [session]);
+    const { records, replaced } = makaRecords([extra], [session]);
     expect(replaced).toBe(0);
     expect(records).toHaveLength(68);
     expect(records.at(-1)).toEqual({ game: F9DA, score: 90, grade: 'B' });
   });
 
-  it('評価を消す（利用者の評価が無くなる）と、基礎だけの当てはめに戻る', () => {
-    const withOne = fitMaka([gradeOn(fx4Session.sessionId, fx4[0] as FitKyoku, 'D')], [fx4Session]);
-    const none = fitMaka([], [fx4Session]);
+  it('評価を消す（利用者の評価が無くなる）と、基礎だけの一致に戻る', () => {
+    const withOne = makaAgreement([gradeOn(fx4Session.sessionId, fx4[0] as FitKyoku, 'D')], [fx4Session]);
+    const none = makaAgreement([], [fx4Session]);
     expect(withOne.recordCount).toBe(68);
-    expect(none.model).toEqual(DEFAULT_GRADE_MODEL);
-    expect(percents(none)).toEqual([34, 66]);
-  });
-
-  it('当てはめ直したモデルは単調（点数が上がって段階が下がらない）', () => {
-    const fit = fitMaka(
-      fx4.map((k, i) => gradeOn(fx4Session.sessionId, k, (['S', 'C', 'B', 'D', 'A'] as const)[i] as Grade)),
-      [fx4Session],
-    );
-    let prev = -1;
-    for (let score = 0; score <= 100; score += 0.1) {
-      const index = GRADES.indexOf(predictGrade(fit.model, score));
-      expect(index).toBeGreaterThanOrEqual(prev);
-      prev = index;
-    }
+    expect(none).toEqual(baseMakaAgreement());
   });
 
   it('percentOf は四捨五入。確かめられない（null・NaN）ときは null', () => {
@@ -191,8 +177,8 @@ describe('U-31 利用者の MAKA の評価を入れて当てはめ直す', () =>
   });
 });
 
-describe('U-31 当てはめ直しは速い（局が 200 のとき）', () => {
-  it('基礎の 67 局 + 利用者の 133 局（12 半荘）の当てはめと半荘ごとの検証が、1 回 100 ミリ秒以内', () => {
+describe('U-31 数え直しは速い（局が 200 のとき）', () => {
+  it('基礎の 67 局 + 利用者の 133 局（12 半荘）の一致が、1 回 50 ミリ秒以内', () => {
     // 作り物: 局の名前と点数と評価を、決まった式で作る（乱数は使わない）
     const sessions: FitSession[] = [];
     const users: UserMakaGrade[] = [];
@@ -208,16 +194,14 @@ describe('U-31 当てはめ直しは速い（局が 200 のとき）', () => {
     }
     expect(users.length).toBeGreaterThanOrEqual(133);
     const used = users.slice(0, 133);
-    expect(fitMaka(used, sessions).recordCount).toBe(200);
+    expect(makaAgreement(used, sessions).recordCount).toBe(200);
     const times: number[] = [];
     for (let i = 0; i < 7; i += 1) {
       const start = performance.now();
-      fitMaka(used, sessions);
+      makaAgreement(used, sessions);
       times.push(performance.now() - start);
     }
     times.sort((a, b) => a - b);
-    const median = times[3] as number;
-    console.log(`fitMaka（200 局・13 半荘）の時間: 中央値 ${median.toFixed(2)} ms、最大 ${(times[6] as number).toFixed(2)} ms`);
-    expect(median).toBeLessThan(100);
+    expect(times[3]).toBeLessThan(50);
   });
 });

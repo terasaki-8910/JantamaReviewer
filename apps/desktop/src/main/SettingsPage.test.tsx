@@ -12,7 +12,7 @@ import {
 } from '../../tests/tauri-mock';
 import type { HelperStatus, InputStatus, PageKeyEvent, Settings } from '../api/types';
 import { formatClock } from './format';
-import { SettingsPage } from './SettingsPage';
+import { DAILY_COUNT_CHOICES, SettingsPage, dailyCountChoices, dailyCountOf } from './SettingsPage';
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn(),
@@ -254,48 +254,63 @@ describe('設定ページ: 迷いだけを記録する（F0、W-15）', () => {
 });
 
 describe('設定ページ: 出題の設定（D-3・U-19）', () => {
+  /** 1日に出す数の切り替え（押して選ぶ。U-60）。 */
+  const dailyGroup = () => screen.getByRole('group', { name: '1日に出す数' });
+  const dailyChoices = () => within(dailyGroup()).getAllByRole('radio').map((radio) => (radio as HTMLInputElement).value);
+  const dailyChecked = () => (within(dailyGroup()).getAllByRole('radio') as HTMLInputElement[]).find((radio) => radio.checked)?.value;
+
   it('既定: 1日に出す数 5・ドラを目立たせる は切', async () => {
     await renderPage();
-    expect(screen.getByRole('spinbutton', { name: '1日に出す数' })).toHaveValue(5);
+    expect(dailyChecked()).toBe('5');
     expect(screen.getByRole('checkbox', { name: 'ドラを目立たせる' })).not.toBeChecked();
     expect(screen.getByText('今日の出題に入れる問題の数です（既定は5）。')).toBeInTheDocument();
+    expect(dailyGroup()).toHaveAccessibleDescription('今日の出題に入れる問題の数です（既定は5）。');
   });
 
-  it('1日に出す数は、入力を終えたとき（フォーカスが外れたとき・Enter）に保存する。変えていなければ保存しない', async () => {
+  it('U-60 1日に出す数は、3・5・10・15・20 を押して選ぶ（手で打つ欄は無い）。押すと、その場で保存する', async () => {
     const user = userEvent.setup();
     const mock = await renderPage();
-    const box = screen.getByRole('spinbutton', { name: '1日に出す数' });
-    await user.click(box);
-    await user.tab();
-    expect(savedSettings(mock)).toHaveLength(0);
-    await user.clear(box);
-    await user.type(box, '8');
-    expect(savedSettings(mock)).toHaveLength(0);
-    await user.type(box, '{Enter}');
+    expect(dailyChoices()).toEqual(['3', '5', '10', '15', '20']);
+    expect(screen.queryByRole('spinbutton', { name: '1日に出す数' })).toBeNull();
+    expect(dailyCountChoices(5)).toEqual([...DAILY_COUNT_CHOICES]);
+    await user.click(within(dailyGroup()).getByRole('radio', { name: '10' }));
     await waitFor(() => expect(savedSettings(mock)).toHaveLength(1));
-    expect(savedSettings(mock)[0]).toMatchObject({ daily_count: 8, highlight_dora: false });
+    expect(savedSettings(mock)[0]).toMatchObject({ daily_count: 10, highlight_dora: false });
     expect(await screen.findByText('保存しました')).toBeInTheDocument();
-    expect(box).toHaveValue(8);
+    expect(dailyChecked()).toBe('10');
+    // 選んでいる数をもう一度押しても、保存しない
+    await user.click(within(dailyGroup()).getByRole('radio', { name: '10' }));
+    expect(savedSettings(mock)).toHaveLength(1);
   });
 
-  it('範囲の外・整数でない値は、理由を出して、元の値に戻す（保存しない）', async () => {
+  it('U-60 キーボードでも選べる（矢印キーで隣の数へ動き、その場で保存する）', async () => {
     const user = userEvent.setup();
     const mock = await renderPage();
-    const box = screen.getByRole('spinbutton', { name: '1日に出す数' });
-    for (const bad of ['0', '51', '3.5', '']) {
-      await user.clear(box);
-      if (bad !== '') await user.type(box, bad);
-      await user.tab();
-      expect(await screen.findByRole('alert')).toHaveTextContent('1日に出す数は 1 から 50 の間の整数で指定してください');
-      expect(box).toHaveValue(5);
-    }
-    expect(savedSettings(mock)).toHaveLength(0);
-    // 範囲の端は通る
-    await user.clear(box);
-    await user.type(box, '50');
-    await user.tab();
+    within(dailyGroup()).getByRole('radio', { name: '5' }).focus();
+    await user.keyboard('{ArrowRight}');
     await waitFor(() => expect(savedSettings(mock)).toHaveLength(1));
-    expect(savedSettings(mock)[0]?.daily_count).toBe(50);
+    expect(savedSettings(mock)[0]?.daily_count).toBe(10);
+    expect(within(dailyGroup()).getByRole('radio', { name: '10' })).toHaveFocus();
+  });
+
+  it('U-60 保存してある数が無い・数でない（古い設定・作りかけの設定）ときは、既定の 5 を選んだ形で出す（出題の側と同じ）', async () => {
+    const { daily_count: _omitted, ...partial } = baseSettings;
+    await renderPage({ settings: partial as Settings });
+    expect(dailyChoices()).toEqual(['3', '5', '10', '15', '20']);
+    expect(dailyChecked()).toBe('5');
+    expect([dailyCountOf(undefined), dailyCountOf('8'), dailyCountOf(0), dailyCountOf(2.5), dailyCountOf(8)]).toEqual([5, 5, 5, 5, 8]);
+  });
+
+  it('U-60 前に手で入れた数（選べる数に無い数）は、その数も並べて選ばれた形で出す。ほかを選ぶと消える', async () => {
+    const user = userEvent.setup();
+    const mock = await renderPage({ settings: { ...baseSettings, daily_count: 8 } });
+    expect(dailyChoices()).toEqual(['3', '5', '8', '10', '15', '20']);
+    expect(dailyChecked()).toBe('8');
+    await user.click(within(dailyGroup()).getByRole('radio', { name: '15' }));
+    await waitFor(() => expect(savedSettings(mock)).toHaveLength(1));
+    expect(savedSettings(mock)[0]?.daily_count).toBe(15);
+    await waitFor(() => expect(dailyChoices()).toEqual(['3', '5', '10', '15', '20']));
+    expect(dailyCountChoices(50)).toEqual([3, 5, 10, 15, 20, 50]);
   });
 
   it('ドラを目立たせる: チェックで、その場で保存する（入れたあと、切ることもできる）', async () => {
@@ -315,7 +330,8 @@ describe('設定ページ: 出題の設定（D-3・U-19）', () => {
     act(() => {
       mock.emit('settings-changed', { ...baseSettings, daily_count: 12, highlight_dora: true } satisfies Settings);
     });
-    await waitFor(() => expect(screen.getByRole('spinbutton', { name: '1日に出す数' })).toHaveValue(12));
+    await waitFor(() => expect(dailyChecked()).toBe('12'));
+    expect(dailyChoices()).toEqual(['3', '5', '10', '12', '15', '20']);
     expect(screen.getByRole('checkbox', { name: 'ドラを目立たせる' })).toBeChecked();
   });
 });

@@ -71,6 +71,12 @@ const PATHS = {
       <path d="M8 17v-3" />
     </>
   ),
+  trend: (
+    <>
+      <path d="m22 7-8.5 8.5-5-5L2 17" />
+      <path d="M16 7h6v6" />
+    </>
+  ),
   search: (
     <>
       <circle cx="11" cy="11" r="7" />

@@ -1,4 +1,4 @@
-import { answerOptions, tileKind, type Decision } from '@jantama/engine';
+import { answerOptions, discardCandidates, keyOfDecision, tileKind, type Decision } from '@jantama/engine';
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -642,7 +642,10 @@ describe('U-17 解き直し', () => {
     const verdict = document.querySelector('[data-ai="verdict"]') as HTMLElement;
     expect(verdict.getAttribute('data-result')).toBe(probe.recorded[0]?.correct ? 'ok' : 'ng');
     expect(verdict.querySelector('.v-badge')?.textContent).toBe(probe.recorded[0]?.correct ? '正解' : '不正解');
-    expect(verdict.querySelector('.v-text')?.textContent).toMatch(/ は AI が (\d+\.\d\d%|<0\.01%) の確率で選ぶ手です5%以上なら正解$/);
+    // 正解の決まり（E-59）: 1位の手と確率、その半分の確率
+    expect(verdict.querySelector('.v-text')?.textContent).toMatch(
+      / は AI が (\d+\.\d\d%|<0\.01%) の確率で選ぶ手です正解は、AI の1位（打\S+ \d+\.\d\d%）か、その半分の \d+\.\d\d% 以上の手$/,
+    );
     if (probe.recorded[0]?.correct === false) {
       expect(verdict.querySelector('.v-line')?.textContent).toBe('次の解き直し 1日後（10月10日）');
       expect(verdict.querySelector('.v-why')?.textContent).toBe('間違えたので、間隔を 1日に戻します');
@@ -702,6 +705,39 @@ describe('すでに答えた問題を開く', () => {
     expect(screen.getByLabelText('学んだ原則（1行）')).toHaveValue('孤立牌から');
     expect(screen.getByRole('heading', { level: 2, name: '自分の答え' })).not.toHaveFocus();
     expect(screen.queryByRole('button', { name: '答え合わせ' })).toBeNull();
+  });
+});
+
+describe('E-59 前の決まり（確率 5% 以上で正解）で判定して保存した答え', () => {
+  /** 1位の確率の半分より低く、5% 以上の打牌がある判断（前の決まりでは正解、いまの決まりでは不正解になる手）。 */
+  const isBetween = (decision: Decision) => {
+    if (decision.kind !== 'discard') return false;
+    const [top, ...rest] = discardCandidates(decision.entry);
+    return top !== undefined && rest.some((c) => c.probability >= 0.05 && c.probability < top.probability / 2);
+  };
+
+  it('保存した判定（正解）のまま出し、いまの決まりと違うことを一言添える。いまの決まりで答えた答えには添えない', () => {
+    const decision = decisionOf('fx1a', { find: isBetween });
+    const [top, ...rest] = discardCandidates(decision.entry);
+    const tile = rest.find((c) => c.probability >= 0.05 && c.probability < (top?.probability ?? 0) / 2)?.tile as string;
+    const existing = answerRow({
+      id: 9,
+      session_id: 'sess',
+      decision_key: keyOfDecision(decision),
+      choice: { type: 'dahai', tile: tile as never },
+      correct: true,
+    });
+    renderQuiz({ key: keyOfDecision(decision), existing });
+    const verdict = document.querySelector('[data-ai="verdict"]') as HTMLElement;
+    expect(verdict.getAttribute('data-result')).toBe('ok');
+    expect(verdict.querySelector('.v-badge')?.textContent).toBe('正解');
+    expect(verdict.querySelector('.v-old')?.textContent).toBe('この答えは、前の決まり（AI の確率 5% 以上で正解）で判定しました');
+    cleanup();
+    // いまの決まりで不正解と判定して保存した同じ答えには、添えない
+    renderQuiz({ key: keyOfDecision(decision), existing: { ...existing, correct: false } });
+    const again = document.querySelector('[data-ai="verdict"]') as HTMLElement;
+    expect(again.querySelector('.v-badge')?.textContent).toBe('不正解');
+    expect(again.querySelector('.v-old')).toBeNull();
   });
 });
 

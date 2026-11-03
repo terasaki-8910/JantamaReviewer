@@ -1,4 +1,4 @@
-import { percentOf, type Grade, type MortalReport } from '@jantama/engine';
+import { gradeBoundTexts, percentOf, type Grade, type MakaAgreement, type MortalReport } from '@jantama/engine';
 import { Fragment, useId, useState, type ReactNode } from 'react';
 
 import type { Rating, SelfRatingValue } from '../api/types';
@@ -6,7 +6,7 @@ import { RATING_GLYPH, RatingShape } from '../shared/RatingShape';
 import { DISPLAY_GRADES, GradeBadge } from './GradeBadge';
 import type { HandRow, HandTableData } from './handRows';
 import { Icon } from './Icon';
-import type { MakaFitState } from './makaFit';
+import { InfoTip } from './InfoTip';
 import type { MarkChip } from './markChips';
 import { KyokuResult } from './KyokuResult';
 import { MenuSelect } from './MenuSelect';
@@ -15,13 +15,13 @@ import { MenuSelect } from './MenuSelect';
  * 局の評価の表（F10）。1 行 = 取り込んだ結果の 1 局: 局・結果・点・自分の〇△✕・AI 基準・MAKA。最後に半荘全体の行。
  * - 自分: ふだんは形だけ。押すと、〇・△・✕・なしのメニュー。付けていない局は、点線の「付ける」。
  *   AI 基準と大きく食い違う局には、小さな旗（規則はエンジンの `disagreesWithGrade`）
- * - AI 基準: 局の Rating から当てはめた段階と、その Rating。候補・確率・順位は出さない（SPEC F3）
+ * - AI 基準: 局の Rating から決まった区切り（E-60）で決めた段階と、その Rating。候補・確率・順位は出さない（SPEC F3）
  * - MAKA: 任意。入れていなければ点線の「入力」。押すと、14 段階（と「なし」）のメニュー
  * - 迷い（札が 1 つでもあるときだけ出る列。R11-9、U-27）: その局の迷いを、「迷い1 5巡目 打6s」の札で並べる。札を押すと、その迷いのカードへ移る（`onJumpToMark`）。
  *   選んだ（チェックつき）・推定（枠だけ）・巡目は未定（点線）は、形でも見分けられる。幅が狭いときは、局ごとのかたまりに「迷い」の行が付く
  * 局の名前（行の頭の矢印つきのボタン）を押すと、その局の結果の手が、行の下に開く（F14、U-36、R15-6 の A。表の形はそのまま。開かないかぎり増えない）。
  *   和了の局は和了者・手牌・役・符・点数、放銃した局は相手の手牌と待ち、流局は 4 人の手牌（`KyokuResult`）。自分の向聴数の推移の折れ線（`MyShantenTrack`。F14、E-41）は、その下に差し込む（`detailBelow`）
- * 表の下: 旗の説明・当てはまらなかった評価の数・MAKA の当てはめの見込みの 1 行（U-31。入れたあとは「合わせ直しました」）。
+ * 表の下: 旗の説明・当てはまらなかった評価の数・段階の区切りと MAKA の評価の一致の 1 行（U-31。区切りの表は説明のアイコン）。
  * 付け直す・入れるたびに保存し、取り消せる（`onSelfRating`・`onMaka`）。
  * 迷いだけを記録する設定が入のとき（`showSelf` が false。F0、U-46）は、〇△✕ を使う部品を出さない: 「自分」の列（付け直しも）・食い違いの旗・
  *   旗の説明・当てはまらなかった評価の数。AI 基準と MAKA の列、迷いの札は、そのまま出す。記録は消さず、切れば元どおり出る
@@ -52,10 +52,8 @@ interface HandTableProps {
   chips?: ReadonlyMap<number, readonly MarkChip[]>;
   /** 札を押した（迷いの記録の番号。そのカードへ移る）。 */
   onJumpToMark?: (markId: number) => void;
-  /** MAKA の当てはめの状態。渡すと、表の下に見込みの 1 行を出す（U-31）。 */
-  fit?: MakaFitState;
-  /** MAKA の評価を入れて、当てはめを合わせ直したあとか（「合わせ直しました」を出す）。 */
-  refit?: boolean;
+  /** 段階の区切りと MAKA の評価の一致。渡すと、表の下に一致の 1 行を出す（U-31）。 */
+  agreement?: MakaAgreement;
   /** 取り込んだ結果。渡すと、局の名前を押して、局の結果の手を開ける（F14）。 */
   report?: MortalReport;
   /** 開いた行の、局の結果の手の下に差し込むもの（自分の向聴数の推移の折れ線）。 */
@@ -73,8 +71,7 @@ export function HandTable({
   onMaka,
   chips,
   onJumpToMark,
-  fit,
-  refit = false,
+  agreement,
   report,
   detailBelow,
   showSelf = true,
@@ -204,7 +201,7 @@ export function HandTable({
           ウィジェットで付けた評価のうち、{table.unplacedRatings}件は、どの局にも当てはまりませんでした
         </p>
       )}
-      {fit !== undefined && <FitLine state={fit} refit={refit} />}
+      {agreement !== undefined && <AgreementLine agreement={agreement} />}
     </>
   );
 }
@@ -215,34 +212,29 @@ function percentText(ratio: number | null): string {
   return percent === null ? '—' : `${percent}%`;
 }
 
+/** 段階の区切りの説明（説明のアイコンの文）。 */
+export const GRADE_BOUNDS_HINT = `AI 基準の段階は、Rating（画面と同じ小数 1 桁）を、次の区切りで決めます（下限を含みます）: ${gradeBoundTexts().join('、')}。MAKA の評価を入れても、区切りは変わりません。`;
+
 /**
- * MAKA の当てはめの見込みの 1 行（U-31、R11-13）。入っている MAKA の評価の局数（基礎の 67 局を含む）と、半荘を 1 つずつ外して
- * 確かめた「ぴったり」「±1段階以内」の割合。MAKA の評価を入れたあとは、数字が替わり、「合わせ直しました」が出る。
+ * 段階の区切りと MAKA の評価の一致の 1 行（U-31、R11-13。2026-11-03 から区切りは決まった表）。比べた局数（基礎の 67 局と、入れた評価）と、
+ * 区切りの段階が MAKA の評価と「ぴったり」「±1段階以内」だった割合。MAKA の評価を入れると、その局も比べて数え直す。
  */
-function FitLine({ state, refit }: { state: MakaFitState; refit: boolean }) {
-  const { fit } = state;
+function AgreementLine({ agreement }: { agreement: MakaAgreement }) {
   return (
-    <>
-      <p className="tbl-note fit" id="fit-line">
-        <span className="fit-ic" aria-hidden="true">
-          <Icon name="info" />
-        </span>
-        <span className="fit-t">
-          {'MAKA の評価 '}
-          <b>{fit.recordCount}</b>
-          {'局ぶんで合わせた見込み: ぴったり '}
-          <b>{percentText(fit.exact)}</b>
-          {'・±1段階以内 '}
-          <b>{percentText(fit.withinOne)}</b>
-          <span className="fit-s">（1半荘ずつ外して確かめた値。MAKA の評価を入れるたびに合わせ直します）</span>
-        </span>
-      </p>
-      {refit && (
-        <p className="fit-done" role="status">
-          <span className="tag">合わせ直しました</span>
-        </p>
-      )}
-    </>
+    <p className="tbl-note fit" id="fit-line">
+      <span className="fit-ic">
+        <InfoTip label="AI 基準の区切りの説明">{GRADE_BOUNDS_HINT}</InfoTip>
+      </span>
+      <span className="fit-t">
+        {'段階の区切りと MAKA の評価 '}
+        <b>{agreement.recordCount}</b>
+        {'局: ぴったり '}
+        <b>{percentText(agreement.exact)}</b>
+        {'・±1段階以内 '}
+        <b>{percentText(agreement.withinOne)}</b>
+        <span className="fit-s">（区切りは決まった表です。MAKA の評価を入れると、その局も比べます）</span>
+      </span>
+    </p>
   );
 }
 

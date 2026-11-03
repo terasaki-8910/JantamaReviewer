@@ -1062,7 +1062,7 @@ body.lb-open {
   border-bottom: 0;
 }
 
-/* MAKA の当てはめの見込みの 1 行（U-31、R11-13）。説明のアイコン（情報の印）に続けて、数字を太めに */
+/* 段階の区切りと MAKA の評価の一致の 1 行（U-31、R11-13）。区切りの表を出す説明のアイコンに続けて、数字を太めに */
 .tbl-note.fit {
   align-items: flex-start;
   line-height: 1.7;
@@ -1073,11 +1073,6 @@ body.lb-open {
   flex: none;
   place-items: center;
   height: 1.7em;
-}
-
-.tbl-note.fit .fit-ic .ic {
-  width: 14px;
-  height: 14px;
 }
 
 .fit-t {
@@ -1094,15 +1089,6 @@ body.lb-open {
 
 .fit-s {
   display: inline;
-}
-
-.fit-done {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s2) var(--s3);
-  max-width: 760px;
-  margin: var(--s2) 0 0;
 }
 
 /*

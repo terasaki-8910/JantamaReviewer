@@ -98,7 +98,6 @@ export function QuizWork({ work, decision, mode, info, board, past, anyCalled, n
         options={work.options}
         calledFrom={work.calledFrom}
         dora={work.dora}
-        threshold={work.threshold}
         nextLabel={nextLabel}
         onNext={onNext}
         memoEditor={memoEditor}

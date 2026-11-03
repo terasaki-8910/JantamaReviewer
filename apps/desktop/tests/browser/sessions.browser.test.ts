@@ -706,7 +706,9 @@ describe('U-12: 検索と絞り込み（実ブラウザ）', () => {
       expect(await page.locator('.fstat').textContent()).toContain('「昨日」 2件');
       await page.getByRole('button', { name: /^段階/ }).click();
       await page.getByRole('menuitemradio', { name: /^A 以下/ }).click();
-      expect(await page.locator('.fstat').textContent()).toContain('A 以下 · 「昨日」 2件');
+      // 昨日の 2 つのうち、A 以下は 21:40（86.7 の A+）だけ。20:55（90.2）は S（決まった区切り。E-60）
+      expect(await page.locator('.fstat').textContent()).toContain('A 以下 · 「昨日」 1件');
+      expect(await times(page)).toEqual(['21:40']);
       await page.getByRole('button', { name: '解除' }).click();
       expect(await times(page)).toHaveLength(8);
       await poll(() => isFocused(search)).toBe(true);

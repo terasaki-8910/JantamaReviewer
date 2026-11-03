@@ -7,7 +7,7 @@
  * - U-5・U-6: axe の重大な違反が 0 件（色のコントラストを含む。ライトとダーク）。Tab で、すべての操作と図の点（1 つの止まり場所）に届く
  * - 図の約束（dataviz）: 色は 1 色（棒・線とも、面と背景に 3:1 以上）・線は 2px で丸い・点は 8px 以上で面の色の輪つき・棒は細い・格子は実線
  * - 吹き出し: マウスを乗せる・キーボードで選ぶと出て、窓の中に収まる。Esc で消える
- * - 入力: 成績と重点を、本物のキーで入れて保存し、画面を替えて戻っても残る
+ * - 入力: 重点を、本物のキーで入れて保存し、画面を替えて戻っても残る（成績の手入力の欄は 2026-11-03 にやめた）
  * jsdom の試験（src/main/week）と同じふるまいを、実際の描画・キー・時計で確かめる。
  */
 import type { Browser, BrowserContext, Page } from 'playwright-core';
@@ -85,7 +85,7 @@ async function openWeek(page: Page): Promise<void> {
   await page.getByRole('navigation', { name: 'メイン' }).getByRole('button', { name: '週の集計' }).click();
   await page.getByRole('heading', { level: 1, name: '週の集計' }).waitFor();
   await page.locator('.wk-tile').first().waitFor({ timeout: 30_000 });
-  await page.getByRole('textbox', { name: '4位率' }).waitFor();
+  await page.getByRole('textbox', { name: '来週の重点（任意。1〜3行）' }).waitFor();
 }
 
 const text = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim());
@@ -114,7 +114,7 @@ const STATES: StateDef[] = [
     },
   },
   {
-    name: '取り込んだ半荘から数えた値（半荘ごとに見るを開いた状態。7半荘）',
+    name: 'この週の成績（半荘ごとに見るを開いた状態。7半荘）',
     run: async (page) => {
       await page.getByRole('table', { name: /値ともとの数/ }).waitFor({ timeout: 30_000 });
       await page.getByRole('button', { name: /^半荘ごとに見る/ }).click();
@@ -134,7 +134,7 @@ const STATES: StateDef[] = [
 
 async function openState(state: StateDef, options: { width?: number; scheme?: Scheme } = {}): Promise<Opened> {
   const sparse = state.name.startsWith('先週');
-  const imported = state.name.startsWith('取り込んだ半荘');
+  const imported = state.name.startsWith('この週の成績');
   const opened = await open({ ...options, sparse, imported });
   await openWeek(opened.page);
   await state.run(opened.page);
@@ -154,7 +154,7 @@ describe('U-4・U-5・U-6: 週の集計の各状態の、幅・図の大きさ�
               client: document.documentElement.clientWidth,
               body: document.body.scrollWidth,
               // 表の入れ物の中は、はみ出して良い（キーボードで動かせる領域になる）が、図の入れ物は、はみ出さない
-              figs: [...document.querySelectorAll<HTMLElement>('.wk-chart, .wk-multi, .wk-bars, .wk-rec, .wk-tiles')].filter((el) => el.scrollWidth > el.clientWidth + 1).length,
+              figs: [...document.querySelectorAll<HTMLElement>('.wk-chart, .wk-multi, .wk-bars, .wk-tiles')].filter((el) => el.scrollWidth > el.clientWidth + 1).length,
             }));
             expect(f.scroll, where).toBeLessThanOrEqual(f.client);
             expect(f.body, `${where} body`).toBeLessThanOrEqual(f.client);
@@ -200,11 +200,10 @@ describe('U-4・U-5・U-6: 週の集計の各状態の、幅・図の大きさ�
               track: r(bar.querySelector('.wk-track') as Element).width,
             };
           });
-          const rec = [...document.querySelectorAll<HTMLElement>('.wk-recc')].map((c) => ({ over: c.scrollWidth > c.clientWidth + 1, input: r(c.querySelector('input') as Element).width }));
-          return { plots, ticks, bars, rec };
+          return { plots, ticks, bars };
         });
         const where = `@${width}`;
-        expect(info.plots.length, where).toBeGreaterThanOrEqual(12);
+        expect(info.plots.length, where).toBeGreaterThanOrEqual(6);
         for (const plot of info.plots) {
           expect(plot.width, where).toBeGreaterThanOrEqual(plot.spark ? 90 : 120);
           expect(plot.height, where).toBeGreaterThanOrEqual(36);
@@ -218,10 +217,6 @@ describe('U-4・U-5・U-6: 週の集計の各状態の、幅・図の大きさ�
           expect(bar.valCut, `${where} 数字が切れる`).toBe(false);
           expect(bar.track, `${where} 棒の溝`).toBeGreaterThanOrEqual(60);
         }
-        for (const c of info.rec) {
-          expect(c.over, `${where} 成績の札がはみ出す`).toBe(false);
-          expect(c.input, `${where} 入力欄の幅`).toBeGreaterThanOrEqual(60);
-        }
       } finally {
         await context.close();
       }
@@ -230,13 +225,13 @@ describe('U-4・U-5・U-6: 週の集計の各状態の、幅・図の大きさ�
 });
 
 describe('U-5・U-6: Tab で、すべての操作と、図の点（1 つの止まり場所）に届く', () => {
-  it('幅 1280・390px: 週の切り替え・説明のアイコン・「表で見る」・図（折れ線・横棒・点の図）・入力欄・来週の重点のすべてに、Tab だけで届く', { timeout: 120_000 }, async () => {
+  it('幅 1280・390px: 週の切り替え・説明のアイコン・「表で見る」・図（折れ線・横棒・点の図）・来週の重点のすべてに、Tab だけで届く', { timeout: 120_000 }, async () => {
     for (const width of [1280, 390]) {
       const { context, page } = await open({ width });
       try {
         await openWeek(page);
         const reach = await unreachableByTab(page);
-        expect(reach.total, `@${width}`).toBeGreaterThan(30);
+        expect(reach.total, `@${width}`).toBeGreaterThan(20);
         expect(reach.missed, `@${width}`).toEqual([]);
       } finally {
         await context.close();
@@ -244,14 +239,14 @@ describe('U-5・U-6: Tab で、すべての操作と、図の点（1 つの止�
     }
   });
 
-  it('図の 1 つの止まり場所は、折れ線 12（原因 5・一致率・成績 6）・横棒 1・点の図 1。どれも名前があり、Tab で順に止まる（横スクロールの表は、はみ出すときだけ止まる）', { timeout: 60_000 }, async () => {
+  it('図の 1 つの止まり場所は、折れ線 6（原因 5・一致率）・横棒 1・点の図 1。どれも名前があり、Tab で順に止まる（横スクロールの表は、はみ出すときだけ止まる）', { timeout: 60_000 }, async () => {
     const { context, page } = await open({ width: 1280 });
     try {
       await openWeek(page);
       const groups = await page.evaluate(() =>
         [...document.querySelectorAll<HTMLElement>('[role="group"][tabindex="0"]')].map((el) => el.getAttribute('aria-label')),
       );
-      expect(groups.filter((g) => g?.includes('直近8週')).length).toBe(12);
+      expect(groups.filter((g) => g?.includes('直近8週')).length).toBe(6);
       expect(groups).toContain('差の原因の割合（矢印キーで選ぶ）');
       expect(groups).toContain('結果ごとのずれ（矢印キーで選ぶ）');
       for (const label of groups) expect(label, '名前が無い止まり場所').toBeTruthy();
@@ -367,7 +362,7 @@ describe('U-46: 迷いだけを記録する設定が入のとき、一致率と�
           expect(await page.getByRole('heading', { level: 2, name: '局の評価' }).count(), where).toBe(0);
           expect(await page.locator('figure[data-fig="agree"], figure[data-fig="dots"]').count(), where).toBe(0);
           expect(await page.getByRole('button', { name: '一致率とずれの説明' }).count(), where).toBe(0);
-          expect(await page.getByRole('button', { name: '表で見る' }).count(), where).toBe(3);
+          expect(await page.getByRole('button', { name: '表で見る' }).count(), where).toBe(2);
           const f = await page.evaluate(() => ({
             scroll: document.documentElement.scrollWidth,
             client: document.documentElement.clientWidth,
@@ -381,14 +376,14 @@ describe('U-46: 迷いだけを記録する設定が入のとき、一致率と�
           expect(f.scroll, where).toBeLessThanOrEqual(f.client);
           expect(f.heads.slice(0, 3), where).toEqual(['今週の数', '差の原因', '局面の種類']);
           expect(f.heads, where).not.toContain('局の評価');
-          // 今週の数・差の原因・局面の種類・成績の間隔は、そろっている（局の評価が抜けた所だけ、広い・狭いにならない。
-          // 成績の下の「取り込んだ半荘から数えた値」は、成績に続く別の表なので、もともと狭い）
-          expect(f.heads[3], where).toBe('成績（手入力）');
-          expect(new Set(f.gaps.slice(0, 3)).size, `${where} ${JSON.stringify(f.gaps)}`).toBe(1);
+          // 区画の間隔は、どれもそろっている（局の評価が抜けた所だけ、広い・狭いにならない。成績の手入力の欄をやめたので、
+          // 「この週の成績」も、ほかの区画と同じ間隔）
+          expect(f.heads.slice(3), where).toEqual(['この週の成績（取り込んだ半荘から数えた値）', '来週の重点']);
+          expect(new Set(f.gaps).size, `${where} ${JSON.stringify(f.gaps)}`).toBe(1);
           const axe = await runAxe(page);
           expect(seriousViolations(axe), where).toEqual([]);
           const reach = await unreachableByTab(page);
-          expect(reach.total, where).toBeGreaterThan(20);
+          expect(reach.total, where).toBeGreaterThan(12);
           expect(reach.missed, where).toEqual([]);
           expect(problems, where).toEqual([]);
           expect(external, where).toEqual([]);
@@ -522,45 +517,27 @@ describe('U-30: 週の切り替え（実ブラウザ）', () => {
   });
 });
 
-describe('U-30: 成績と来週の重点を、本物のキーで入れて保存する', () => {
-  it('入れて、欄を離れると保存する（「保存しました」）。サイドバーの別の画面へ移って戻っても残る。範囲の外は理由が出る', { timeout: 90_000 }, async () => {
+describe('U-30: 来週の重点を、本物のキーで入れて保存する（成績の手入力の欄は無い）', () => {
+  it('入れて、欄を離れると保存する（「保存しました」）。サイドバーの別の画面へ移って戻っても残る。成績の手入力の欄は無い', { timeout: 90_000 }, async () => {
     const { context, page, problems } = await open({ width: 1280 });
     try {
       await openWeek(page);
+      expect(await page.getByRole('heading', { level: 2, name: '成績（手入力）' }).count()).toBe(0);
+      expect(await page.getByRole('textbox', { name: '4位率' }).count()).toBe(0);
       const calls = () =>
         page.evaluate(() =>
           (window as unknown as { __jrCalls: Array<{ cmd: string; args: { record?: unknown } }> }).__jrCalls.filter((c) => c.cmd === 'set_week').map((c) => c.args.record),
         );
-      await page.getByRole('textbox', { name: '4位率' }).fill('20.4');
+      await page.getByRole('textbox', { name: '来週の重点（任意。1〜3行）' }).fill('受け入れを数えてから切る。\n鳴く前に打点を確認する。');
       await page.keyboard.press('Tab');
       await page.getByText('保存しました').first().waitFor();
-      await page.getByRole('textbox', { name: '平均順位' }).fill('2.41');
-      await page.keyboard.press('Enter');
-      await page.getByRole('textbox', { name: '来週の重点（任意。1〜3行）' }).fill('受け入れを数えてから切る。\n鳴く前に打点を確認する。');
-      await page.getByRole('textbox', { name: '4位率' }).focus();
-      await page.waitForFunction(() => {
-        const c = (window as unknown as { __jrCalls: Array<{ cmd: string }> }).__jrCalls;
-        return c.filter((x) => x.cmd === 'set_week').length >= 3;
-      });
       const last = (await calls()).at(-1);
-      expect(last).toEqual({
-        week: '2026-10-05',
-        stats: { rank4: 20.4, avg: 2.41 },
-        focus: '受け入れを数えてから切る。\n鳴く前に打点を確認する。',
-      });
-      // 範囲の外
-      await page.getByRole('textbox', { name: '和了率' }).fill('120');
-      await page.keyboard.press('Tab');
-      expect(await text(page, '.wk-recc [role="alert"]')).toBe('和了率は、0 から 100 の数で入れてください');
-      expect(await page.getByRole('textbox', { name: '和了率' }).getAttribute('aria-invalid')).toBe('true');
-      expect((await calls()).length).toBe(3);
-      // ログへ移って、週の集計に戻る（今週から）。入れた値が残っている
+      expect(last).toEqual({ week: '2026-10-05', stats: {}, focus: '受け入れを数えてから切る。\n鳴く前に打点を確認する。' });
+      // ログへ移って、週の集計に戻る（今週から）。入れた重点が残っている
       await page.getByRole('navigation', { name: 'メイン' }).getByRole('button', { name: 'ログ' }).click();
       await page.getByRole('heading', { level: 1, name: 'ログ' }).waitFor();
       await page.getByRole('navigation', { name: 'メイン' }).getByRole('button', { name: '週の集計' }).click();
-      await page.getByRole('textbox', { name: '4位率' }).waitFor();
-      expect(await page.getByRole('textbox', { name: '4位率' }).inputValue()).toBe('20.4');
-      expect(await page.getByRole('textbox', { name: '平均順位' }).inputValue()).toBe('2.41');
+      await page.getByRole('textbox', { name: '来週の重点（任意。1〜3行）' }).waitFor();
       expect(await page.getByRole('textbox', { name: '来週の重点（任意。1〜3行）' }).inputValue()).toBe('受け入れを数えてから切る。\n鳴く前に打点を確認する。');
       // 先週に書いた重点は、来週の重点の欄の上に出る（先週 = 9/28 の週は、手で入れた重点がある）
       expect(await text(page, '.wk-prev')).toBe('先週に書いた重点押し引きは、リーチの現物から探す。 2向聴は、受け入れを広く取る。');
@@ -570,13 +547,13 @@ describe('U-30: 成績と来週の重点を、本物のキーで入れて保存�
     }
   });
 
-  it('幅 390px: サイドバー（引き出し）から週の集計を開ける。成績の入力欄は、キーボードを開く前の幅に収まる', { timeout: 60_000 }, async () => {
+  it('幅 390px: サイドバー（引き出し）から週の集計を開ける。来週の重点の欄は、窓の幅に収まる', { timeout: 60_000 }, async () => {
     const { context, page } = await open({ width: 390 });
     try {
       await openWeek(page);
       const fits = await page.evaluate(() => {
-        const inputs = [...document.querySelectorAll<HTMLElement>('.wk-recc input, #focus, .wk-focus textarea')];
-        return inputs.every((el) => el.getBoundingClientRect().right <= document.documentElement.clientWidth);
+        const inputs = [...document.querySelectorAll<HTMLElement>('#focus, .wk-focus textarea')];
+        return inputs.length > 0 && inputs.every((el) => el.getBoundingClientRect().right <= document.documentElement.clientWidth);
       });
       expect(fits).toBe(true);
     } finally {
@@ -585,9 +562,9 @@ describe('U-30: 成績と来週の重点を、本物のキーで入れて保存�
   });
 });
 
-// ---- 取り込んだ半荘から数えた値（U-37。F14、R15-7 の B） ----
+// ---- この週の成績（取り込んだ半荘から数えた値。U-37。F14、R15-7 の B） ----
 
-const IMPORTED_HEADING = '取り込んだ半荘から数えた値（参考）';
+const IMPORTED_HEADING = 'この週の成績（取り込んだ半荘から数えた値）';
 
 /** 取り込んだ半荘の表が、7 半荘の値で出るまで待つ。 */
 async function waitImported(page: Page): Promise<void> {
@@ -610,10 +587,10 @@ async function waitGamesRegionSettled(page: Page): Promise<void> {
   });
 }
 
-describe('U-37: 取り込んだ半荘から数えた値（手入力の成績の下の別の表）', () => {
+describe('U-37: この週の成績（取り込んだ半荘から数えた表）', () => {
   for (const width of [390, 768, 1280]) {
     for (const scheme of SCHEMES) {
-      it(`幅 ${width}px・${scheme}: 手入力のカードの下に表が出て、見本の値が出る。表は横にはみ出さない（はみ出す半荘ごとの表は、名前つきの横スクロールの領域になる）。手入力の欄は空のまま`, { timeout: 120_000 }, async () => {
+      it(`幅 ${width}px・${scheme}: 局面の種類の下に表が出て、見本の値が出る。表は横にはみ出さない（はみ出す半荘ごとの表は、名前つきの横スクロールの領域になる）。成績の手入力の欄は無い`, { timeout: 120_000 }, async () => {
         const { context, page, problems } = await open({ width, scheme, imported: true });
         try {
           await openWeek(page);
@@ -621,16 +598,14 @@ describe('U-37: 取り込んだ半荘から数えた値（手入力の成績の�
           const where = `@${width} ${scheme}`;
           const info = await page.evaluate((heading) => {
             const section = (name: string) => [...document.querySelectorAll('section')].find((el) => el.querySelector('h2')?.textContent === name) as HTMLElement;
-            const manual = section('成績（手入力）');
+            const phases = section('局面の種類');
             const imported = section(heading);
             const focus = section('来週の重点');
             const r = (el: Element) => el.getBoundingClientRect();
             const wrap = imported.querySelector('.wk-tablewrap') as HTMLElement;
             return {
-              order: r(manual).bottom <= r(imported).top + 1 && r(imported).bottom <= r(focus).top + 1,
-              gap: Math.round(r(imported).top - r(manual).bottom),
-              manualInputs: [...manual.querySelectorAll('input')].map((input) => input.value),
-              manualCards: manual.querySelectorAll('.wk-recc').length,
+              order: r(phases).bottom <= r(imported).top + 1 && r(imported).bottom <= r(focus).top + 1,
+              manual: section('成績（手入力）') === undefined && document.querySelectorAll('.wk-recc').length === 0,
               rows: [...imported.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map((c) => (c.textContent ?? '').replace(/\s+/g, ' ').trim())),
               mainOverflow: wrap.scrollWidth > wrap.clientWidth + 1,
               mainRegion: wrap.getAttribute('role'),
@@ -638,10 +613,8 @@ describe('U-37: 取り込んだ半荘から数えた値（手入力の成績の�
               pageScroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
             };
           }, IMPORTED_HEADING);
-          expect(info.order, `${where} 並び（手入力 → 取り込んだ半荘 → 来週の重点）`).toBe(true);
-          expect(info.gap, `${where} 手入力の成績との間`).toBeLessThanOrEqual(40);
-          expect(info.manualCards, where).toBe(6);
-          expect(info.manualInputs, where).toEqual(['', '', '', '', '', '']);
+          expect(info.order, `${where} 並び（局面の種類 → この週の成績 → 来週の重点）`).toBe(true);
+          expect(info.manual, `${where} 成績の手入力の欄が無い`).toBe(true);
           expect(info.rows, where).toEqual([
             ['4位率', '28.6%', '2半荘 / 7半荘'],
             ['放銃率', '11.0%', '9局 / 82局'],
@@ -697,15 +670,16 @@ describe('U-37: 取り込んだ半荘から数えた値（手入力の成績の�
     }
   }
 
-  it('「半荘ごとに見る」は、本物のキー（Enter・Space）で開閉できる。Tab の順は、成績（手入力）→ 説明のアイコン → 半荘ごとに見る → 来週の重点', { timeout: 120_000 }, async () => {
+  it('「半荘ごとに見る」は、本物のキー（Enter・Space）で開閉できる。Tab の順は、説明のアイコン → 半荘ごとに見る → 来週の重点', { timeout: 120_000 }, async () => {
     const { context, page } = await open({ width: 1280, imported: true });
     try {
       await openWeek(page);
       await waitImported(page);
       const toggle = page.getByRole('button', { name: '半荘ごとに見る（7半荘）' });
       expect(await toggle.getAttribute('aria-expanded')).toBe('false');
-      // 立直率の欄から Tab を押していくと、説明のアイコン → 開閉のボタン → 来週の重点の欄の順に止まる
-      await page.getByRole('textbox', { name: '立直率' }).focus();
+      // この週の成績の見出しの手前（局面の種類の表の最後の止まり場所）から Tab を押していくと、説明のアイコン → 開閉のボタン → 来週の重点の欄の順に止まる
+      await page.getByRole('button', { name: 'この週の成績の説明' }).focus();
+      await page.keyboard.press('Shift+Tab');
       const stops: string[] = [];
       for (let i = 0; i < 6; i += 1) {
         await page.keyboard.press('Tab');
@@ -716,7 +690,7 @@ describe('U-37: 取り込んだ半荘から数えた値（手入力の成績の�
           }),
         );
       }
-      const tip = stops.indexOf('取り込んだ半荘からの成績の説明');
+      const tip = stops.indexOf('この週の成績の説明');
       expect(tip, `止まる順 ${JSON.stringify(stops)}`).toBeGreaterThanOrEqual(0);
       expect(stops[tip + 1], `止まる順 ${JSON.stringify(stops)}`).toBe('半荘ごとに見る（7半荘）');
       expect(stops[tip + 2], `止まる順 ${JSON.stringify(stops)}`).toBe('TEXTAREA');
@@ -748,7 +722,7 @@ describe('U-37: 取り込んだ半荘から数えた値（手入力の成績の�
         await page.getByRole('table', { name: '取り込んだ半荘ごとの成績' }).waitFor();
         await waitGamesRegionSettled(page);
         const reach = await unreachableByTab(page);
-        expect(reach.total, `@${width}`).toBeGreaterThan(30);
+        expect(reach.total, `@${width}`).toBeGreaterThan(20);
         expect(reach.missed, `@${width}`).toEqual([]);
       } finally {
         await context.close();
@@ -756,7 +730,7 @@ describe('U-37: 取り込んだ半荘から数えた値（手入力の成績の�
     }
   });
 
-  it('取り込んだ半荘が無い週は、表を出さず 1 行だけ（先週。幅 390・1280、ライト・ダーク）。手入力のカードはそのまま', { timeout: 120_000 }, async () => {
+  it('取り込んだ半荘が無い週は、表を出さず 1 行だけ（先週。幅 390・1280、ライト・ダーク）', { timeout: 120_000 }, async () => {
     for (const width of [390, 1280]) {
       for (const scheme of SCHEMES) {
         const { context, page } = await open({ width, scheme, sparse: true });
@@ -772,8 +746,8 @@ describe('U-37: 取り込んだ半荘から数えた値（手入力の成績の�
               lines: imported.querySelectorAll('.wk-empty').length,
             };
           }, IMPORTED_HEADING);
-          expect(info, `@${width} ${scheme}`).toEqual({ tables: 0, buttons: ['取り込んだ半荘からの成績の説明'], lines: 1 });
-          expect(await page.getByRole('textbox', { name: '4位率' }).count()).toBe(1);
+          expect(info, `@${width} ${scheme}`).toEqual({ tables: 0, buttons: ['この週の成績の説明'], lines: 1 });
+          expect(await page.getByRole('textbox', { name: '4位率' }).count()).toBe(0);
         } finally {
           await context.close();
         }
@@ -784,7 +758,7 @@ describe('U-37: 取り込んだ半荘から数えた値（手入力の成績の�
 
 // ---- AI 一致率・類似度・悪手率（U-48。F18） ----
 
-describe('U-48: 週の集計の AI 一致率・類似度・悪手率（実ブラウザ。取り込んだ半荘から数えた値の表）', () => {
+describe('U-48: 週の集計の AI 一致率・類似度・悪手率（実ブラウザ。この週の成績の表）', () => {
   const NEW_ROWS = [
     ['AI 一致率', '79.4%', '920判断 / 1159判断'],
     ['類似度', '88.9', '1159判断'],

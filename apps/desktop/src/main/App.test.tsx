@@ -33,7 +33,7 @@ function twoSessions() {
 }
 
 describe('検討画面のシェル（U-8）', () => {
-  it('サイドバーの上に、名前と ← →、主な操作「検討結果を取り込む」、行き先（今日の出題・解き直し・ログ・週の集計。どれも押せる）を置く', async () => {
+  it('サイドバーの上に、名前と ← →、主な操作「検討結果を取り込む」、行き先（今日の出題・解き直し・ログ・週の集計・成績。どれも押せる）を置く', async () => {
     const store = twoSessions();
     installTauriMock({ handlers: store.handlers });
     render(<App />);
@@ -47,7 +47,7 @@ describe('検討画面のシェル（U-8）', () => {
     expect(within(nav).queryByRole('button', { name: '検討結果を取り込む' })).toBeNull();
     const items = within(nav).getAllByRole('button');
     // 今日の出題が解き直しの上。数（読み込み後）は、行の右に付く
-    expect(items.map((b) => b.querySelector('.label')?.textContent)).toEqual(['今日の出題', '解き直し', 'ログ', '週の集計']);
+    expect(items.map((b) => b.querySelector('.label')?.textContent)).toEqual(['今日の出題', '解き直し', 'ログ', '週の集計', '成績']);
     for (const item of items) {
       expect(item).not.toHaveAttribute('aria-disabled');
       expect(item).toHaveAttribute('title', item.querySelector('.label')?.textContent ?? '');

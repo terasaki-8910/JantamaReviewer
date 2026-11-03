@@ -1,11 +1,11 @@
 /**
- * 段階（S+〜E の14段階）と、点数から段階への当てはめ（E-13、F10）。
+ * 段階（S+〜E の14段階）と、点数から段階への区切り（E-13、E-60、F10）。
  *
- * 点数は Mortal の Rating を 100 倍した値。MAKA の評価（段階）を入力するたびに、
- * 点数が高いほど段階が下がらない形（単調）で当てはめ直す。半荘を1つずつ外して予測する検証で、
- * 「ぴったり何割・±1段階以内何割」を出す。
+ * 点数は Mortal の Rating を 100 倍した値。区切りは決まった表（`GRADE_LOWER_BOUNDS`。2026-11-03 の答え「1文字 10 点」）で、
+ * 局ごとも半荘全体も同じ表を使う。点数は、画面に出す Rating と同じ小数 1 桁に丸めてから当てる（「93.0」と出ているのに
+ * 区切りの 1 つ下の段階にならないように）。
+ * MAKA の評価は、この区切りとどれだけ合うか（ぴったり・±1段階以内）を数えるのに使う（maka-agreement.ts）。区切りは替えない。
  */
-import { type IsotonicModel, fitIsotonic, predictIsotonic } from './isotonic';
 
 /** 段階。添字が小さいほど低く、E が 0、S+ が 13。 */
 export const GRADES = ['E', 'D', 'C-', 'C', 'C+', 'B-', 'B', 'B+', 'A-', 'A', 'A+', 'S-', 'S', 'S+'] as const;
@@ -26,63 +26,62 @@ export function gradeLabel(index: number): Grade {
   return grade;
 }
 
-/** 当てはめ値を段階の添字にする。四捨五入（.5 は切り上げ）して 0 から 13 に収める。 */
-export function roundGradeIndex(value: number): number {
-  return Math.min(Math.max(Math.floor(value + 0.5), 0), MAX_GRADE_INDEX);
+/** 区切りの 1 行: 点数（小数 1 桁に丸めたもの）が `min` 以上なら、その段階。 */
+export interface GradeBound {
+  readonly grade: Grade;
+  readonly min: number;
 }
 
-function toIndex(grade: Grade | number): number {
-  if (typeof grade === 'number') {
-    gradeLabel(grade);
-    return grade;
-  }
-  const index = gradeIndexOf(grade);
-  if (index === null) throw new RangeError(`知らない段階です: ${JSON.stringify(grade)}`);
-  return index;
+/**
+ * 段階の区切り（上の段階から順。E は下限なし）。S は 87 以上、A は 77〜87、B は 67〜77、C は 57〜67 で、
+ * どの文字も -（3 点）・無印（3 点）・+（4 点）。D は 50〜57、E は 50 未満。下限を含む。
+ */
+export const GRADE_LOWER_BOUNDS: readonly GradeBound[] = [
+  { grade: 'S+', min: 95 },
+  { grade: 'S', min: 90 },
+  { grade: 'S-', min: 87 },
+  { grade: 'A+', min: 83 },
+  { grade: 'A', min: 80 },
+  { grade: 'A-', min: 77 },
+  { grade: 'B+', min: 73 },
+  { grade: 'B', min: 70 },
+  { grade: 'B-', min: 67 },
+  { grade: 'C+', min: 63 },
+  { grade: 'C', min: 60 },
+  { grade: 'C-', min: 57 },
+  { grade: 'D', min: 50 },
+];
+
+/** 点数を、画面の Rating と同じ小数 1 桁に丸める（`formatRating` と同じ丸め方）。 */
+export function roundScore(score: number): number {
+  return Number(score.toFixed(1));
 }
 
-/** 当てはめに使う 1 件の記録。MAKA の評価を入力するたびに 1 局分が増える。 */
-export interface GradeRecord {
-  /** どの半荘か（半荘を外す検証で使う名前。結果の ID など）。 */
-  game: string;
-  /** 点数（Mortal の Rating の 100 倍）。 */
-  score: number;
-  /** MAKA の評価。段階の名前（S+ など）か添字。 */
-  grade: Grade | number;
+/** 点数（Rating の 100 倍）の段階。数でない点数は RangeError。 */
+export function gradeOfScore(score: number): Grade {
+  if (!Number.isFinite(score)) throw new RangeError(`点数が数ではありません: ${score}`);
+  const rounded = roundScore(score);
+  return GRADE_LOWER_BOUNDS.find((bound) => rounded >= bound.min)?.grade ?? 'E';
 }
 
-export interface GradeModel {
-  readonly isotonic: IsotonicModel;
-  /** 当てはめに使った記録の数。 */
-  readonly recordCount: number;
+/** Rating（0 から 1）の段階。 */
+export function gradeOfRating(rating: number): Grade {
+  return gradeOfScore(rating * 100);
 }
 
-/** 記録から当てはめる。任意の記録の一覧から当てはめ直せる。記録が空なら RangeError。 */
-export function fitGradeModel(records: readonly GradeRecord[]): GradeModel {
-  if (records.length === 0) throw new RangeError('当てはめる記録がありません');
-  const isotonic = fitIsotonic(
-    records.map((r) => r.score),
-    records.map((r) => toIndex(r.grade)),
-  );
-  return { isotonic, recordCount: records.length };
+/** 区切りの言い方。例: 「S+ 95 以上」「S 90〜95」「E 50 未満」。説明のアイコンに並べる。 */
+export function gradeBoundTexts(): string[] {
+  const texts: string[] = [];
+  GRADE_LOWER_BOUNDS.forEach((bound, i) => {
+    const upper = GRADE_LOWER_BOUNDS[i - 1];
+    texts.push(upper === undefined ? `${bound.grade} ${bound.min} 以上` : `${bound.grade} ${bound.min}〜${upper.min}`);
+  });
+  const lowest = GRADE_LOWER_BOUNDS[GRADE_LOWER_BOUNDS.length - 1];
+  if (lowest !== undefined) texts.push(`E ${lowest.min} 未満`);
+  return texts;
 }
 
-/** 点数の当てはめ値（段階の添字の連続値。0 から 13 に収める前）。 */
-export function predictGradeValue(model: GradeModel, score: number): number {
-  return predictIsotonic(model.isotonic, score);
-}
-
-/** 点数の段階の添字（0 から 13）。 */
-export function predictGradeIndex(model: GradeModel, score: number): number {
-  return roundGradeIndex(predictGradeValue(model, score));
-}
-
-/** 点数の段階。 */
-export function predictGrade(model: GradeModel, score: number): Grade {
-  return gradeLabel(predictGradeIndex(model, score));
-}
-
-/** 予測と MAKA の評価の一致の度合い。割合は 0 から 1。 */
+/** 区切りの段階と MAKA の評価の一致の度合い。割合は 0 から 1（比べる局が無ければ NaN）。 */
 export interface GradeAgreement {
   count: number;
   /** 段階がぴったり同じ割合。 */
@@ -95,16 +94,16 @@ export interface GradeAgreement {
   meanAbsoluteError: number;
 }
 
-/** 当てはめ値（連続値）を段階に丸めて、MAKA の評価（段階の添字）と比べる。 */
+/** 区切りで決めた段階（添字）と、MAKA の評価（添字）を比べる。 */
 export function summarizeGradeAgreement(predicted: readonly number[], actual: readonly number[]): GradeAgreement {
-  if (predicted.length !== actual.length) throw new RangeError('予測と評価の数が違います');
+  if (predicted.length !== actual.length) throw new RangeError('段階と評価の数が違います');
   const n = predicted.length;
   let exact = 0;
   let one = 0;
   let two = 0;
   let sum = 0;
   predicted.forEach((p, i) => {
-    const err = Math.abs(roundGradeIndex(p) - (actual[i] as number));
+    const err = Math.abs(p - (actual[i] as number));
     if (err === 0) exact++;
     if (err <= 1) one++;
     if (err <= 2) two++;
@@ -112,35 +111,4 @@ export function summarizeGradeAgreement(predicted: readonly number[], actual: re
   });
   const ratio = (k: number): number => (n === 0 ? Number.NaN : k / n);
   return { count: n, exact: ratio(exact), withinOne: ratio(one), withinTwo: ratio(two), meanAbsoluteError: ratio(sum) };
-}
-
-/** 半荘を1つずつ外す検証の結果。 */
-export interface LeaveOneGameOutResult {
-  /** 記録ごとの当てはめ値（その記録の半荘を外して当てはめたもの）。記録と同じ順。 */
-  predictions: number[];
-  /** 記録ごとの予測の段階の添字（0 から 13）。 */
-  grades: number[];
-  agreement: GradeAgreement;
-}
-
-/**
- * 半荘を1つずつ外して当てはめ、外した半荘の記録を予測する。
- * 半荘が1つしかない（外すと当てはめるものが無くなる）ときは null。
- */
-export function evaluateLeaveOneGameOut(records: readonly GradeRecord[]): LeaveOneGameOutResult | null {
-  const games = [...new Set(records.map((r) => r.game))];
-  if (games.length < 2) return null;
-  const predictions = new Array<number>(records.length).fill(Number.NaN);
-  for (const game of games) {
-    const model = fitGradeModel(records.filter((r) => r.game !== game));
-    records.forEach((r, i) => {
-      if (r.game === game) predictions[i] = predictGradeValue(model, r.score);
-    });
-  }
-  const actual = records.map((r) => toIndex(r.grade));
-  return {
-    predictions,
-    grades: predictions.map(roundGradeIndex),
-    agreement: summarizeGradeAgreement(predictions, actual),
-  };
 }

@@ -1,5 +1,5 @@
 /**
- * @jantama/engine: 牌譜の読み取り・盤面の再生・受け入れ枚数・Rating・段階の当てはめ・解き直しの予定など、
+ * @jantama/engine: 牌譜の読み取り・盤面の再生・受け入れ枚数・Rating・段階の区切り・解き直しの予定など、
  * 画面にも Tauri にも依存しない計算を置く純粋な TypeScript パッケージ。
  * DOM・ネットワーク・ファイルには触れない（ファイルの読み書きと通信は呼び出す側が受け持つ）。
  *
@@ -9,7 +9,7 @@
  * - 不一致の一覧: `listDisagreements`（E-4）
  * - 受け入れ枚数: `shanten` / `ukeire` / `discardOptions` / `tenhouPairiUrl`（E-3）、打牌の判断での比較: `compareDiscardUkeire`（F6）
  * - 2〜3巡前からの再生: `framesBeforeDecision`（F3）
- * - Rating: `gameRating` / `handRatings`（E-12）、段階の当てはめ: `fitGradeModel` / `evaluateLeaveOneGameOut`（E-13）
+ * - Rating: `gameRating` / `handRatings`（E-12）、段階: `gradeOfScore` / `gradeOfRating`（E-13、E-60。決まった区切り `GRADE_LOWER_BOUNDS`）
  * - AI との比べ（F18、E-48）: `aiMetricsOf`（半荘の判断の数・AI の1位と同じだった数・悪手の数〔実戦の行動の確率が基準より低い。数は `listDisagreements` の total と同じ〕と、
  *   AI 一致率・類似度〔Rating と同じ式〕・悪手率。判断が無ければ値は null）、半荘をまとめるのは `totalAiMetrics`（もとの数を足して出し直す）
  * - 局の結果と暫定の〇△✕: `summarizeKyokus`（E-6）、評価の突き合わせ: `alignRatings`（E-7）
@@ -79,13 +79,12 @@
  *   `choose`（`sessionIds` は新しい順）、結果の無い半荘が無ければ `new`
  *   結びつけ先が決まっているとき（取り込み前の半荘のページから、その半荘に取り込むとき。U-14）は、`checkShotsAgainstReport(report, marks)`
  *   で、読めたスクショのうち結果と合わないもの（`mismatches`）を調べる
- * - `summarizeHanchan(report, { gradeModel?, marks? })`: 半荘の一覧と局の表に出すまとめ（卓・Rating・段階・局ごとの結果と
- *   点の増減・Rating・段階・迷いマークの結びつけ）。段階の当てはめの既定は `DEFAULT_GRADE_MODEL`
- *   （analysis/maka-fit/dataset.csv を `fitGradeModel` で当てはめた定数）
- * - `fitMaka(users, sessions)`（F10、U-31）: 基礎の 67 局（`MAKA_BASE_RECORDS`。dataset.csv から作った定数）に、利用者が入れた MAKA の評価を
- *   足して当てはめ直し、見込み（半荘を 1 つずつ外した「ぴったり」「±1段階以内」。`percentOf` で %）を返す。基礎の記録と同じ局の評価は、
+ * - `summarizeHanchan(report, { marks? })`: 半荘の一覧と局の表に出すまとめ（卓・Rating・段階・局ごとの結果と
+ *   点の増減・Rating・段階・迷いマークの結びつけ）。段階は決まった区切り（`gradeOfRating`）
+ * - `makaAgreement(users, sessions)`（F10、U-31）: 基礎の 67 局（`MAKA_BASE_RECORDS`。dataset.csv から作った定数）に、利用者が入れた MAKA の評価を
+ *   足して、区切りの段階と MAKA の評価の一致（「ぴったり」「±1段階以内」。`percentOf` で %）を返す。基礎の記録と同じ局の評価は、
  *   その記録を置き換える。取り込んだ半荘が基礎のどの半荘かは、局の名前と点数が全部同じかで決める（`matchBaseGame`）。
- *   `baseMakaFit()` は基礎だけの当てはめ。当てはめ直した段階をまとめに反映するのは `regradeSummary(summary, model)`
+ *   `baseMakaAgreement()` は基礎だけの一致。区切りは MAKA の評価で替えない（2026-11-03）
  * - `disagreesWithGrade(mark, grade)`（F10）: 局の自己評価（〇△✕）と AI 基準の段階が大きく食い違うか（局の表の印）。
  *   帯（〇 = S+〜S-、△ = A+〜A-、✕ = B+〜E。R13-3）が 2 つ離れたら印。直すのはこの 1 つの関数のファイルだけ。
  *   週の集計（U-30）の「一致」（`agreesWithGrade`）と「ずれ」（`markOffsetFromGrade`。自分 - AI 基準、-2 から 2）も、同じ帯で決める
@@ -98,7 +97,6 @@ export * from './center-text';
 export * from './danger';
 export * from './decision';
 export * from './decision-ref';
-export * from './default-grade-model';
 export * from './disagreement';
 export * from './discard-compare';
 export * from './fu-detail';
@@ -108,12 +106,11 @@ export * from './hanchan-stats';
 export * from './hanchan-summary';
 export * from './hand-rating';
 export * from './import';
-export * from './isotonic';
 export * from './kyoku';
 export * from './kyoku-locate';
 export * from './kyoku-result';
 export * from './maka';
-export * from './maka-fit';
+export * from './maka-agreement';
 export * from './maka-fit-base';
 export * from './mark-link';
 export * from './my-track';
