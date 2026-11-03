@@ -247,16 +247,23 @@ describe('U-22: 絞り込み（種類・段階・期間・迷いあり・未解�
 
   it('段階: 半荘の一覧と同じ選び方（A 以下 = A+ から下。取り込み前は、段階を選ぶと出ない）。問題は、その半荘の段階', () => {
     const grades = new Map(MODEL.games.map((g) => [g.id, g.row.grade] as const));
-    expect(grades.get('g1')).toBe('S-');
-    expect(grades.get('g5')).toBe('A+');
-    expect(grades.get('g2')).toBe('A');
+    // 決まった区切り（E-60）: 93.0 は S、86.7 は A+、91.9 は S、83.3 は A+、90.2 は S、87.3 は S-
+    expect([...grades]).toEqual([
+      ['g1', 'S'],
+      ['g2', 'A+'],
+      ['g3', 'S'],
+      ['g4', 'A+'],
+      ['g5', 'S'],
+      ['g6', 'S-'],
+      ['g7', null],
+    ]);
     const below = (from: number) => [...grades].filter(([, g]) => g !== null && DISPLAY_GRADES.indexOf(g) >= from).map(([id]) => id);
     expect(gameIds({ stage: 'A' })).toEqual(below(3));
-    expect(gameIds({ stage: 'A' })).toEqual(['g2', 'g4', 'g5', 'g6']);
+    expect(gameIds({ stage: 'A' })).toEqual(['g2', 'g4']);
     expect(gameIds({ stage: 'B' })).toEqual([]);
     expect(gameIds({ stage: 'all' })).toContain('g7');
     expect(gameIds({ stage: 'A' })).not.toContain('g7');
-    expect(new Set(problemsOf({ stage: 'A' }).map((p) => p.sessionId))).toEqual(new Set(['g2', 'g4', 'g5', 'g6']));
+    expect(new Set(problemsOf({ stage: 'A' }).map((p) => p.sessionId))).toEqual(new Set(['g2', 'g4']));
     expect(problemsOf({ stage: 'B' })).toEqual([]);
   });
 

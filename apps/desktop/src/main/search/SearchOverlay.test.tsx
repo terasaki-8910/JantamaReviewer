@@ -185,14 +185,14 @@ describe('U-22: 開いた状態', () => {
     const rows = options();
     const g1 = rows[0] as HTMLElement;
     expect(optionText(g1)).toBe(
-      `半荘 19:09 S- 93.0 10月9日（本日） · 玉の間・南 放銃を見直す 迷い3 問題 ${fixture.problems.filter((p) => p.sessionId === 'g1').length} · 未解答 ${fixture.problems.filter((p) => p.sessionId === 'g1').length}`,
+      `半荘 19:09 S 93.0 10月9日（本日） · 玉の間・南 放銃を見直す 迷い3 問題 ${fixture.problems.filter((p) => p.sessionId === 'g1').length} · 未解答 ${fixture.problems.filter((p) => p.sessionId === 'g1').length}`,
     );
-    expect(g1.querySelector('.grade')).toHaveAttribute('data-grade', 'S-');
+    expect(g1.querySelector('.grade')).toHaveAttribute('data-grade', 'S');
     // メモが無い半荘は、要約。昨日の行には（昨日）
     const g3 = rows[2] as HTMLElement;
-    expect(optionText(g3)).toBe('半荘 21:40 S- 91.9 10月8日（昨日） · 玉の間・南 16局 · 南4局2本場で終了 問題 15 · 未解答 15');
+    expect(optionText(g3)).toBe('半荘 21:40 S 91.9 10月8日（昨日） · 玉の間・南 16局 · 南4局2本場で終了 問題 15 · 未解答 15');
     // 日付が今日・昨日でない行は、（）が付かない
-    expect(optionText(rows[4] as HTMLElement)).toBe('半荘 22:10 A+ 90.2 10月7日 · 玉の間・南 13局 · 南4局で終了 迷い2 問題 18 · 未解答 18');
+    expect(optionText(rows[4] as HTMLElement)).toBe('半荘 22:10 S 90.2 10月7日 · 玉の間・南 13局 · 南4局で終了 迷い2 問題 18 · 未解答 18');
   });
 
   it('取り込み前の半荘の行: 段階の代わりに「取り込み前」と、迷いの数（問題は出さない）', () => {
@@ -537,8 +537,8 @@ describe('U-22: 絞り込み（種類・段階・期間・迷いあり・未解�
     await user.click(within(menu).getByRole('menuitemradio', { name: 'A 以下' }));
     expect(chip()).toHaveAccessibleName('段階：A 以下');
     expect(chip()).toHaveFocus();
-    // g1・g3 は S-。A 以下は、A+ から下の 4 半荘
-    expect(groupHeads()[0]).toBe('半荘 · 4件');
+    // g1・g3・g5 は S、g6 は S-。A 以下は、A+ から下の 2 半荘（g2・g4 の A+）
+    expect(groupHeads()[0]).toBe('半荘 · 2件');
     await user.click(chip());
     await user.click(screen.getByRole('menuitemradio', { name: 'B 以下' }));
     expect(options()).toHaveLength(0);

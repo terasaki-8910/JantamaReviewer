@@ -1,5 +1,5 @@
 /**
- * 週の集計の「取り込んだ半荘から数えた値（参考）」の、AI 一致率・類似度・悪手率（ACCEPTANCE の U-48。SPEC の F18）の、画面の試験。
+ * 週の集計の「この週の成績（取り込んだ半荘から数えた値）」の、AI 一致率・類似度・悪手率（ACCEPTANCE の U-48。SPEC の F18）の、画面の試験。
  * アプリ全体（App）を、半荘の保存先の偽物と、答えの記録の偽物の上で動かして、使う人と同じ操作で確かめる。
  * 数え方は、エンジンの ai-metrics.test.ts（E-48）と importedStats.test.ts（どの半荘がどの週に入るか）。
  * 実ブラウザでの見え方（横スクロール・axe・幅 390px）は tests/browser/week.browser.test.ts。
@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 const LOAD = { timeout: 20_000 };
-const HEADING = '取り込んだ半荘から数えた値（参考）';
+const HEADING = 'この週の成績（取り込んだ半荘から数えた値）';
 
 /** 固定データの 7 半荘を、今週（10/5 から 10/11）に、始めた順に置く。 */
 const WEEK: Array<{ key: ReportKey; at: number; id: string }> = [
@@ -108,7 +108,7 @@ describe('U-48 週の集計: AI 一致率・類似度・悪手率', () => {
     expect(within(statTable(root)).getAllByRole('columnheader').map((cell) => textOf(cell))).toEqual(['項目', '値', 'もとの数']);
   });
 
-  it('既存の 7 行の値は変わらない（4位率 28.6% など）。手入力の成績の欄にも、3 つの値は入らない', async () => {
+  it('既存の 7 行の値は変わらない（4位率 28.6% など）。成績の手入力の欄は無い（2026-11-03 にやめた）', async () => {
     const { user } = setup();
     const root = await openWeek(user);
     expect(rows(statTable(root)).slice(0, 7)).toEqual([
@@ -120,10 +120,8 @@ describe('U-48 週の集計: AI 一致率・類似度・悪手率', () => {
       ['立直率', '19.5%', '16局 / 82局'],
       ['平均和了点', '6,925点', '和了 16回の点数の合計 110,800'],
     ]);
-    const manual = section('成績（手入力）');
-    expect(textOf(manual)).not.toContain('類似度');
-    expect(textOf(manual)).not.toContain('悪手率');
-    expect(within(manual).getAllByRole('textbox')).toHaveLength(6);
+    expect(screen.queryByRole('heading', { level: 2, name: '成績（手入力）' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: '4位率' })).toBeNull();
   });
 
   it('「半荘ごとに見る」の表の最後に、「AI 一致率」「類似度」「悪手率」の列。始めた順の 7 半荘それぞれの値が、エンジンで数えた値と同じ', async () => {

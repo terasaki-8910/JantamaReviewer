@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
-import { aiMetricsOf, listDecisionRefs, type DecisionRef, type Grade } from '@jantama/engine';
+import { aiMetricsOf, baseMakaAgreement, listDecisionRefs, type DecisionRef, type Grade, type MakaAgreement } from '@jantama/engine';
 
 import { api } from '../api/tauri';
 import type { RatingEntry, SelfRatingValue, SessionRecord } from '../api/types';
@@ -13,7 +13,6 @@ import { buildHandTable, type HandRow } from './handRows';
 import { HandTable, MARK_CHIPS_HINT, MARK_CHIPS_HINT_ID } from './HandTable';
 import { makaCommand, selfRatingCommand } from './hanchanEdits';
 import { Icon } from './Icon';
-import { initialFitState, type MakaFitState } from './makaFit';
 import { useSessionReport } from './hanchanReport';
 import type { ViewerItem, ViewerRequest } from './Lightbox';
 import { chipsByKyoku } from './markChips';
@@ -62,10 +61,10 @@ interface SessionPageProps {
    */
   onOpenReplay?: (sessionId: string, key?: string) => void;
   /**
-   * MAKA の当てはめの状態（検討画面のシェルが 1 つだけ持つ。F10、U-31）。渡すと、局の評価の表の下に、当てはめの見込みの 1 行を出す。
-   * このページで MAKA の評価を入れて当てはめが替わったら、「合わせ直しました」も出す。渡さなければ、基礎の 67 局の見込みを出す。
+   * 段階の区切りと MAKA の評価の一致（検討画面のシェルが 1 つだけ持つ。F10、U-31）。局の評価の表の下に、一致の 1 行を出す。
+   * 渡さなければ、基礎の 67 局の一致を出す。
    */
-  fit?: MakaFitState;
+  agreement?: MakaAgreement;
   /**
    * 設定の「迷いだけを記録する」（F0、U-46。検討画面のシェルが渡す）。入なら、〇△✕ を使う部品（局の評価の表の自分の列・付け直し・食い違いの印、
    * 取り込む前の評価の一覧、見出しの下の評価の数）と、終局直後のメモの欄（迷いのカードの「候補」「理由」、迷いマークの無い迷いを足す）を出さない。
@@ -75,9 +74,6 @@ interface SessionPageProps {
 }
 
 const noop = () => Promise.resolve();
-
-/** 当てはめの状態を渡されなかったときの、基礎の 67 局だけの見込み。 */
-const BASE_FIT_STATE = initialFitState();
 
 /** 局の評価の表の札から移ったあと、迷いのカードを目立たせておく時間（ミリ秒）。 */
 export const FLASH_MS = 1800;
@@ -95,7 +91,7 @@ export function SessionPage({
   importFlow,
   rereads = IDLE_REREADS,
   onOpenReplay,
-  fit = BASE_FIT_STATE,
+  agreement = baseMakaAgreement(),
   doubtOnly = false,
 }: SessionPageProps) {
   const titleId = useId();
@@ -195,15 +191,9 @@ export function SessionPage({
       .catch(() => undefined);
   };
 
-  // このページで MAKA の評価を入れたときの、当てはめの版。これより新しい当てはめになったら、「合わせ直しました」を出す
-  // （最初の読み込みで、すでに入れてある評価を取り込んだだけの替わり方では、出さない）。最初の 1 回の入力のときだけ決める
-  const [editedAt, setEditedAt] = useState<number | null>(null);
-  const refit = editedAt !== null && fit.revision > editedAt;
-
   const changeMaka = (row: HandRow | null, grade: Grade | undefined) => {
     const current = row === null ? table?.hanchan.maka : row.maka;
     if (grade === (current ?? undefined)) return;
-    setEditedAt((at) => at ?? fit.revision);
     void undo
       .run(
         makaCommand(api, onChanged, {
@@ -358,8 +348,7 @@ export function SessionPage({
                 onMaka={changeMaka}
                 chips={chips}
                 onJumpToMark={jumpToMark}
-                fit={fit}
-                refit={refit}
+                agreement={agreement}
                 report={report ?? undefined}
                 detailBelow={myTrackBelow}
                 showSelf={!doubtOnly}

@@ -300,20 +300,6 @@ export function percentSparkRange(values: ReadonlyArray<number | null>): { min: 
   return { min: Math.max(0, Math.min(...nums) - 6), max: Math.min(100, Math.max(...nums) + 6) };
 }
 
-/**
- * 成績の小さな線の縦の範囲。値の幅の 3 割を、上下に足す。値が 1 つだけ、またはどれも同じなら、`flat` の幅（その値の前後）にする。
- * 値が 1 つも無ければ 0〜1（線は引かない）。
- */
-export function valueSparkRange(values: ReadonlyArray<number | null>, flat: number): { min: number; max: number } {
-  const nums = values.filter((v): v is number => v !== null);
-  if (nums.length === 0) return { min: 0, max: 1 };
-  const lo = Math.min(...nums);
-  const hi = Math.max(...nums);
-  if (hi - lo < 1e-9) return { min: lo - flat, max: hi + flat };
-  const pad = (hi - lo) * 0.3;
-  return { min: lo - pad, max: hi + pad };
-}
-
 // ---- 見られる週の範囲 ----
 
 /**

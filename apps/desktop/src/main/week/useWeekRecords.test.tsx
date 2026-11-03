@@ -8,7 +8,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { installTauriMock } from '../../../tests/tauri-mock';
 import type { WeekRecord } from '../../api/types';
 import { useWeekRecords } from './useWeekRecords';
-import { withFocus, withStat } from './weekRecords';
+import { withFocus } from './weekRecords';
+
+/** 前に入れた成績（手入力の欄をやめる前の値）の 1 項目を替えた記録（保存の順番の試験のため。value が null なら消す）。 */
+function withRank4(current: WeekRecord | undefined, week: string, value: number | null): WeekRecord {
+  const stats = { ...(current?.stats ?? {}) };
+  if (value === null) delete stats.rank4;
+  else stats.rank4 = value;
+  return { week, stats, focus: current?.focus ?? '' };
+}
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), convertFileSrc: (path: string) => path }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
@@ -56,7 +64,7 @@ describe('U-30 週の成績・重点の読み込みと保存', () => {
     let first: Promise<string | null> = Promise.resolve(null);
     let second: Promise<string | null> = Promise.resolve(null);
     act(() => {
-      first = result.current.save(W, (current) => withStat(current, W, 'rank4', 20.4));
+      first = result.current.save(W, (current) => withRank4(current, W, 20.4));
       second = result.current.save(W, (current) => withFocus(current, W, '受け入れを数える。'));
     });
     // まだ、1 つ目の保存の終わりを待っている: 書き込みの呼び出しは 1 つだけ
@@ -95,12 +103,12 @@ describe('U-30 週の成績・重点の読み込みと保存', () => {
     await waitFor(() => expect(result.current.loaded).toBe(true));
     let message: string | null = null;
     await act(async () => {
-      message = await result.current.save(W, (current) => withStat(current, W, 'rank4', 20));
+      message = await result.current.save(W, (current) => withRank4(current, W, 20));
     });
     expect(message).toBe('保存先がいっぱいです');
     expect(result.current.records.size).toBe(0);
     await act(async () => {
-      message = await result.current.save(W, (current) => withStat(current, W, 'rank4', 21));
+      message = await result.current.save(W, (current) => withRank4(current, W, 21));
     });
     expect(message).toBeNull();
     expect(result.current.records.get(W)?.stats.rank4).toBe(21);
@@ -116,7 +124,7 @@ describe('U-30 週の成績・重点の読み込みと保存', () => {
     const { result } = renderHook(() => useWeekRecords());
     await waitFor(() => expect(result.current.records.size).toBe(1));
     await act(async () => {
-      await result.current.save(W, (current) => withStat(current, W, 'rank4', null));
+      await result.current.save(W, (current) => withRank4(current, W, null));
     });
     expect(result.current.records.size).toBe(0);
   });

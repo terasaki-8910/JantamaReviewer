@@ -726,10 +726,10 @@ describe('F10 局の評価の表（FX-4）', () => {
     const badges = Array.from(table.querySelectorAll('tbody .grade')).map((b) => [b.textContent, b.getAttribute('data-grade')]);
     expect(badges).toEqual([
       ['S+', 'S+'],
-      ['S-', 'S-'],
-      ['A', 'A'],
       ['S', 'S'],
-      ['S-', 'S-'],
+      ['A+', 'A+'],
+      ['S', 'S'],
+      ['S', 'S'],
     ]);
     expect(Array.from(table.querySelectorAll('tbody .ai .mono')).map((e) => e.textContent)).toEqual([
       '100.0',
@@ -739,7 +739,7 @@ describe('F10 局の評価の表（FX-4）', () => {
       '91.6',
     ]);
     const footer = table.querySelector('tfoot .ai') as HTMLElement;
-    expect(footer.querySelector('.grade')?.textContent).toBe('S-');
+    expect(footer.querySelector('.grade')?.textContent).toBe('S');
     expect(footer.querySelector('.mono')?.textContent).toBe('93.0');
   });
 

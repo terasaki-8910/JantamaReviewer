@@ -20,6 +20,7 @@ import type { AnswerMode } from '../api/types';
  * - `replay`: 半荘を通して見る画面（半荘の名前と、開く判断の鍵。鍵が無ければ、半荘の頭から。F12、U-21）
  * - `log`: 検討ログ（答えた問題を 1 行ずつ。絞り込みと「答えを出す」は、画面の外（シェル）が持つので、ここには入れない。F5、U-29）
  * - `week`: 週の集計（週は、画面の中だけの状態。ほかの画面へ移って戻ると、今週に戻る。F8、U-30）
+ * - `stats`: 成績（取り込んだ半荘から数えた成績。範囲は、画面の中で選び、この端末で覚える。F8、U-59。2026-11-03）
  */
 export type View =
   | { kind: 'none' }
@@ -32,6 +33,7 @@ export type View =
   | { kind: 'retry' }
   | { kind: 'log' }
   | { kind: 'week' }
+  | { kind: 'stats' }
   | { kind: 'replay'; sessionId: string; key?: string };
 
 export type ViewKind = View['kind'];
@@ -47,6 +49,7 @@ export const VIEW_KINDS: readonly ViewKind[] = [
   'retry',
   'log',
   'week',
+  'stats',
   'replay',
 ];
 
@@ -94,6 +97,8 @@ export function resolveView(value: unknown): View {
       return { kind: 'log' };
     case 'week':
       return { kind: 'week' };
+    case 'stats':
+      return { kind: 'stats' };
     case 'replay':
       return typeof record.sessionId === 'string' && record.sessionId !== ''
         ? replayView(record.sessionId, typeof record.key === 'string' && record.key !== '' ? record.key : undefined)

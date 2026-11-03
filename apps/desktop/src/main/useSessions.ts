@@ -1,15 +1,15 @@
 /**
  * 半荘の一覧を、サイドバーと本文が一緒に使うための部品（U-8）。
  * - `useSessions`: 保存先の半荘（新しい順）を読む。ウィジェットで記録するたび・取り込み・削除のたびに（`state-changed`）、検討画面が前面に戻ったときにも読み直す
- * - `useSessionSummaries`: 結果を取り込んだ半荘の、卓・段階・Rating（`sessionSummaries.ts`）。段階は、MAKA の評価から合わせ直した当てはめで決める。
- *   `useSummariesAndFit` は、同じものと、当てはめの状態（MAKA の評価の局数・見込み。U-31）を一緒に返す
+ * - `useSessionSummaries`: 結果を取り込んだ半荘の、卓・段階・Rating（`sessionSummaries.ts`）。段階は、決まった区切りで決める（E-60）。
+ *   `useSummariesAndAgreement` は、同じものと、区切りと MAKA の評価の一致（比べた局数・ぴったり・±1段階以内。U-31）を一緒に返す
  * - `useToday`: 「本日」「昨日」の見出しの基準。日付が変わったら更新する
  */
+import type { MakaAgreement } from '@jantama/engine';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { api, errorMessage, onMainWindowFocused, onStateChanged } from '../api/tauri';
 import type { SessionRecord } from '../api/types';
-import type { MakaFitState } from './makaFit';
 import { SummaryStore, type SummaryMap } from './sessionSummaries';
 
 /** 新しい順（開始が同じなら、名前の大きい順）。保存先も同じ並びで返すが、画面は並びに頼らず、ここでそろえる。 */
@@ -82,22 +82,22 @@ export function useSessions(onLoaded?: (sessions: SessionRecord[]) => void): Ses
 }
 
 /**
- * 結果を取り込んだ半荘の、卓・段階・Rating と、段階の当てはめの状態。一覧が変わるたびに、足りない分だけ読む。
- * MAKA の評価を入れると、当てはめを合わせ直して、すべての半荘の段階を付け直す（`fit.revision` が増える）。
+ * 結果を取り込んだ半荘の、卓・段階・Rating と、区切りと MAKA の評価の一致。一覧が変わるたびに、足りない分だけ読む。
+ * MAKA の評価を入れると、一致を数え直す（段階は替わらない）。
  */
-export function useSummariesAndFit(sessions: readonly SessionRecord[] | null): { summaries: SummaryMap; fit: MakaFitState } {
+export function useSummariesAndAgreement(sessions: readonly SessionRecord[] | null): { summaries: SummaryMap; agreement: MakaAgreement } {
   const [store] = useState(() => new SummaryStore((id) => api.readReport(id)));
   useEffect(() => {
     if (sessions !== null) store.sync(sessions);
   }, [store, sessions]);
   const summaries = useSyncExternalStore(store.subscribe, store.getSnapshot);
-  const fit = useSyncExternalStore(store.subscribe, store.getFit);
-  return { summaries, fit };
+  const agreement = useSyncExternalStore(store.subscribe, store.getAgreement);
+  return { summaries, agreement };
 }
 
 /** 結果を取り込んだ半荘の、卓・段階・Rating。一覧が変わるたびに、足りない分だけ読む。 */
 export function useSessionSummaries(sessions: readonly SessionRecord[] | null): SummaryMap {
-  return useSummariesAndFit(sessions).summaries;
+  return useSummariesAndAgreement(sessions).summaries;
 }
 
 /** 次の 0 時（ローカル時刻）までの、ミリ秒。 */

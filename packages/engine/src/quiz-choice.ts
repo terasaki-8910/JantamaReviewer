@@ -14,6 +14,7 @@
 import type { Decision, DecisionKind } from './decision';
 import { actionLabel, tileLabel } from './decision-ref';
 import type { ActionEvent, ReportDetail, ReportEntry } from './report-types';
+import { isCorrectAnswer } from './srs';
 import { type Tile, plainTile, sortTiles, tileKind } from './tiles';
 
 /**
@@ -242,7 +243,7 @@ export function discardProbability(entry: Pick<ReportEntry, 'details'>, tile: Ti
   return candidates.filter((c) => tileKind(c.tile) === kind).reduce((sum, c) => sum + c.probability, 0);
 }
 
-/** 答えが指す AI の候補の確率（正解かどうかは、この確率が基準以上か。`isCorrectAnswer`）。 */
+/** 答えが指す AI の候補の確率（正解かどうかは、この確率と AI の1位の確率から決まる。`isCorrectChoice`）。 */
 export function choiceProbability(decision: Pick<Decision, 'kind' | 'entry' | 'board'>, choice: QuizChoice): number {
   if (choice.type === 'dahai') return discardProbability(decision.entry, choice.tile);
   return answerOptions(decision).find((o) => o.id === choice.id)?.probability ?? 0;
@@ -264,6 +265,21 @@ export function topChoice(decision: Pick<Decision, 'kind' | 'entry' | 'board'>):
   let best: AnswerOption | undefined;
   for (const option of answerOptions(decision)) if (best === undefined || option.probability > best.probability) best = option;
   return best === undefined ? null : { type: 'option', id: best.id };
+}
+
+/**
+ * AI の1位に当たる答えの確率（答えのボタンと同じまとめ方）。打牌の判断で、1位が打牌でない（九種九牌など）ときは、その行動の確率。
+ * 候補が無ければ 0。
+ */
+export function topProbability(decision: Pick<Decision, 'kind' | 'entry' | 'board'>): number {
+  const top = topChoice(decision);
+  if (top !== null) return choiceProbability(decision, top);
+  return decision.entry.details[0]?.prob ?? 0;
+}
+
+/** 答えが正解か（E-59）: AI の1位と同じか、答えの確率が 1位の確率の半分以上。 */
+export function isCorrectChoice(decision: Pick<Decision, 'kind' | 'entry' | 'board'>, choice: QuizChoice): boolean {
+  return isCorrectAnswer(choiceProbability(decision, choice), topProbability(decision), matchesTopChoice(decision, choice));
 }
 
 /** 答えが AI の1位と同じか（打牌は、赤五と普通の五を同じ牌として）。AI の1位が無ければ false。 */

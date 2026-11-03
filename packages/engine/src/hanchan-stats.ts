@@ -3,7 +3,7 @@
  *
  * 雀魂の成績の画面は読まない。取り込んだ半荘の牌譜（mjai_log）と結果だけから、レビューした本人について数える。
  * 数え方は、承認済みの見本（majiang-ui の stat.js と同じ）:
- * - 4位率: 4 位の半荘 ÷ 半荘。平均順位: 順位の合計 ÷ 半荘。順位は最後の局の点数から決める（同点は、起家に近い席が上）
+ * - 1位率〜4位率: その順位の半荘 ÷ 半荘。平均順位: 順位の合計 ÷ 半荘。順位は最後の局の点数から決める（同点は、起家に近い席が上）
  * - 放銃率: 他家が自分の打牌でロンした局 ÷ 局。ダブロンでも、1 局は 1 回
  * - 和了率: 自分が和了した局 ÷ 局。ダブロンの 2 人目も、それぞれ自分の和了に数える
  * - 副露率: チー・ポン・大明槓をした局 ÷ 局。暗槓だけの局は数えない（加槓は、ポンのあとなので、ポンで数える）
@@ -96,6 +96,8 @@ export interface HanchanStatTotals {
   kyokuCount: number;
   /** 4 位だった半荘の数。 */
   fourthCount: number;
+  /** 1 位から 4 位までの、それぞれの半荘の数（成績の画面の「順位の割合」。U-59）。 */
+  rankCounts: [number, number, number, number];
   /** 順位の合計。 */
   rankSum: number;
   winCount: number;
@@ -106,6 +108,8 @@ export interface HanchanStatTotals {
   winPointsSum: number;
   /** 4位率（%）。 */
   fourthRate: number | null;
+  /** 1位率〜4位率（%。1 位から順）。 */
+  rankRates: [number | null, number | null, number | null, number | null];
   /** 放銃率（%）。 */
   dealInRate: number | null;
   /** 平均順位（1 から 4）。 */
@@ -134,11 +138,13 @@ export function totalStats(stats: readonly HanchanStat[]): HanchanStatTotals {
   const fulouCount = sum((s) => s.fulouCount);
   const riichiCount = sum((s) => s.riichiCount);
   const winPointsSum = sum((s) => s.winPointsSum);
-  const fourthCount = stats.filter((s) => s.rank === 4).length;
+  const rankCounts = ([1, 2, 3, 4] as const).map((rank) => stats.filter((s) => s.rank === rank).length) as [number, number, number, number];
+  const fourthCount = rankCounts[3];
   return {
     hanchanCount,
     kyokuCount,
     fourthCount,
+    rankCounts,
     rankSum,
     winCount,
     dealInCount,
@@ -146,6 +152,7 @@ export function totalStats(stats: readonly HanchanStat[]): HanchanStatTotals {
     riichiCount,
     winPointsSum,
     fourthRate: percent(fourthCount, hanchanCount),
+    rankRates: rankCounts.map((count) => percent(count, hanchanCount)) as [number | null, number | null, number | null, number | null],
     dealInRate: percent(dealInCount, kyokuCount),
     averageRank: ratio(rankSum, hanchanCount),
     winRate: percent(winCount, kyokuCount),
@@ -153,4 +160,23 @@ export function totalStats(stats: readonly HanchanStat[]): HanchanStatTotals {
     riichiRate: percent(riichiCount, kyokuCount),
     averageWinPoints: ratio(winPointsSum, winCount),
   };
+}
+
+/** 順位の推移の線の幅（直近 10 半荘の平均。成績の画面の「順位の推移」。U-59）。 */
+export const RANK_TREND_WINDOW = 10;
+
+/**
+ * 順位の動く平均（古い順の順位から、その半荘までの直近 `window` 半荘の平均）。最初のうち（`window` 半荘に満たないあいだ）は、
+ * それまでの半荘の平均。`window` は 1 以上の整数（それ以外は RangeError）。
+ */
+export function rankMovingAverage(ranks: readonly number[], window: number = RANK_TREND_WINDOW): number[] {
+  if (!Number.isInteger(window) || window < 1) throw new RangeError(`平均の幅は 1 以上の整数です: ${window}`);
+  const averages: number[] = [];
+  let sum = 0;
+  ranks.forEach((rank, i) => {
+    sum += rank;
+    if (i >= window) sum -= ranks[i - window] as number;
+    averages.push(sum / Math.min(i + 1, window));
+  });
+  return averages;
 }

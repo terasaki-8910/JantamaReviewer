@@ -76,8 +76,6 @@ export interface QuizWorkState {
   onPick: (index: number) => void;
   /** 打牌の答えで、選んでいる牌。 */
   pickedTile: TileCode | null;
-  /** 正解とする確率の下限。 */
-  threshold: number;
   /** この局面の「解決」の入切（F16）。 */
   resolve: ResolveControl;
 }
@@ -106,7 +104,6 @@ export function useQuizWork({
     decision,
     sessionId,
     mode,
-    threshold: study.threshold,
     previousIntervalDays,
     existing,
     record: study.recordAnswer,
@@ -201,7 +198,6 @@ export function useQuizWork({
     selected,
     onPick,
     pickedTile,
-    threshold: study.threshold,
     resolve,
   };
 }

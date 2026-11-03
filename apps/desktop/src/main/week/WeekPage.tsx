@@ -1,10 +1,11 @@
 /**
  * 週の集計（F8、U-30、R11-12）。週（月曜から日曜。日の区切りは午前 4 時。検討ログと同じ）を ← → で行き来し、その週の数・
- * 差の原因の割合と直近 8 週の推移・局面の種類・自分の〇△✕と AI 基準の一致率とずれ・成績（手入力）・来週の重点を出す。
+ * 差の原因の割合と直近 8 週の推移・局面の種類・自分の〇△✕と AI 基準の一致率とずれ・この週の成績・来週の重点を出す。
  * 数は、保存した答えと、取り込んだ半荘から出す（数え方は weekModel.ts、元の数の組み立ては weekSource.ts）。消した半荘は数えない（D-3）。
- * 成績と重点は、手で入れて、study.sqlite の weeks 表に保存する（useWeekRecords.ts）。成績（手入力）の下には、別の表として、
- * 取り込んだ半荘の記録だけから数えた値（4 位率・放銃率・平均順位・和了率・副露率・立直率・平均和了点と、AI 一致率・類似度・悪手率）を出す
- * （F14、U-37、F18、U-48。組み立ては importedStats.ts、画面は ImportedStatsSection.tsx）。手入力の値には触れない。
+ * 重点は、手で入れて、study.sqlite の weeks 表に保存する（useWeekRecords.ts）。この週の成績は、取り込んだ半荘の記録だけから数えた値
+ * （4 位率・放銃率・平均順位・和了率・副露率・立直率・平均和了点と、AI 一致率・類似度・悪手率。F14、U-37、F18、U-48。組み立ては importedStats.ts、
+ * 画面は ImportedStatsSection.tsx）。範囲を選んで見る成績は、別の画面（成績。U-59）。
+ * 成績の手入力の欄は 2026-11-03 にやめた（依頼「現在て入力だけど自動で」）。入れてあった値は weeks 表に残し、同期もそのまま（画面に出さないだけ）。
  *
  * 開いたときは今週。週は、このページの中だけの状態（ほかの画面へ移って戻ると、今週に戻る）。
  * 画面の作りは、承認済みの見本（11回目の week.html）のとおり。操作の説明の文は、説明のアイコン（R11-1）に載せる。
@@ -20,14 +21,7 @@ import { StudyNotice } from '../study/StudyNotice';
 import { useStudy } from '../study/StudyProvider';
 import { ChartTipProvider } from './ChartTip';
 import { ImportedStatsSection } from './ImportedStatsSection';
-import {
-  CausesSection,
-  EvaluationSection,
-  FocusSection,
-  PhaseSection,
-  RecordSection,
-  TilesSection,
-} from './WeekSections';
+import { CausesSection, EvaluationSection, FocusSection, PhaseSection, TilesSection } from './WeekSections';
 import { buildImportedStats } from './importedStats';
 import { summarizeWeeks, weekBounds, weekRangeText, weeksEndingAt } from './weekModel';
 import { buildWeekSource, earliestWeek } from './weekSource';
@@ -155,14 +149,13 @@ export function WeekPage({ sessions, summaries }: WeekPageProps) {
           // 読めなかったときは、入力欄を出さない（読めていない保存済みの値を、空の欄から上書きしてしまわないため）
           <>
             <p className="notice" role="alert">
-              成績と重点を読めませんでした: {records.error}
+              重点を読めませんでした: {records.error}
             </p>
             {importedSection}
           </>
         )}
         {records.loaded && records.error === null && (
           <>
-            <RecordSection weeks={weeks} records={records.records} save={records.save} />
             {importedSection}
             <FocusSection
               week={week}

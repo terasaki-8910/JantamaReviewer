@@ -325,7 +325,7 @@ describe('U-32 細い窓: 引き出し', () => {
     await ready();
     await user.click(topToggle());
     const nav = within(side()).getByRole('navigation', { name: 'メイン' });
-    expect(within(nav).getAllByRole('button').map((b) => b.querySelector('.label')?.textContent)).toEqual(['今日の出題', '解き直し', 'ログ', '週の集計']);
+    expect(within(nav).getAllByRole('button').map((b) => b.querySelector('.label')?.textContent)).toEqual(['今日の出題', '解き直し', 'ログ', '週の集計', '成績']);
     await user.click(within(nav).getByRole('button', { name: 'ログ' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'ログ' })).toBeInTheDocument();
     expect(app()).toHaveAttribute('data-drawer', 'closed');

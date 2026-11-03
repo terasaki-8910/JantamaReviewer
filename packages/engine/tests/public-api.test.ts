@@ -38,10 +38,7 @@ describe('公開 API（src/index.ts）', () => {
       'parsePaipuLink',
       'gameRating',
       'handRatings',
-      'fitGradeModel',
-      'predictGrade',
-      'evaluateLeaveOneGameOut',
-      'fitIsotonic',
+      'gradeOfScore',
       'recordMakaMove',
       'countMakaMoves',
     ] as const) {
@@ -117,11 +114,10 @@ describe('公開 API（src/index.ts）', () => {
     expect(typeof engine.checkShotsAgainstReport).toBe('function');
   });
 
-  it('半荘のまとめ（F9・F10）と、既定の段階の当てはめの入口が使える', () => {
-    for (const name of ['summarizeHanchan', 'regradeSummary', 'roomLabel', 'roomLabelOf', 'roomDispOf'] as const) {
+  it('半荘のまとめ（F9・F10）の入口が使える', () => {
+    for (const name of ['summarizeHanchan', 'roomLabel', 'roomLabelOf', 'roomDispOf'] as const) {
       expect(typeof engine[name], name).toBe('function');
     }
-    expect(engine.DEFAULT_GRADE_MODEL.recordCount).toBe(67);
   });
 
   it('E-48 AI 一致率・類似度・悪手率の入口が使える', () => {
@@ -204,10 +200,18 @@ describe('公開 API（src/index.ts）', () => {
   it('パッケージ名の定数がある', () => {
     expect(engine.ENGINE_PACKAGE).toBe('@jantama/engine');
   });
-  it('U-31 MAKA の当てはめの見込みの入口が使える', () => {
-    for (const name of ['fitMaka', 'baseMakaFit', 'matchBaseGame', 'makaFitRecords', 'baseGradeRecords', 'percentOf'] as const) {
+  it('U-31 区切りと MAKA の評価の一致の入口が使える', () => {
+    for (const name of ['makaAgreement', 'baseMakaAgreement', 'matchBaseGame', 'makaRecords', 'baseMakaRecords', 'percentOf'] as const) {
       expect(typeof engine[name], name).toBe('function');
     }
     expect(engine.MAKA_BASE_RECORDS).toHaveLength(67);
+  });
+
+  it('E-60 段階の区切りの入口が使える（当てはめ直す入口は無い）', () => {
+    for (const name of ['gradeOfScore', 'gradeOfRating', 'gradeBoundTexts'] as const) expect(typeof engine[name], name).toBe('function');
+    expect(engine.GRADE_LOWER_BOUNDS).toHaveLength(13);
+    for (const name of ['fitMaka', 'baseMakaFit', 'fitGradeModel', 'predictGrade', 'regradeSummary', 'DEFAULT_GRADE_MODEL']) {
+      expect(name in engine, name).toBe(false);
+    }
   });
 });

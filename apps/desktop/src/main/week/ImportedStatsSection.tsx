@@ -1,8 +1,8 @@
 /**
- * 週の集計の「取り込んだ半荘から数えた値（参考）」（F14、E-42、U-37。R15-7 の B）。承認済みの見本（15回目の feature-6-week.html の B）の形:
- * 成績（手入力）のカードはそのまま、その下に別の表を置く。項目・値・もとの数の 3 列と、「半荘ごとに見る」の開閉（半荘ごとの表）。
+ * 週の集計の「この週の成績（取り込んだ半荘から数えた値）」（F14、E-42、U-37。R15-7 の B。2026-11-03 までの名前は「取り込んだ半荘から数えた値（参考）」）。
+ * 承認済みの見本（15回目の feature-6-week.html の B）の形: 項目・値・もとの数の 3 列と、「半荘ごとに見る」の開閉（半荘ごとの表）。
  * 数えるのは取り込んだ半荘の記録だけ（雀魂の成績の画面は読まない。R14-4）。数え方はエンジンの `hanchanStatOf`（importedStats.ts が組み立てる）。
- * 手入力の成績の値は、ここからは書き換えない（この区画は、保存した成績にも手入力の欄にも触れない）。
+ * 範囲（直近の半荘・期間）を選んで見る成績は、成績の画面（stats/StatsPage.tsx。U-59）。
  * 取り込んだ半荘が無い週は、表を出さず、1 行だけ。
  * 表の最後の 3 行と、半荘ごとの表の最後の 3 列は、AI 一致率・類似度・悪手率（F18、U-48。数え方はエンジンの `aiMetricsOf`・`totalAiMetrics`）。
  * 週の「一致率」（自分の〇△✕ と AI 基準の一致）とは別の数なので、呼び名は「AI 一致率」。
@@ -17,7 +17,7 @@ import type { ImportedHanchanRow, ImportedWeekStats } from './importedStats';
 import { ScrollWrap } from './WeekCharts';
 
 const HINT =
-  '取り込んだ半荘の記録だけから数えた値です。雀魂の成績の画面は読みません。対局の数が少ないうえ、数え方も雀魂と同じとは限らないので、雀魂の成績の数字とは合いません。手入力の成績は、そのまま残ります。';
+  'この週に取り込んだ半荘の記録だけから数えた値です。雀魂の成績の画面は読みません。対局の数が少ないうえ、数え方も雀魂と同じとは限らないので、雀魂の成績の数字とは合いません。直近50半荘・1か月などの範囲で見るときは、サイドバーの「成績」を開きます。';
 
 const NONE = '—';
 const percent = (value: number | null): string => (value === null ? NONE : `${value.toFixed(1)}%`);
@@ -54,8 +54,8 @@ function itemsOf(t: HanchanStatTotals, ai: AiMetrics): Item[] {
   ];
 }
 
-/** 半荘ごとの表（「半荘ごとに見る」を開いたとき）。 */
-function GameRows({ rows }: { rows: readonly ImportedHanchanRow[] }) {
+/** 半荘ごとの表（「半荘ごとに見る」を開いたとき。成績の画面でも使う）。 */
+export function GameRows({ rows }: { rows: readonly ImportedHanchanRow[] }) {
   return (
     <ScrollWrap caption="半荘ごとの成績">
       <table className="wk-table wk-imp-games">
@@ -114,9 +114,9 @@ export function ImportedStatsSection({ stats }: { stats: ImportedWeekStats }) {
     <section className="wk-sec wk-imp" aria-labelledby={id}>
       <div className="sec-head">
         <h2 className="sec-title" id={id}>
-          取り込んだ半荘から数えた値（参考）
+          この週の成績（取り込んだ半荘から数えた値）
         </h2>
-        <InfoTip label="取り込んだ半荘からの成績の説明">{HINT}</InfoTip>
+        <InfoTip label="この週の成績の説明">{HINT}</InfoTip>
       </div>
       {stats.imported === 0 ? (
         <p className="wk-empty">この週に取り込んだ半荘はありません。</p>

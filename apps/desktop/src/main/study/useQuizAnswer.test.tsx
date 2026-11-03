@@ -33,7 +33,6 @@ interface Options {
   previousIntervalDays?: number | null;
   existing?: AnswerRow | null;
   record?: (answer: NewAnswer) => Promise<AnswerRow>;
-  threshold?: number;
 }
 
 function setup(options: Options = {}) {
@@ -49,7 +48,6 @@ function setup(options: Options = {}) {
       decision: options.decision ?? discard,
       sessionId: 'sess',
       mode: options.mode ?? 'quiz',
-      threshold: options.threshold ?? 0.05,
       previousIntervalDays: options.previousIntervalDays ?? null,
       existing: options.existing ?? null,
       record,
@@ -189,7 +187,6 @@ describe('U-16 答えの保存', () => {
         decision: discard,
         sessionId: 'sess',
         mode: 'quiz',
-        threshold: 0.05,
         previousIntervalDays: null,
         existing: null,
         record: (answer) => {
@@ -217,7 +214,6 @@ describe('U-16 答えの保存', () => {
         decision: discard,
         sessionId: 'sess',
         mode: 'quiz',
-        threshold: 0.05,
         previousIntervalDays: null,
         existing: null,
         record: async (answer) => answerRow({ ...answer, id: 5, causes: [], principle: '', maka_move: null }),

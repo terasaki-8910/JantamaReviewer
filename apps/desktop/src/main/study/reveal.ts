@@ -14,16 +14,20 @@ import {
   actualChoice,
   answerOptions,
   choiceProbability,
+  choiceText,
   compareDiscardUkeire,
   dangerBoxOf,
   discardCandidates,
   findDiscardDetail,
   followAfterTwoShanten,
-  isCorrectAnswer,
+  isCorrectByLegacyRule,
+  isCorrectChoice,
+  matchesTopChoice,
   plainTile,
   sameChoice,
   shantenTag,
   topChoice,
+  topProbability,
   yakuBoxOf,
   type AnswerOption,
   type DangerBox,
@@ -82,8 +86,16 @@ export interface UkeireBox {
 export interface RevealModel {
   /** AI が自分の答えに付けた確率。 */
   probability: number;
-  /** 正解か（基準以上）。 */
+  /** 正解か（AI の1位と同じか、1位の確率の半分以上。E-59）。 */
   correct: boolean;
+  /** 前の決まり（確率 5% 以上で正解。2026-11-02 まで）での判定。保存してある答えが、前の決まりで判定されたものかを見分ける。 */
+  legacyCorrect: boolean;
+  /** 自分の答えが AI の1位と同じか。 */
+  matchesTop: boolean;
+  /** AI の1位の確率（答えのボタンと同じまとめ方）。 */
+  topProbability: number;
+  /** AI の1位の答えの言い方（例: 打5m・リーチしない）。1位が答えの形にならないとき（九種九牌など）は null。 */
+  topText: string | null;
   bars: Bar[];
   /** 実戦の打牌（打牌の判断で、実戦が打牌のとき）。 */
   actualTile: Tile | null;
@@ -228,15 +240,22 @@ function ukeireBox(decision: Decision, mineTile: Tile): UkeireBox | null {
   };
 }
 
-/** 答え合わせの内容。`threshold` は、正解とする確率の下限（悪手の基準と同じ。既定 0.05）。 */
-export function buildReveal(decision: Decision, choice: QuizChoice, threshold?: number): RevealModel {
+/** 答え合わせの内容。正解は、AI の1位と同じか、答えの確率が 1位の確率の半分以上（E-59）。 */
+export function buildReveal(decision: Decision, choice: QuizChoice): RevealModel {
   const probability = choiceProbability(decision, choice);
-  const correct = isCorrectAnswer(probability, threshold);
+  const top = topChoice(decision);
+  const verdict = {
+    correct: isCorrectChoice(decision, choice),
+    legacyCorrect: isCorrectByLegacyRule(probability),
+    matchesTop: matchesTopChoice(decision, choice),
+    topProbability: topProbability(decision),
+    topText: top === null ? null : choiceText(decision, top),
+  };
   if (decision.kind === 'discard' && choice.type === 'dahai') {
     const topAction = decision.entry.details[0]?.action;
     return {
       probability,
-      correct,
+      ...verdict,
       bars: discardBars(decision, choice),
       actualTile: decision.entry.actual.type === 'dahai' ? decision.entry.actual.pai : null,
       topTile: topAction?.type === 'dahai' ? topAction.pai : null,
@@ -248,7 +267,7 @@ export function buildReveal(decision: Decision, choice: QuizChoice, threshold?: 
   }
   return {
     probability,
-    correct,
+    ...verdict,
     bars: optionBars(decision, choice),
     actualTile: null,
     topTile: null,

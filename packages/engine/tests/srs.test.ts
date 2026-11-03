@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  CORRECT_PROBABILITY_THRESHOLD,
+  CORRECT_TOP_RATIO,
+  LEGACY_CORRECT_PROBABILITY,
   REVIEW_INTERVALS_DAYS,
   addDays,
   isCorrectAnswer,
+  isCorrectByLegacyRule,
   isDue,
   isFirstTryCorrect,
   nextIntervalDays,
@@ -54,18 +56,32 @@ describe('E-5 解き直しの予定（間隔 1 → 3 → 7 → 14 → 30 → 60�
     expect(nextIntervalDays(100, true)).toBe(60);
   });
 
-  it('E-5 正解は、AI がその行動に付けた確率が5%以上のとき（ちょうど5%は正解）', () => {
-    expect(CORRECT_PROBABILITY_THRESHOLD).toBe(0.05);
-    expect(isCorrectAnswer(0.05)).toBe(true);
-    expect(isCorrectAnswer(0.0501)).toBe(true);
-    expect(isCorrectAnswer(0.9)).toBe(true);
-    expect(isCorrectAnswer(0.0499)).toBe(false);
-    expect(isCorrectAnswer(0)).toBe(false);
+  it('E-59 正解は、AI の1位と同じ手か、答えの確率が 1位の確率の半分以上のとき（ちょうど半分は正解）', () => {
+    expect(CORRECT_TOP_RATIO).toBe(0.5);
+    // 質問に添えた例（1位の確率 / 自分の手）
+    expect(isCorrectAnswer(0.4, 0.41)).toBe(true);
+    expect(isCorrectAnswer(0.4, 0.6)).toBe(true);
+    expect(isCorrectAnswer(0.3, 0.6)).toBe(true);
+    expect(isCorrectAnswer(0.33, 0.67)).toBe(false);
+    expect(isCorrectAnswer(0.28, 0.72)).toBe(false);
+    expect(isCorrectAnswer(0.24, 0.76)).toBe(false);
+    expect(isCorrectAnswer(0.09, 0.9)).toBe(false);
+    // ちょうど半分（浮動小数点の誤差があっても）
+    expect(isCorrectAnswer(0.1 + 0.2, 0.6)).toBe(true);
+    expect(isCorrectAnswer(0.335, 0.67)).toBe(true);
+    // 1位と同じ手は、確率によらず正解。確率 0 の手は、1位でなければ不正解
+    expect(isCorrectAnswer(0.2, 0.9, true)).toBe(true);
+    expect(isCorrectAnswer(0, 0, false)).toBe(false);
+    expect(isCorrectAnswer(0, 0.5, false)).toBe(false);
   });
 
-  it('E-5 基準は変えられる', () => {
-    expect(isCorrectAnswer(0.07, 0.1)).toBe(false);
-    expect(isCorrectAnswer(0.1, 0.1)).toBe(true);
+  it('E-59 前の決まり（5% 以上で正解）は、保存してある答えを見分けるのに残す', () => {
+    expect(LEGACY_CORRECT_PROBABILITY).toBe(0.05);
+    expect(isCorrectByLegacyRule(0.05)).toBe(true);
+    expect(isCorrectByLegacyRule(0.0499)).toBe(false);
+    // 前の決まりでは正解でも、いまの決まりでは不正解の手（1位 76% に 24%）
+    expect(isCorrectByLegacyRule(0.24)).toBe(true);
+    expect(isCorrectAnswer(0.24, 0.76)).toBe(false);
   });
 });
 

@@ -50,8 +50,6 @@ export interface QuizAnswerOptions {
   decision: Decision;
   sessionId: string;
   mode: AnswerMode;
-  /** 正解とする確率の下限（設定の「悪手の基準」）。 */
-  threshold: number;
   /** 解き直しのとき、前の答えのあとの間隔（日）。出題では null。 */
   previousIntervalDays: number | null;
   /** すでに答えた出題。あれば、答え合わせのあとの形で始める。 */
@@ -115,7 +113,7 @@ function keyOf(choice: QuizChoice): string {
 }
 
 export function useQuizAnswer(options: QuizAnswerOptions): QuizAnswer {
-  const { decision, sessionId, mode, threshold, previousIntervalDays, existing, record, draft, onAnswered, practice } = options;
+  const { decision, sessionId, mode, previousIntervalDays, existing, record, draft, onAnswered, practice } = options;
   // 前に預けた下書き（すでに答えた問題では使わない）
   const [restored] = useState(() => (existing === null ? (draft?.initial ?? null) : null));
   // この画面で答える問題か（答えを保存すると、呼ぶ側の `existing` は埋まるので、最初の値を覚えておく）
@@ -161,7 +159,7 @@ export function useQuizAnswer(options: QuizAnswerOptions): QuizAnswer {
     if (!canReveal || choice === null) return false;
     const answeredAt = Date.now();
     const durationMs = Math.max(0, answeredAt - shownAt.current);
-    const model = buildReveal(decision, choice, threshold);
+    const model = buildReveal(decision, choice);
     const today = studyDate(new Date(answeredAt));
     const firstTry = isFirstTryCorrect(model.correct, reselects, matchesTopChoice(decision, choice));
     const schedule =
@@ -207,11 +205,11 @@ export function useQuizAnswer(options: QuizAnswerOptions): QuizAnswer {
       setError(`答えを保存できませんでした: ${errorMessage(failure)}`);
       return false;
     }
-  }, [canReveal, choice, decision, mode, onAnswered, practice, previousIntervalDays, reason, record, reselects, sessionId, threshold]);
+  }, [canReveal, choice, decision, mode, onAnswered, practice, previousIntervalDays, reason, record, reselects, sessionId]);
 
   const model = useMemo(
-    () => (stage === 'revealed' && choice !== null ? buildReveal(decision, choice, threshold) : null),
-    [stage, choice, decision, threshold],
+    () => (stage === 'revealed' && choice !== null ? buildReveal(decision, choice) : null),
+    [stage, choice, decision],
   );
 
   const verdict = useMemo<Verdict | null>(() => {

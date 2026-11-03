@@ -1,4 +1,4 @@
-import { answerOptions, choiceProbability, findDecisionByKey, type Decision, type QuizChoice } from '@jantama/engine';
+import { answerOptions, choiceProbability, findDecisionByKey, topProbability, type Decision, type QuizChoice } from '@jantama/engine';
 import { describe, expect, it } from 'vitest';
 
 import { gameOf } from '../../../tests/fake-study';
@@ -50,14 +50,18 @@ describe('U-3 答え合わせの内容（打牌の判断）', () => {
     expect([...head].sort((a, b) => b - a)).toEqual(head);
   });
 
-  it('自分の答えの確率と、正解か（既定の基準 5%）。AI の確率の和は 1', () => {
+  it('E-59 自分の答えの確率と、正解か（AI の1位か、1位の確率の半分以上）。前の決まり（5% 以上）の判定も持つ', () => {
     expect(model.probability).toBe(choiceProbability(decision, dahai('1s')));
-    expect(model.correct).toBe(model.probability >= 0.05);
+    expect(model.topProbability).toBeCloseTo(topProbability(decision), 12);
+    expect(model.topText).toBe('打7s');
+    expect(model.matchesTop).toBe(false);
+    expect(model.correct).toBe(model.probability >= model.topProbability / 2);
+    expect(model.legacyCorrect).toBe(model.probability >= 0.05);
     const ai = buildReveal(decision, dahai('7s'));
     expect(ai.correct).toBe(true);
+    expect(ai.matchesTop).toBe(true);
     expect(ai.probability).toBeGreaterThan(0.9);
-    // 基準を変えると、正解の判定が変わる
-    expect(buildReveal(decision, dahai('1s'), 0.0001).correct).toBe(model.probability >= 0.0001);
+    expect(ai.probability).toBeCloseTo(ai.topProbability, 12);
   });
 
   it('切れない牌を選んでも（候補に無い）、確率 0 の棒として自分の答えを出す', () => {

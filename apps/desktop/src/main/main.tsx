@@ -17,6 +17,7 @@ import '../styles/replay.css';
 import '../styles/search.css';
 import '../styles/log.css';
 import '../styles/week.css';
+import '../styles/stats.css';
 import '../styles/export.css';
 import '../styles/sync.css';
 import '../styles/update.css';

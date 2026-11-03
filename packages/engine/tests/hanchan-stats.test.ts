@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { hanchanStatOf, totalStats, type HanchanStat } from '../src/hanchan-stats';
+import { RANK_TREND_WINDOW, hanchanStatOf, rankMovingAverage, totalStats, type HanchanStat } from '../src/hanchan-stats';
 import { importReportText } from '../src/import';
 import type { MortalReport, Seat } from '../src/report-types';
 import { FX1_IDS, FX4_ID, FX5_ID, loadMutableReport, loadReportText, type LooseJson } from './helpers/fixtures';
@@ -191,6 +191,18 @@ describe('E-42 取り込んだ半荘からの成績: 固定データの 7 半荘
     expect(ankanOnly).toBeGreaterThan(0);
   });
 
+  it('U-59 1位〜4位の半荘の数と割合（順位の割合）。合計は半荘の数、4 位は 4位率と同じ', () => {
+    const stats = statsOf(IDS);
+    const total = totalStats(stats);
+    expect(total.rankCounts.reduce((a, b) => a + b, 0)).toBe(7);
+    expect(total.rankCounts).toEqual(([1, 2, 3, 4] as const).map((rank) => stats.filter((s) => s.rank === rank).length));
+    expect(total.rankCounts[3]).toBe(total.fourthCount);
+    expect(total.rankRates[3]).toBe(total.fourthRate);
+    total.rankRates.forEach((rate, i) => expect(rate).toBeCloseTo(((total.rankCounts[i] as number) / 7) * 100, 10));
+    // 順位の合計は、順位ごとの数から出る
+    expect(total.rankCounts.reduce((sum, count, i) => sum + count * (i + 1), 0)).toBe(total.rankSum);
+  });
+
   it('半荘ごとの値は、1 半荘だけを渡しても出る（半荘ごとの表の元）', () => {
     const fx4 = totalStats(statsOf([FX4_ID]));
     expect(fx4).toMatchObject({ hanchanCount: 1, fourthCount: 1, rankSum: 4, winCount: 1, winPointsSum: 1000, averageWinPoints: 1000 });
@@ -204,6 +216,7 @@ describe('E-42 半荘の無い週・和了の無い半荘', () => {
       hanchanCount: 0,
       kyokuCount: 0,
       fourthCount: 0,
+      rankCounts: [0, 0, 0, 0],
       rankSum: 0,
       winCount: 0,
       dealInCount: 0,
@@ -211,6 +224,7 @@ describe('E-42 半荘の無い週・和了の無い半荘', () => {
       riichiCount: 0,
       winPointsSum: 0,
       fourthRate: null,
+      rankRates: [null, null, null, null],
       dealInRate: null,
       averageRank: null,
       winRate: null,
@@ -343,5 +357,27 @@ describe('E-42 ダブロン（手で作った 1 局の半荘）: 和了は和了
 
   it('関係のない席 3: 和了 0・放銃 0、3 位', () => {
     expect(hanchanStatOf(doubleRon(3))).toEqual({ rank: 3, kyokuCount: 1, winCount: 0, dealInCount: 0, riichiCount: 0, fulouCount: 0, winPointsSum: 0 });
+  });
+});
+
+describe('U-59 順位の動く平均（順位の推移の線）', () => {
+  it('その半荘までの直近 10 半荘の平均。10 半荘に満たないあいだは、それまでの平均', () => {
+    expect(RANK_TREND_WINDOW).toBe(10);
+    expect(rankMovingAverage([])).toEqual([]);
+    expect(rankMovingAverage([1, 3])).toEqual([1, 2]);
+    const ranks = [1, 2, 3, 4, 1, 2, 3, 4, 1, 2, 4, 4];
+    const averages = rankMovingAverage(ranks);
+    expect(averages.slice(0, 3)).toEqual([1, 1.5, 2]);
+    // 10 半荘目は 1〜10 の平均、11 半荘目は 2〜11 の平均
+    expect(averages[9]).toBeCloseTo(23 / 10, 12);
+    expect(averages[10]).toBeCloseTo(26 / 10, 12);
+    expect(averages[11]).toBeCloseTo(28 / 10, 12);
+    expect(rankMovingAverage([4, 2, 2], 2)).toEqual([4, 3, 2]);
+  });
+
+  it('幅は 1 以上の整数（それ以外は RangeError）', () => {
+    expect(() => rankMovingAverage([1], 0)).toThrow(RangeError);
+    expect(() => rankMovingAverage([1], 1.5)).toThrow(RangeError);
+    expect(rankMovingAverage([1, 4], 1)).toEqual([1, 4]);
   });
 });

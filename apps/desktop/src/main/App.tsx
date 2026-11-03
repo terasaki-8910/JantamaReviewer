@@ -30,6 +30,7 @@ import { StudyProvider, useStudyData, type StudyValue } from './study/StudyProvi
 import { TodayPage } from './study/TodayPage';
 import { UpdateBanner } from './update/UpdateBanner';
 import { UpdateProvider } from './update/UpdateProvider';
+import { StatsPage } from './stats/StatsPage';
 import { WeekPage } from './week/WeekPage';
 import { TOAST_MS, Toast, type ToastModel } from './Toast';
 import { UndoProvider, useUndo, useUndoEvents } from './undo/UndoProvider';
@@ -37,7 +38,7 @@ import { ViewerProvider, type OpenViewer } from './ViewerContext';
 import { useShortcutsBlocked } from './undo/shortcutGuard';
 import type { UndoCommand, UndoEvent } from './undo/undoStack';
 import { useImportFlow } from './useImportFlow';
-import { useSessions, useSummariesAndFit, useToday } from './useSessions';
+import { useSessions, useSummariesAndAgreement, useToday } from './useSessions';
 import { useSidebar } from './useSidebar';
 import { currentView, historyReducer, isViewAvailable, startHistory, stepTarget } from './viewHistory';
 import { quizView, replayView, sessionView, viewSessionId, type View } from './views';
@@ -132,10 +133,10 @@ function Shell({ solvedProblems, recordsNotice, startOnSettings, onRecordsReplac
   const { sessions, error: loadError, reload } = useSessions((list) =>
     dispatch({ type: 'listChanged', sessionIds: list.map((session) => session.id) }),
   );
-  // 結果を取り込んだ半荘のまとめ（卓・段階・Rating）と、MAKA の評価から合わせ直した当てはめ（F10、U-31）。段階はどこでも、この当てはめで決める
-  const { summaries, fit } = useSummariesAndFit(sessions);
-  // 取り込みの状態は、画面を移っても保つ（mjai の窓からの知らせを、取りこぼさないため）。取り込んだ半荘の段階も、いまの当てはめで決める
-  const flow = useImportFlow(fit.fit.model);
+  // 結果を取り込んだ半荘のまとめ（卓・段階・Rating）と、区切りと MAKA の評価の一致（F10、U-31）。段階は決まった区切り（E-60）
+  const { summaries, agreement } = useSummariesAndAgreement(sessions);
+  // 取り込みの状態は、画面を移っても保つ（mjai の窓からの知らせを、取りこぼさないため）
+  const flow = useImportFlow();
   // 出題（今日の出題・解き直し・答え合わせ）のデータ。半荘の結果の再生・答えの記録・今日の組を、ここで 1 つだけ持つ
   const study = useStudyData(sessions, reload);
   // 前の作り方で読んだ半荘の読み直し（F11）。半荘の画面を開いたときに 1 回だけ。済んだら、一覧を読み直して、新しい読み取りを反映する。
@@ -324,6 +325,7 @@ function Shell({ solvedProblems, recordsNotice, startOnSettings, onRecordsReplac
   const openRetry = useCallback(() => push({ kind: 'retry' }), [push]);
   const openLog = useCallback(() => push({ kind: 'log' }), [push]);
   const openWeek = useCallback(() => push({ kind: 'week' }), [push]);
+  const openStats = useCallback(() => push({ kind: 'stats' }), [push]);
   // ログの行: 保存した答えで開く（答えの種類は、最後の答えのもの）
   const openLogged = useCallback((sessionId: string, key: string, mode: AnswerMode) => push(quizView(sessionId, key, mode)), [push]);
   const openProblem = useCallback((sessionId: string, key: string) => push(quizView(sessionId, key)), [push]);
@@ -516,6 +518,7 @@ function Shell({ solvedProblems, recordsNotice, startOnSettings, onRecordsReplac
           onReview={choose(openReview)}
           onLog={choose(openLog)}
           onWeek={choose(openWeek)}
+          onStats={choose(openStats)}
         >
           <SessionList
             ref={listRef}
@@ -555,6 +558,7 @@ function Shell({ solvedProblems, recordsNotice, startOnSettings, onRecordsReplac
           {view.kind === 'retry' && <RetryPage onDone={openToday} />}
           {view.kind === 'log' && <LogPage state={log} onOpen={openLogged} />}
           {view.kind === 'week' && <WeekPage sessions={sessions ?? NO_SESSIONS} summaries={summaries} />}
+          {view.kind === 'stats' && <StatsPage sessions={sessions ?? NO_SESSIONS} summaries={summaries} />}
           {view.kind === 'replay' && <ReplayPage sessionId={view.sessionId} startKey={view.key} />}
           {view.kind === 'quiz' && (
             <QuizPage
@@ -577,7 +581,7 @@ function Shell({ solvedProblems, recordsNotice, startOnSettings, onRecordsReplac
               importFlow={flow}
               rereads={rereads}
               onOpenReplay={openReplay}
-              fit={fit}
+              agreement={agreement}
               doubtOnly={study.doubtOnly}
             />
           )}

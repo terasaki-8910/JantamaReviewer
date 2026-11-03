@@ -1,5 +1,5 @@
 /**
- * 週の集計の「取り込んだ半荘から数えた値（参考）」（ACCEPTANCE の U-37。F14、R15-7 の B）の、画面の試験。
+ * 週の集計の「この週の成績（取り込んだ半荘から数えた値）」（ACCEPTANCE の U-37。F14、R15-7 の B）の、画面の試験。
  * アプリ全体（App）を、半荘の保存先の偽物と、答えの記録（週の成績・重点を含む）の偽物の上で動かして、使う人と同じ操作で確かめる。
  * 数え方は、エンジンの hanchan-stats.test.ts（牌譜から数え直した値）と importedStats.test.ts（どの半荘がどの週に入るか）。
  * 実ブラウザでの見え方（横スクロール・axe・Tab・幅 390px）は tests/browser/week.browser.test.ts。
@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 const LOAD = { timeout: 20_000 };
-const HEADING = '取り込んだ半荘から数えた値（参考）';
+const HEADING = 'この週の成績（取り込んだ半荘から数えた値）';
 const NONE_LINE = 'この週に取り込んだ半荘はありません。';
 
 type Seed = { session: ReturnType<typeof seedSession>['session']; report?: ReportKey };
@@ -81,19 +81,19 @@ async function importedSection(): Promise<HTMLElement> {
   return root;
 }
 
-describe('U-37 取り込んだ半荘からの成績: 週の集計の別の表（手入力の成績の下）', () => {
-  it('成績（手入力）の下に別の表が出る。項目・値・もとの数が、固定データの 7 半荘の値（見本の値）と一致する', async () => {
+describe('U-37 この週の成績: 週の集計の、取り込んだ半荘から数えた表', () => {
+  it('局面の種類の下・来週の重点の上に出る。項目・値・もとの数が、固定データの 7 半荘の値（見本の値）と一致する。手入力の欄は無い', async () => {
     const { user } = setup();
     await openWeek(user);
     const root = await importedSection();
-    // 手入力の成績の区画の下（DOM の順で後ろ）で、来週の重点の上
-    const manual = section('成績（手入力）');
+    // 局面の種類の区画の下（DOM の順で後ろ）で、来週の重点の上
+    const phases = section('局面の種類');
     const focus = section('来週の重点');
-    expect(manual.compareDocumentPosition(root) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(phases.compareDocumentPosition(root) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(root.compareDocumentPosition(focus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // 手入力のカードは、表の区画の外
+    // 成績の手入力の欄は無い（2026-11-03 にやめた）
     expect(root.querySelector('input')).toBeNull();
-    expect(manual.querySelector('table')).toBeNull();
+    expect(screen.queryByRole('heading', { level: 2, name: '成績（手入力）' })).toBeNull();
     expect(rows(statTable(root))).toEqual([
       ['4位率', '28.6%', '2半荘 / 7半荘'],
       ['放銃率', '11.0%', '9局 / 82局'],
@@ -109,26 +109,25 @@ describe('U-37 取り込んだ半荘からの成績: 週の集計の別の表（
     expect(within(statTable(root)).getAllByRole('columnheader').map((cell) => textOf(cell))).toEqual(['項目', '値', 'もとの数']);
   });
 
-  it('見出しのそばの説明のアイコンに、手入力と別であること・雀魂の数字と合わないことが書いてある', async () => {
+  it('見出しのそばの説明のアイコンに、雀魂の数字と合わないこと・範囲で見るときは「成績」を開くことが書いてある', async () => {
     const { user } = setup();
     await openWeek(user);
     const root = await importedSection();
-    const tip = within(root).getByRole('button', { name: '取り込んだ半荘からの成績の説明' });
+    const tip = within(root).getByRole('button', { name: 'この週の成績の説明' });
     expect(tip).toHaveAccessibleDescription(
-      '取り込んだ半荘の記録だけから数えた値です。雀魂の成績の画面は読みません。対局の数が少ないうえ、数え方も雀魂と同じとは限らないので、雀魂の成績の数字とは合いません。手入力の成績は、そのまま残ります。',
+      'この週に取り込んだ半荘の記録だけから数えた値です。雀魂の成績の画面は読みません。対局の数が少ないうえ、数え方も雀魂と同じとは限らないので、雀魂の成績の数字とは合いません。直近50半荘・1か月などの範囲で見るときは、サイドバーの「成績」を開きます。',
     );
   });
 
-  it('手入力の成績の値は変わらない: 取り込んだ半荘が増えても減っても、入れた値も保存した記録もそのまま。この区画からは保存しない', async () => {
+  it('前に入れた成績（手入力の欄をやめる前の値）は、記録に残る: 取り込んだ半荘が増えても減っても、保存した記録はそのまま。この区画からは保存しない', async () => {
     const study = new FakeStudyStore();
     study.weeks.set('2026-10-05', { week: '2026-10-05', stats: { rank4: 20.4, deal: 11.6, avg: 2.41 }, focus: '' } satisfies WeekRecord);
     const { user, store } = setup(thisWeek(), study);
     await openWeek(user);
     const root = await importedSection();
-    const manual = section('成績（手入力）');
-    const values = () => within(manual).getAllByRole('textbox').map((input) => (input as HTMLInputElement).value);
-    await waitFor(() => expect(values()).toEqual(['20.4', '11.6', '2.41', '', '', '']), LOAD);
     expect(textOf(statTable(root))).toContain('28.6%');
+    // 前に入れた値は、画面には出さない（取り込んだ半荘から数えた値だけ）
+    expect(textOf(root)).not.toContain('20.4');
     const before = structuredClone([...study.weeks.values()]);
 
     // 取り込んだ半荘が減る（FX-4 を消す）と、表の値は変わるが、手入力の値と保存した記録は変わらない
@@ -137,7 +136,6 @@ describe('U-37 取り込んだ半荘からの成績: 週の集計の別の表（
     await user.click(await screen.findByRole('button', { name: '削除' }));
     await waitFor(() => expect(textOf(section(HEADING))).toContain('半荘 / 6半荘'), LOAD);
     expect(rows(statTable(section(HEADING)))[0]).toEqual(['4位率', '16.7%', '1半荘 / 6半荘']);
-    expect(values()).toEqual(['20.4', '11.6', '2.41', '', '', '']);
     expect([...study.weeks.values()]).toEqual(before);
     expect(study.weekCalls).toEqual([]);
 
@@ -145,26 +143,15 @@ describe('U-37 取り込んだ半荘からの成績: 週の集計の別の表（
     await user.click(await screen.findByRole('button', { name: '元に戻す' }));
     await waitFor(() => expect(textOf(section(HEADING))).toContain('半荘 / 7半荘'), LOAD);
     expect(rows(statTable(section(HEADING)))[0]).toEqual(['4位率', '28.6%', '2半荘 / 7半荘']);
-    expect(values()).toEqual(['20.4', '11.6', '2.41', '', '', '']);
     expect([...study.weeks.values()]).toEqual(before);
     expect(study.weekCalls).toEqual([]);
     expect(store.trashedIds).toEqual([]);
-    // 別の週（先週。取り込んだ半荘は無い）へ行って戻っても、手入力の値はそのまま
+    // 別の週（先週。取り込んだ半荘は無い）へ行って戻っても、保存した記録はそのまま
     await user.click(screen.getByRole('button', { name: '前の週' }));
     await user.click(screen.getByRole('button', { name: '次の週' }));
-    await waitFor(() => expect(values()).toEqual(['20.4', '11.6', '2.41', '', '', '']), LOAD);
+    await waitFor(() => expect(textOf(section(HEADING))).toContain('半荘 / 7半荘'), LOAD);
+    expect([...study.weeks.values()]).toEqual(before);
     expect(study.weekCalls).toEqual([]);
-  });
-
-  it('手入力の成績を入れても、取り込んだ半荘から数えた表は変わらない', async () => {
-    const { user, study } = setup();
-    await openWeek(user);
-    const root = await importedSection();
-    const before = rows(statTable(root));
-    await user.type(screen.getByRole('textbox', { name: '4位率' }), '55');
-    await user.tab();
-    await waitFor(() => expect(study.weeks.get('2026-10-05')?.stats.rank4).toBe(55), LOAD);
-    expect(rows(statTable(section(HEADING)))).toEqual(before);
   });
 
   it('「半荘ごとに見る（7半荘）」は、キーボードで開閉できる。開くと半荘ごとの表（順位・局数・和了・放銃・立直・副露・平均和了点）が出る', async () => {
@@ -236,8 +223,8 @@ describe('U-37 取り込んだ半荘からの成績: 週の集計の別の表（
     expect(range()).toBe('9月14日（月）〜9月20日（日）');
     expect(within(section(HEADING)).getByText(NONE_LINE)).toBeInTheDocument();
     expect(within(section(HEADING)).queryByRole('table')).toBeNull();
-    // 手入力の成績の欄は、どの週にもそのまま出ている
-    expect(within(section('成績（手入力）')).getAllByRole('textbox')).toHaveLength(6);
+    // 成績の手入力の欄は、どの週にも無い
+    expect(screen.queryByRole('heading', { level: 2, name: '成績（手入力）' })).toBeNull();
   });
 
   it('月曜の午前 3 時 59 分に始めた半荘は前の週に数える（午前 4 時の区切り）', async () => {

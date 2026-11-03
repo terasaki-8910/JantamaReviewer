@@ -12,9 +12,11 @@ import {
   choiceText,
   discardCandidates,
   discardProbability,
+  isCorrectChoice,
   matchesTopChoice,
   sameChoice,
   topChoice,
+  topProbability,
 } from '../src/quiz-choice';
 import { FX1_IDS, FX4_ID, loadReportText } from './helpers/fixtures';
 
@@ -184,5 +186,70 @@ describe('U-16 出題の答え: 打牌以外は雀魂と同じ並びのボタン
       expect(o.text).toMatch(/^.+をチー（.+）$/);
       expect(o.called).toBe(chiCall.entry.tile);
     }
+  });
+});
+
+describe('E-59 正解の決まり（AI の1位と同じか、1位の確率の半分以上）', () => {
+  it('E-59 FX-1・FX-4 の全判断: 1位の答えはいつも正解。ほかの答えは、確率が 1位の半分以上のときだけ正解', () => {
+    let checked = 0;
+    for (const d of decisions) {
+      const top = topChoice(d);
+      const topProb = topProbability(d);
+      if (top !== null) {
+        expect(isCorrectChoice(d, top)).toBe(true);
+        expect(choiceProbability(d, top)).toBeCloseTo(topProb, 12);
+      }
+      const options =
+        d.kind === 'discard'
+          ? discardCandidates(d.entry).map((c) => ({ type: 'dahai' as const, tile: c.tile }))
+          : answerOptions(d).map((o) => ({ type: 'option' as const, id: o.id }));
+      for (const choice of options) {
+        const prob = choiceProbability(d, choice);
+        // 1位の確率は、どの答えの確率よりも小さくない
+        expect(topProb + 1e-12).toBeGreaterThanOrEqual(prob);
+        const expected = matchesTopChoice(d, choice) || (prob > 0 && prob >= topProb / 2 - 1e-12);
+        expect(isCorrectChoice(d, choice)).toBe(expected);
+        checked += 1;
+      }
+    }
+    expect(checked).toBeGreaterThan(2000);
+  });
+
+  it('E-59 7半荘の実戦の手で数えると、AI の1位と違う手のうち正解は 236 のうち 50（前の決まりの 5% 以上では 136）', () => {
+    const games = [...FX1_IDS, FX4_ID, '5b821c8a048ff791', '20261011-153540'].filter((id, i, list) => list.indexOf(id) === i);
+    let differs = 0;
+    let correct = 0;
+    let legacy = 0;
+    for (const id of games) {
+      for (const d of load(id).decisions) {
+        const actual = actualChoice(d);
+        if (matchesTopChoice(d, actual)) continue;
+        differs += 1;
+        if (isCorrectChoice(d, actual)) correct += 1;
+        if (choiceProbability(d, actual) >= 0.05) legacy += 1;
+      }
+    }
+    expect(games).toHaveLength(7);
+    expect([differs, correct, legacy]).toEqual([236, 50, 136]);
+  });
+
+  it('E-59 打牌の判断で 1位が打牌でない（九種九牌など）ときの 1位の確率は、その行動の確率', () => {
+    const base = fx4.decisions.find((d) => d.kind === 'discard');
+    if (!base) throw new Error('打牌の判断がありません');
+    const entry = {
+      ...base.entry,
+      details: [
+        { action: { type: 'ryukyoku' as const, actor: 0 as const }, q_value: 1, prob: 0.6 },
+        { action: { type: 'dahai' as const, actor: 0 as const, pai: '9s', tsumogiri: false }, q_value: 0.9, prob: 0.25 },
+        { action: { type: 'dahai' as const, actor: 0 as const, pai: '1m', tsumogiri: false }, q_value: 0.5, prob: 0.15 },
+      ],
+    } as typeof base.entry;
+    const d = { ...base, entry };
+    expect(topChoice(d)).toBeNull();
+    expect(topProbability(d)).toBeCloseTo(0.6, 12);
+    expect(isCorrectChoice(d, { type: 'dahai', tile: '9s' })).toBe(false);
+    expect(isCorrectChoice(d, { type: 'dahai', tile: '1m' })).toBe(false);
+    const close = { ...d, entry: { ...entry, details: [entry.details[0], { ...entry.details[1], prob: 0.31 }] } } as typeof d;
+    expect(isCorrectChoice(close, { type: 'dahai', tile: '9s' })).toBe(true);
   });
 });
