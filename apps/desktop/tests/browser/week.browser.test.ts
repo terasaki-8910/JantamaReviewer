@@ -376,14 +376,14 @@ describe('U-46: 迷いだけを記録する設定が入のとき、一致率と�
           expect(f.scroll, where).toBeLessThanOrEqual(f.client);
           expect(f.heads.slice(0, 3), where).toEqual(['今週の数', '差の原因', '局面の種類']);
           expect(f.heads, where).not.toContain('局の評価');
-          // 今週の数・差の原因・局面の種類の間隔は、そろっている（局の評価が抜けた所だけ、広い・狭いにならない。
-          // 局面の種類の下の「この週の成績」は、別の表なので、もともと狭い）
-          expect(f.heads[3], where).toBe('この週の成績（取り込んだ半荘から数えた値）');
-          expect(new Set(f.gaps.slice(0, 2)).size, `${where} ${JSON.stringify(f.gaps)}`).toBe(1);
+          // 区画の間隔は、どれもそろっている（局の評価が抜けた所だけ、広い・狭いにならない。成績の手入力の欄をやめたので、
+          // 「この週の成績」も、ほかの区画と同じ間隔）
+          expect(f.heads.slice(3), where).toEqual(['この週の成績（取り込んだ半荘から数えた値）', '来週の重点']);
+          expect(new Set(f.gaps).size, `${where} ${JSON.stringify(f.gaps)}`).toBe(1);
           const axe = await runAxe(page);
           expect(seriousViolations(axe), where).toEqual([]);
           const reach = await unreachableByTab(page);
-          expect(reach.total, where).toBeGreaterThan(20);
+          expect(reach.total, where).toBeGreaterThan(12);
           expect(reach.missed, where).toEqual([]);
           expect(problems, where).toEqual([]);
           expect(external, where).toEqual([]);

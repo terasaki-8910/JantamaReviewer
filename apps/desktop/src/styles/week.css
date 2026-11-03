@@ -683,66 +683,8 @@
   text-align: left;
 }
 
-/* 成績（手入力）: 6 つの欄と、8 週の小さな線 */
-.wk-rec {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16.5em, 1fr));
-  gap: var(--s4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.wk-recc {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-  padding: 12px 14px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r3);
-}
-
-.wk-recc label {
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.wk-in {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.wk-in .input {
-  width: 6.4em;
-  font-family: var(--font-mono);
-  text-align: right;
-}
-
-.wk-in .unit {
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.wk-recc .lc {
-  grid-template-columns: minmax(0, 1fr);
-  margin-top: 2px;
-}
-
-.wk-recc .lc-y {
-  display: none;
-}
-
-.wk-recc .lc-x {
-  grid-column: 1;
-}
-
-/* 取り込んだ半荘から数えた値（参考。F14、U-37、R15-7 の B）: 成績（手入力）のすぐ下の、別の小さな表。見本の st-tbl のとおり */
-.wk-sec + .wk-sec.wk-imp {
-  margin-top: var(--s4);
-}
-
+/* この週の成績（取り込んだ半荘から数えた値。F14、U-37、R15-7 の B）: 見本の st-tbl のとおりの小さな表。2026-11-03 に成績（手入力）の欄をやめたので、
+   ほかの区画と同じ間隔で置く（前は、手入力の欄のすぐ下に、狭い間隔で続けていた） */
 .wk-imp-tbl {
   width: 100%;
   max-width: 640px;
