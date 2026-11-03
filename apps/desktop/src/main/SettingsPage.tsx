@@ -24,6 +24,14 @@ const ORIENTATION_CHOICES: ReadonlyArray<{ value: Orientation; label: string }> 
 /** 1日に出す数の選べる数（押して選ぶ。2026-11-03 の答え「3・5・10・15・20」）。保存できる範囲（1〜50。settings.rs）は変えない。 */
 export const DAILY_COUNT_CHOICES = [3, 5, 10, 15, 20] as const;
 
+/** 1日に出す数の既定（settings.rs の DEFAULT_DAILY_COUNT と、出題の側の既定と同じ）。 */
+export const DEFAULT_DAILY_COUNT = 5;
+
+/** 保存してある 1日に出す数。数でない・無い（古い設定・作りかけの設定）ときは、既定の 5（出題の側と同じ扱い）。 */
+export function dailyCountOf(value: unknown): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : DEFAULT_DAILY_COUNT;
+}
+
 /**
  * 1日に出す数の切り替えに並べる数。前に手で入れた数（8 など、選べる数に無い数）が保存されていれば、それも並べる（選ばれた形で出す。
  * ほかを選ぶと消える）。小さい順。
@@ -412,13 +420,13 @@ export function SettingsPage({ onRecordsModal, onRecordsReplaced, recordsNotice 
           <fieldset className="setting pills-set" aria-describedby="daily-count-help">
             <legend className="lbl">1日に出す数</legend>
             <div className="pills">
-              {dailyCountChoices(settings.daily_count).map((count) => (
+              {dailyCountChoices(dailyCountOf(settings.daily_count)).map((count) => (
                 <label className="pill" key={count}>
                   <input
                     type="radio"
                     name="daily-count"
                     value={count}
-                    checked={settings.daily_count === count}
+                    checked={dailyCountOf(settings.daily_count) === count}
                     onChange={() => void update({ daily_count: count })}
                   />
                   <span>{count}</span>

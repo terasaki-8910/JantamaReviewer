@@ -258,7 +258,7 @@ describe('U-32・U-4・U-5・U-6: 幅 390・600・768・1280px の、サイド�
             expect(parseCssColor(o.scrim?.background ?? 'rgba(0,0,0,0)').a).toBeGreaterThan(0.3);
             expect(o.mainInert).toBe(true);
             // 全部の項目（名前の文字が見える）
-            expect(o.labels).toEqual(['今日の出題', '解き直し', 'ログ', '週の集計', '設定']);
+            expect(o.labels).toEqual(['今日の出題', '解き直し', 'ログ', '週の集計', '成績', '設定']);
             expect(await page.locator('#sidebar .session-row').first().isVisible()).toBe(true);
             expect(await page.locator('#sidebar .s-time').first().isVisible()).toBe(true);
             expect(await page.locator('#sidebar .search-in').isVisible()).toBe(true);

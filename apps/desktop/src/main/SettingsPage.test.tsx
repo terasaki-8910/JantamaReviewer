@@ -12,7 +12,7 @@ import {
 } from '../../tests/tauri-mock';
 import type { HelperStatus, InputStatus, PageKeyEvent, Settings } from '../api/types';
 import { formatClock } from './format';
-import { DAILY_COUNT_CHOICES, SettingsPage, dailyCountChoices } from './SettingsPage';
+import { DAILY_COUNT_CHOICES, SettingsPage, dailyCountChoices, dailyCountOf } from './SettingsPage';
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn(),
@@ -291,6 +291,14 @@ describe('設定ページ: 出題の設定（D-3・U-19）', () => {
     await waitFor(() => expect(savedSettings(mock)).toHaveLength(1));
     expect(savedSettings(mock)[0]?.daily_count).toBe(10);
     expect(within(dailyGroup()).getByRole('radio', { name: '10' })).toHaveFocus();
+  });
+
+  it('U-60 保存してある数が無い・数でない（古い設定・作りかけの設定）ときは、既定の 5 を選んだ形で出す（出題の側と同じ）', async () => {
+    const { daily_count: _omitted, ...partial } = baseSettings;
+    await renderPage({ settings: partial as Settings });
+    expect(dailyChoices()).toEqual(['3', '5', '10', '15', '20']);
+    expect(dailyChecked()).toBe('5');
+    expect([dailyCountOf(undefined), dailyCountOf('8'), dailyCountOf(0), dailyCountOf(2.5), dailyCountOf(8)]).toEqual([5, 5, 5, 5, 8]);
   });
 
   it('U-60 前に手で入れた数（選べる数に無い数）は、その数も並べて選ばれた形で出す。ほかを選ぶと消える', async () => {
