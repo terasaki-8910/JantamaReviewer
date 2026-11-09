@@ -47,6 +47,8 @@ interface HandProps {
   calledCaption: string | null;
   dora: ReadonlySet<number> | null;
   onPick: (index: number) => void;
+  /** 選べない牌の位置（リーチの宣言牌を選ぶ段で、宣言牌の候補に無い牌。押せず、薄く出す）。無ければ全部選べる。 */
+  blocked?: ReadonlySet<number> | null;
   /**
    * AI の評価の棒（牌の上）。出してよい場面（打牌の判断の答え合わせのあと・通して見る画面の自分の打牌の手番）でだけ渡す。
    * 渡さないときも、棒の帯（`--band`）は空のまま取っておく（答える前と答えたあとで、盤面が動かないように。U-1・U-39）。
@@ -76,12 +78,14 @@ function tileLabel(item: HandItem, dora: boolean): string {
 }
 
 /** 手牌。切る牌を選ぶときは、1 つの Tab の止まり場所（矢印キーで牌の間を動く）で、Space か Enter で選ぶ。 */
-export function Hand({ items, interactive, kind, selected, revealed, marks, used, calledCaption, dora, onPick, bars = null, reads = null }: HandProps) {
+export function Hand({ items, interactive, kind, selected, revealed, marks, used, calledCaption, dora, onPick, blocked = null, bars = null, reads = null }: HandProps) {
   const refs = useRef(new Map<number, HTMLButtonElement>());
   const cellRefs = useRef(new Map<number, HTMLButtonElement>());
   // 矢印キーで動いた位置（選んでいる牌が替わったら、そこへ戻す）
   const [moved, setMoved] = useState<{ for: number | null; at: number } | null>(null);
-  const rove = moved !== null && moved.for === selected ? moved.at : (selected ?? 0);
+  const firstOpen = items.find((item) => !item.called && blocked?.has(item.index) !== true)?.index ?? 0;
+  const wanted = moved !== null && moved.for === selected ? moved.at : (selected ?? firstOpen);
+  const rove = blocked?.has(wanted) === true ? firstOpen : wanted;
 
   // 矢印キー・Home・End で、同じ組（手牌の牌、牌の下の数）の中を動く
   const moveWithin = (event: KeyboardEvent<HTMLButtonElement>, group: ReadonlyMap<number, HTMLButtonElement>) => {
@@ -174,7 +178,8 @@ export function Hand({ items, interactive, kind, selected, revealed, marks, used
                   aria-pressed={pressed}
                   aria-label={label}
                   tabIndex={item.index === rove ? 0 : -1}
-                  disabled={revealed}
+                  disabled={revealed || blocked?.has(item.index) === true}
+                  data-off={blocked?.has(item.index) === true ? '1' : undefined}
                   ref={(el) => {
                     if (el === null) refs.current.delete(item.index);
                     else refs.current.set(item.index, el);

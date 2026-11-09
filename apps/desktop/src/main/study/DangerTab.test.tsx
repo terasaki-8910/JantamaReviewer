@@ -52,6 +52,8 @@ async function reveal(user: ReturnType<typeof renderQuiz>['user'], pick: () => H
 
 const tile = (name: string) => () => screen.getAllByRole('button', { name: `${name}を切る` })[0] as HTMLElement;
 const option = (id: string) => () => document.querySelector<HTMLElement>(`[data-option="${id}"]`) as HTMLElement;
+/** 手牌のいちばん左の牌（リーチの判断で、ダマの答えとして切る牌）。リーチの判断は、ボタンでなく手牌から答える（E-63）。 */
+const anyTile = () => screen.getAllByRole('button', { name: /を切る$/ })[0] as HTMLElement;
 
 const tabs = (): HTMLElement[] => screen.queryAllByRole('tab');
 const tabNames = (): string[] => tabs().map((t) => t.textContent ?? '');
@@ -96,7 +98,7 @@ describe('U-34 守備のタブは、他家のリーチがある場面か、副�
     expect(document.body.textContent).not.toContain('守備の目安');
     plain.unmount();
     const tenpai = renderQuiz(TENPAI_NO_RIICHI);
-    await reveal(tenpai.user, option('pass'));
+    await reveal(tenpai.user, anyTile);
     expect(tabNames()).toEqual(['受け入れ・役', '待ちと打点', '守備']);
   });
 
@@ -131,7 +133,7 @@ describe('U-34 守備のタブは、他家のリーチがある場面か、副�
     expect(tabNames()).toContain('守備');
     call.unmount();
     const riichi = renderQuiz(RIICHI_DECISION);
-    await reveal(riichi.user, option('pass'));
+    await reveal(riichi.user, anyTile);
     expect(tabNames()).toEqual(['受け入れ・役', '待ちと打点', '守備']);
     riichi.unmount();
     const again = renderQuiz({ ...REACH_ONLY, mode: 'review' });
@@ -300,7 +302,7 @@ describe('F14 タブ「守備」: 鳴きの判断（鳴いたあとに切れる�
 
   it('リーチの判断は、実戦（リーチしなかったときの打牌）と AI の打牌に印。鳴いたあとの注は出ない', async () => {
     const { user } = renderQuiz(RIICHI_DECISION);
-    await reveal(user, option('pass'));
+    await reveal(user, anyTile);
     const box = await openDanger(user);
     expect(box.querySelector('.dg-after')).toBeNull();
     expect(text(box.querySelector('.dg-line'))).toMatch(/^上家がリーチ 実戦・AI 打9p .*現物: /);

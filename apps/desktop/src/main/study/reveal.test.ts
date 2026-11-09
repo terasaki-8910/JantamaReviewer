@@ -2,7 +2,7 @@ import { answerOptions, choiceProbability, findDecisionByKey, topProbability, ty
 import { describe, expect, it } from 'vitest';
 
 import { gameOf } from '../../../tests/fake-study';
-import { buildReveal, followOf, formatProbability } from './reveal';
+import { buildReveal, followOf, formatProbability, NO_DECLARATION_NOT_RIICHI } from './reveal';
 
 const fx4 = gameOf('fx4');
 const fx1a = gameOf('fx1a');
@@ -202,5 +202,74 @@ describe('F13 答え合わせの内容: 役の欄（U-33）', () => {
     const none = [...fx4.decisions, ...fx1a.decisions, ...fx1e.decisions].find((d) => d.kind === 'kan' || d.kind === 'win');
     if (none === undefined) return;
     expect(buildReveal(none, { type: 'option', id: 'pass' }).yaku).toBeNull();
+  });
+});
+
+describe('E-63 答え合わせの内容（リーチの判断。新しい形の答え）', () => {
+  const fx1d = gameOf('fx1d');
+  const find = (position: number, entry: number): Decision => {
+    const found = fx1d.decisions.find((d) => d.kyokuPosition === position && d.entryIndex === entry);
+    if (found === undefined) throw new Error('判断が無い');
+    return found;
+  };
+
+  it('リーチ 99.5%・宣言牌の局面あり: ダマの答えは不正解。1 行・ダマの棒・宣言牌の棒が出る', () => {
+    const decision = find(3, 5);
+    const model = buildReveal(decision, dahai('8m'));
+    expect(model.rule).toBe('riichi');
+    expect(model.correct).toBe(false);
+    expect(model.matchesTop).toBe(false);
+    expect(model.riichi?.line).toBe('リーチ 99.5%・ダマ 0.5%');
+    expect(model.riichi?.note).toBeNull();
+    expect(model.bars).toBe(model.riichi?.damaBars);
+    expect(model.bars.find((bar) => bar.tile === '8m')?.tags).toEqual(['自分']);
+    expect(model.riichi?.declarationBars?.map((bar) => [bar.tile, bar.tags])).toEqual([
+      ['8m', ['実戦', 'AI']],
+      ['5m', []],
+    ]);
+    expect(model.topText).toBe('リーチ（打8m）');
+    expect(model.actualTile).toBe('8m');
+    expect(model.topTile).toBe('8m');
+    expect(model.ukeire).toBeNull();
+    expect(model.yaku).not.toBeNull();
+    // 前の形の答えには、新しい見た目を付けない
+    expect(buildReveal(decision, { type: 'option', id: 'reach' }).riichi).toBeNull();
+  });
+
+  it('リーチの宣言牌つきの答え: 宣言牌の棒に自分の印。宣言牌の局面が無い問題でリーチと答えると、わけの一言（実戦がダマなら「リーチしなかったので」）', () => {
+    const decision = find(3, 5);
+    const model = buildReveal(decision, { type: 'riichi', tile: '5m' });
+    expect(model.correct).toBe(false);
+    expect(model.riichi?.declarationBars?.find((bar) => bar.tile === '5m')?.tags).toEqual(['自分']);
+    expect(model.riichi?.damaBars.some((bar) => bar.tags.includes('自分'))).toBe(false);
+    const rare = find(2, 14);
+    const noDeclaration = buildReveal(rare, { type: 'riichi', tile: null });
+    expect(noDeclaration.correct).toBe(true);
+    expect(noDeclaration.matchesTop).toBe(true);
+    expect(noDeclaration.riichi?.declarationBars).toBeNull();
+    expect(noDeclaration.riichi?.note).toBe(NO_DECLARATION_NOT_RIICHI);
+    expect(buildReveal(rare, dahai('N')).riichi?.note).toBeNull();
+  });
+
+  it('前の形（ボタン）の答えは、前の決まり（E-59）と前の見た目で組み立てる（リーチ／しないの棒、1位はボタンの中の最大）', () => {
+    const decision = find(3, 5);
+    const model = buildReveal(decision, { type: 'option', id: 'pass' });
+    expect(model.rule).toBe('half');
+    expect(model.correct).toBe(false);
+    expect(model.matchesTop).toBe(false);
+    expect(model.topText).toBe('リーチ');
+    expect(model.bars.map((bar) => [bar.option?.id, bar.tags])).toEqual([
+      ['reach', ['実戦', 'AI']],
+      ['pass', ['自分']],
+    ]);
+  });
+
+  it('鳴きの判断の正解の決まり: max（確率が最大のボタンだけ）', () => {
+    const call = fx1a.decisions.find((d) => d.kyokuPosition === 4 && d.entryIndex === 1);
+    if (call === undefined) throw new Error('鳴きの判断が無い');
+    const model = buildReveal(call, { type: 'option', id: 'pass' });
+    expect(model.rule).toBe('max');
+    expect(model.correct).toBe(false);
+    expect(buildReveal(call, { type: 'option', id: 'pon' }).correct).toBe(true);
   });
 });

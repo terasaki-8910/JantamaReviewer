@@ -19,9 +19,8 @@
  *
  * タブの中身 `dangerBoxOf` は、AI の行動の印（自分・実戦・AI）を含むので、答え合わせのあとにだけ呼ぶ（U-1。呼ぶ側が決める）。
  */
-import type { Decision } from './decision';
 import { type OpenSignLine, openSignLinesOf } from './open-sign';
-import { type AnswerOption, answerOptions, type QuizChoice } from './quiz-choice';
+import { type AnswerOption, answerOptions, type QuizChoice, type QuizDecision } from './quiz-choice';
 import type { RiverTile } from './replay';
 import type { Fuuro, Seat } from './report-types';
 import { type Tile, TILE_KIND_COUNT, countTiles, plainTile, sortTiles, tileKind } from './tiles';
@@ -209,7 +208,7 @@ function distinctByKind(tiles: readonly Tile[], prefer: readonly Tile[]): Tile[]
 const MARK_ORDER: readonly YakuMark[] = ['自分', '実戦', 'AI'];
 
 /** 比べる打牌（印つき）。打牌の判断は比べる行動の打牌、リーチの判断は実戦（リーチしなかったときの打牌）と AI の打牌。 */
-function markedDiscards(decision: Pick<Decision, 'kind' | 'entry' | 'board'>, mine: QuizChoice): Array<{ tile: Tile; tags: YakuMark[] }> {
+function markedDiscards(decision: QuizDecision, mine: QuizChoice): Array<{ tile: Tile; tags: YakuMark[] }> {
   const out: Array<{ tile: Tile; tags: YakuMark[] }> = [];
   const add = (tile: Tile, tag: YakuMark) => {
     const found = out.find((o) => tileKind(o.tile) === tileKind(tile));
@@ -229,7 +228,7 @@ function markedDiscards(decision: Pick<Decision, 'kind' | 'entry' | 'board'>, mi
 }
 
 /** 鳴きの判断で比べるチー・ポン（比べる行動のうち、鳴く牌のあるもの）。 */
-function comparedCalls(decision: Pick<Decision, 'kind' | 'entry' | 'board'>, mine: QuizChoice): AnswerOption[] {
+function comparedCalls(decision: QuizDecision, mine: QuizChoice): AnswerOption[] {
   const options = answerOptions(decision);
   const out: AnswerOption[] = [];
   for (const { choice } of comparedActions(decision, mine)) {
@@ -241,7 +240,7 @@ function comparedCalls(decision: Pick<Decision, 'kind' | 'entry' | 'board'>, min
 }
 
 /** 自分が切れる牌（種類ごとに 1 つ）と、その印。切れる牌が無い判断（和了・カン）は null。 */
-function discardTilesOf(decision: Pick<Decision, 'kind' | 'entry' | 'board'>, mine: QuizChoice): { tiles: Tile[]; marked: Array<{ tile: Tile; tags: YakuMark[] }>; afterCall: boolean } | null {
+function discardTilesOf(decision: QuizDecision, mine: QuizChoice): { tiles: Tile[]; marked: Array<{ tile: Tile; tags: YakuMark[] }>; afterCall: boolean } | null {
   const { board } = decision;
   const own = board.drawn === null ? [...board.hand] : [...board.hand, board.drawn];
   if (decision.kind === 'discard' || decision.kind === 'riichi') {
@@ -274,7 +273,7 @@ function discardTilesOf(decision: Pick<Decision, 'kind' | 'entry' | 'board'>, mi
  * （喰い替えになる牌は除く）。印（自分・実戦・AI）は、比べる打牌に付く（鳴きの判断では、鳴いたあとの打牌が牌譜に無いので付かない）。
  * 答え合わせのあとにだけ呼ぶ（AI の行動の印を含むため。U-1）。
  */
-export function dangerBoxOf(decision: Pick<Decision, 'kind' | 'entry' | 'board'>, mine: QuizChoice): DangerBox | null {
+export function dangerBoxOf(decision: QuizDecision, mine: QuizChoice): DangerBox | null {
   const { board } = decision;
   const me = board.playerId;
   const seats = board.riichiOrder.filter((seat) => seat !== me && board.riichi[seat] !== 'none');
