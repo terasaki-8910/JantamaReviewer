@@ -1,9 +1,12 @@
 /** 迷いのうち、実戦の行動が AI の1位と違う「細かいミス」（E-46）。 */
-import type { Decision } from './decision';
-import { actualChoice, sameChoice, topChoice } from './quiz-choice';
+import { actualButtonChoice, actualChoice, type QuizDecision, sameChoice, topButtonChoice, topChoice } from './quiz-choice';
 
-/** 実戦の行動が AI の1位と違うか。AI の候補が無ければ false。 */
-export function isFineMiss(decision: Pick<Decision, 'kind' | 'entry' | 'board'>): boolean {
-  const top = topChoice(decision);
-  return top !== null && !sameChoice(actualChoice(decision), top);
+/**
+ * 実戦の行動が AI の1位と違うか。AI の候補が無ければ false。
+ * リーチの判断は、リーチするかどうか（ボタンの「リーチ／しない」）だけで比べる。宣言牌は、宣言牌の局面（別の打牌の判断）で比べるため。
+ */
+export function isFineMiss(decision: QuizDecision): boolean {
+  const riichi = decision.kind === 'riichi';
+  const top = riichi ? topButtonChoice(decision) : topChoice(decision);
+  return top !== null && !sameChoice(riichi ? actualButtonChoice(decision) : actualChoice(decision), top);
 }

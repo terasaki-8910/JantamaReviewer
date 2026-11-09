@@ -29,8 +29,10 @@ function comparedChoices(decision: Decision): QuizChoice[] {
   const out: QuizChoice[] = [];
   const add = (c: QuizChoice | null) => {
     if (c === null) return;
-    const key = c.type === 'dahai' ? `d:${c.tile.replace('r', '')}` : `o:${c.id}`;
-    if (!out.some((x) => (x.type === 'dahai' ? `d:${x.tile.replace('r', '')}` : `o:${x.id}`) === key)) out.push(c);
+    const keyOf = (x: QuizChoice) =>
+      x.type === 'dahai' ? `d:${x.tile.replace('r', '')}` : x.type === 'riichi' ? `r:${(x.tile ?? '').replace('r', '')}` : `o:${x.id}`;
+    const key = keyOf(c);
+    if (!out.some((x) => keyOf(x) === key)) out.push(c);
   };
   if (decision.kind === 'discard') {
     const actual = decision.entry.actual;
@@ -144,7 +146,7 @@ describe.skipIf(!process.env.YAKU_MEASURE)('役の表示の計測', () => {
             game: id,
             decision: `${d.kyokuLabel} ${d.junme}巡目 e${d.entryIndex}`,
             kind: d.kind,
-            choice: choice.type === 'dahai' ? `打${choice.tile}` : choice.id,
+            choice: choice.type === 'dahai' ? `打${choice.tile}` : choice.type === 'riichi' ? `リーチ${choice.tile ?? ''}` : choice.id,
             closed: view.closed,
             total,
             ms,
