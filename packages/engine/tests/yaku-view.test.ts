@@ -368,6 +368,37 @@ describe('欄「役」の中身（yakuBoxOf。F13・U-33）', () => {
     expect(box?.blocks.find((b) => b.option?.id === 'pass')?.text.settled.map((l) => l.name)).not.toContain('立直');
   });
 
+  it('E-63 リーチの判断のダマ・リーチの答え: 比べる行動は自分・実戦・AI で、リーチの宣言が無ければ「リーチ（宣言牌なし）」を足す。宣言牌つきのリーチは、切ったあとの手に立直がかかる', () => {
+    // 002c の位置3・5巡目: リーチ 99.5%、実戦はリーチ（宣言牌 8m）
+    const d = load('002ca97adccc486d').decisions.find((x) => x.kind === 'riichi' && x.kyokuPosition === 3 && x.entryIndex === 5);
+    if (!d) throw new Error('リーチの判断がありません');
+    const dama = comparedActions(d, { type: 'dahai', tile: '5m' });
+    expect(dama.map((p) => [p.choice, p.tags])).toEqual([
+      [{ type: 'dahai', tile: '5m' }, ['自分']],
+      [{ type: 'riichi', tile: '8m' }, ['実戦', 'AI']],
+    ]);
+    const mine = comparedActions(d, { type: 'riichi', tile: '5m' });
+    expect(mine.map((p) => p.choice)).toEqual([
+      { type: 'riichi', tile: '5m' },
+      { type: 'riichi', tile: '8m' },
+    ]);
+    const damaOnly = comparedActions({ ...d, entry: { ...d.entry, actual: { type: 'dahai', actor: d.board.playerId, pai: '5m', tsumogiri: false } } }, { type: 'dahai', tile: '5m' });
+    expect(damaOnly.some((p) => p.choice.type === 'riichi')).toBe(true);
+    const shape = yakuShapeOfChoice(d, { type: 'riichi', tile: '8m' });
+    const damaShape = yakuShapeOfChoice(d, { type: 'dahai', tile: '8m' });
+    expect(shape?.riichi).toBe(true);
+    expect(damaShape?.riichi).toBe(false);
+    expect(shape?.shape.counts).toEqual(damaShape?.shape.counts);
+    const whole = yakuShapeOfChoice(d, { type: 'riichi', tile: null });
+    expect(whole?.riichi).toBe(true);
+    expect(whole?.shape.counts.reduce((a, b) => a + b, 0)).toBe((shape?.shape.counts.reduce((a, b) => a + b, 0) ?? 0) + 1);
+    const box = yakuBoxOf(d, { type: 'dahai', tile: '5m' });
+    expect(box?.blocks.map((b) => [b.key, b.riichi, b.tile])).toEqual([
+      ['dahai:5m', false, '5m'],
+      ['riichi:8m', true, '8m'],
+    ]);
+  });
+
   it('カン・和了の判断には、欄を出さない', () => {
     let kinds = 0;
     for (const id of GAMES) {

@@ -383,3 +383,26 @@ describe('U-29・E-2 行の手牌（再生と一致する）', () => {
     expect(rows.some((row) => row.kind === 'call')).toBe(true);
   });
 });
+
+describe('E-63 リーチの判断の答えの言い方（検討ログ）', () => {
+  it('リーチの宣言・ダマの打牌・前の形のボタンが、それぞれ読める（「リーチ」「打1s」「リーチしない」）。1位は AI の側の言い方', () => {
+    const decision = findDecisionByKey(fx1a, 'k1h0e10');
+    if (decision === undefined || decision.kind !== 'riichi') throw new Error('リーチの判断がありません');
+    const rows = build([
+      answerFor(FX1A_ID, decision, { id: 1, answered_at: local(2026, 10, 12, 9, 0), choice: { type: 'riichi', tile: null }, correct: true }),
+      answerFor(FX1A_ID, decision, { id: 2, answered_at: local(2026, 10, 12, 10, 0), choice: { type: 'dahai', tile: '1s' }, correct: false }),
+      answerFor(FX1A_ID, decision, { id: 3, answered_at: local(2026, 10, 12, 11, 0), choice: { type: 'option', id: 'pass' }, correct: false }),
+    ]);
+    // 同じ問題は、いちばん新しい答えの 1 行
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.you).toBe('リーチしない');
+    expect(rows[0]?.topMatch).toBe(false);
+    expect(rows[0]?.actual).toBe('リーチ');
+    expect(rows[0]?.top).toBe('リーチ');
+    const dama = build([answerFor(FX1A_ID, decision, { id: 2, choice: { type: 'dahai', tile: '1s' } })]);
+    expect(dama[0]?.you).toBe('打1s');
+    const reach = build([answerFor(FX1A_ID, decision, { id: 1, choice: { type: 'riichi', tile: null } })]);
+    expect(reach[0]?.you).toBe('リーチ');
+    expect(reach[0]?.topMatch).toBe(true);
+  });
+});

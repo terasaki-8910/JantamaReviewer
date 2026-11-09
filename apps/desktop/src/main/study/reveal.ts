@@ -11,12 +11,14 @@
  * - 守備の目安（F14。R15-2・R15-4・R16-6）: 他家のリーチがある場面の、切れる牌ごとの現物・スジ・壁・字牌・無スジと、副露の気配の 1 行（エンジンの `dangerBoxOf`）。タブ「守備」の中身
  */
 import {
+  actualButtonChoice,
   actualChoice,
   answerOptions,
   choiceProbability,
   choiceText,
   compareDiscardUkeire,
   dangerBoxOf,
+  declaredTile,
   discardCandidates,
   findDiscardDetail,
   followAfterTwoShanten,
@@ -24,14 +26,20 @@ import {
   isCorrectChoice,
   matchesTopChoice,
   plainTile,
+  riichiProbabilities,
+  riichiTileCandidates,
+  riichiTopSide,
   sameChoice,
   shantenTag,
+  topButton,
+  topButtonChoice,
   topChoice,
   topProbability,
   yakuBoxOf,
   type AnswerOption,
   type DangerBox,
   type Decision,
+  type DiscardCandidate,
   type DiscardDetail,
   type QuizChoice,
   type Tile,
@@ -40,6 +48,8 @@ import {
   type YakuBox,
   waitBoxOf,
 } from '@jantama/engine';
+
+import { formatBarProbability } from './aiBars';
 
 export type BarMark = '自分' | '実戦' | 'AI';
 export type BarKind = 'you' | 'top' | 'act' | 'other';
@@ -83,11 +93,39 @@ export interface UkeireBox {
   details: DiscardDetail[];
 }
 
+/** 正解の決まりの種類。half: 1位か 1位の半分以上（打牌。E-59）、max: 確率が最大のボタンだけ（鳴き・カン・和了。E-62）、riichi: リーチかダマかと切る牌（E-63）。 */
+export type VerdictRule = 'half' | 'max' | 'riichi';
+
+/** リーチの判断（新しい形の答え）の、答え合わせの内容（E-63）。 */
+export interface RiichiReveal {
+  /** リーチの確率（リーチの候補の合計）。 */
+  reach: number;
+  /** ダマの確率（打牌の候補の合計）。 */
+  dama: number;
+  /** 「リーチ 51.2%・ダマ 48.8%」。 */
+  line: string;
+  /** ダマの打牌の候補の棒（手牌の上の棒を出せない過去の盤面で、右の欄に出す）。 */
+  damaBars: Bar[];
+  /** 宣言牌の局面の候補の棒。自分の答えか実戦がリーチで、宣言牌の局面が牌譜にあるときだけ。 */
+  declarationBars: Bar[] | null;
+  /** 自分の答えがリーチで、宣言牌の局面が牌譜に無いときの、宣言牌の AI の評価が無いわけの一言。 */
+  note: string | null;
+}
+
+/** 宣言牌の局面が牌譜に無い理由（実戦でリーチしなかったとき）。 */
+export const NO_DECLARATION_NOT_RIICHI = '実戦ではリーチしなかったので、宣言牌の AI の評価はありません。';
+/** 宣言牌の局面が牌譜に無い理由（実戦でリーチしたが、宣言牌の選択肢が 1 つだけで、記録が作られなかったとき）。 */
+export const NO_DECLARATION_SINGLE = '実戦では宣言牌の選択肢が 1 つだけだったので、宣言牌の AI の評価はありません。';
+
 export interface RevealModel {
   /** AI が自分の答えに付けた確率。 */
   probability: number;
-  /** 正解か（AI の1位と同じか、1位の確率の半分以上。E-59）。 */
+  /** 正解か（打牌: AI の1位と同じか 1位の確率の半分以上〔E-59〕、鳴き・カン・和了: 確率が最大のボタン〔E-62〕、リーチ: E-63）。 */
   correct: boolean;
+  /** 正解の決まりの種類（正解の一言の言い方を決める）。前の形のリーチの答えは half（前の決まりで判定したため）。 */
+  rule: VerdictRule;
+  /** リーチの判断（新しい形の答え）の答え合わせ。それ以外は null。 */
+  riichi: RiichiReveal | null;
   /** 前の決まり（確率 5% 以上で正解。2026-11-02 まで）での判定。保存してある答えが、前の決まりで判定されたものかを見分ける。 */
   legacyCorrect: boolean;
   /** 自分の答えが AI の1位と同じか。 */
@@ -97,9 +135,9 @@ export interface RevealModel {
   /** AI の1位の答えの言い方（例: 打5m・リーチしない）。1位が答えの形にならないとき（九種九牌など）は null。 */
   topText: string | null;
   bars: Bar[];
-  /** 実戦の打牌（打牌の判断で、実戦が打牌のとき）。 */
+  /** 実戦の打牌（打牌の判断で、実戦が打牌のとき。リーチの判断は、実戦のダマの打牌か宣言牌）。 */
   actualTile: Tile | null;
-  /** AI の 1 位の打牌（打牌の判断で、1 位が打牌のとき）。 */
+  /** AI の 1 位の打牌（打牌の判断で、1 位が打牌のとき。リーチの判断は、1位の側の候補の1位の牌）。 */
   topTile: Tile | null;
   ukeire: UkeireBox | null;
   /** 欄「役」の中身。比べる行動が無い判断（カン・和了）は null。 */
@@ -138,32 +176,81 @@ function takeawayOf(mine: DiscardDetail, ai: DiscardDetail | undefined, same: bo
   return 'AIの打牌のほうが受け入れが多い → 受け入れ枚数で差がついた';
 }
 
-function discardBars(decision: Decision, choice: Extract<QuizChoice, { type: 'dahai' }>): Bar[] {
-  const { entry } = decision;
-  const candidates = [...discardCandidates(entry)].sort((a, b) => b.probability - a.probability);
-  const actualTile = entry.actual.type === 'dahai' ? entry.actual.pai : null;
-  const topAction = entry.details[0]?.action;
-  const topTile = topAction?.type === 'dahai' ? topAction.pai : null;
-  const mine = choice.tile;
-  // 自分の答えが候補に無い（切れない牌を選んだ）ときも、棒を出す（確率は 0）
-  const list = candidates.some((c) => c.tile === mine)
-    ? candidates
-    : [...candidates, { tile: mine, probability: 0, q: 0 }];
+/**
+ * 切る牌の候補の棒（確率の高い順の上位 4 つと、自分の答え・実戦の牌。自分の答えが候補に無いときは、確率 0 で足す）。
+ * 鍵の頭 `prefix` は、棒の一覧ごとに分ける（dahai: 打牌・ダマ、riichi: 宣言牌）。
+ */
+function tileBars(candidates: readonly DiscardCandidate[], marks: { mine: Tile | null; actual: Tile | null; top: Tile | null }, prefix: string): Bar[] {
+  const { mine, actual: actualTile, top: topTile } = marks;
+  const sorted = [...candidates].sort((a, b) => b.probability - a.probability);
+  const list = mine === null || sorted.some((c) => c.tile === mine) ? sorted : [...sorted, { tile: mine, probability: 0, q: 0 }];
   const rows = list.filter((c, index) => index < 4 || c.tile === mine || c.tile === actualTile);
   return rows.map((c) => {
     const tags: BarMark[] = [];
     if (c.tile === mine) tags.push('自分');
     if (c.tile === actualTile) tags.push('実戦');
     if (c.tile === topTile) tags.push('AI');
-    return { key: `dahai:${c.tile}`, tags, kind: barKind(tags), tile: c.tile, option: null, probability: c.probability };
+    return { key: `${prefix}:${c.tile}`, tags, kind: barKind(tags), tile: c.tile, option: null, probability: c.probability };
   });
+}
+
+function discardBars(decision: Decision, choice: Extract<QuizChoice, { type: 'dahai' }>): Bar[] {
+  const { entry } = decision;
+  const actualTile = entry.actual.type === 'dahai' ? entry.actual.pai : null;
+  const topAction = entry.details[0]?.action;
+  const topTile = topAction?.type === 'dahai' ? topAction.pai : null;
+  return tileBars(discardCandidates(entry), { mine: choice.tile, actual: actualTile, top: topTile }, 'dahai');
+}
+
+/** 答えが指す牌（打牌の答えとリーチの宣言牌。ボタンの答えと、宣言牌の無いリーチは null）。 */
+function tileOf(choice: QuizChoice | null): Tile | null {
+  return choice !== null && (choice.type === 'dahai' || choice.type === 'riichi') ? choice.tile : null;
+}
+
+/** リーチの判断の答え合わせ（新しい形の答え。E-63）。 */
+function riichiReveal(decision: Decision, choice: Extract<QuizChoice, { type: 'dahai' | 'riichi' }>): RiichiReveal {
+  const { reach, dama } = riichiProbabilities(decision.entry);
+  const topSide = riichiTopSide(decision.entry);
+  const actual = actualChoice(decision);
+  const damaCandidates = discardCandidates(decision.entry);
+  const damaBars = tileBars(
+    damaCandidates,
+    { mine: choice.type === 'dahai' ? choice.tile : null, actual: actual.type === 'dahai' ? actual.tile : null, top: topSide === 'dama' ? (damaCandidates[0]?.tile ?? null) : null },
+    'dahai',
+  );
+  const declaration = riichiTileCandidates(decision, 'riichi');
+  const answeredRiichi = choice.type === 'riichi';
+  const actualRiichi = decision.entry.actual.type === 'reach';
+  let declarationBars: Bar[] | null = null;
+  let note: string | null = null;
+  if (declaration !== null) {
+    if (answeredRiichi || actualRiichi) {
+      declarationBars = tileBars(
+        declaration,
+        { mine: choice.type === 'riichi' ? choice.tile : null, actual: declaredTile(decision), top: topSide === 'riichi' ? (declaration[0]?.tile ?? null) : null },
+        'riichi',
+      );
+    }
+  } else if (answeredRiichi) {
+    note = actualRiichi ? NO_DECLARATION_SINGLE : NO_DECLARATION_NOT_RIICHI;
+  }
+  return {
+    reach,
+    dama,
+    line: `リーチ ${formatBarProbability(reach)}・ダマ ${formatBarProbability(dama)}`,
+    damaBars,
+    declarationBars,
+    note,
+  };
 }
 
 /** 打牌以外の判断の評価の行。`choice` は自分の答え（通して見る画面の、答える場面でない手番では無いので null）。 */
 function optionBars(decision: Decision, choice: QuizChoice | null): Bar[] {
   const options = [...answerOptions(decision)].sort((a, b) => b.probability - a.probability);
-  const actual = actualChoice(decision);
-  const top = topChoice(decision);
+  // リーチの判断のボタン（リーチ／しない）は、前の形の答えと通して見る画面の評価の行。実戦と1位もボタンの形で見る
+  const riichi = decision.kind === 'riichi';
+  const actual = riichi ? actualButtonChoice(decision) : actualChoice(decision);
+  const top = riichi ? topButtonChoice(decision) : topChoice(decision);
   const rows = options.filter(
     (o, index) =>
       index < 4 ||
@@ -240,22 +327,45 @@ function ukeireBox(decision: Decision, mineTile: Tile): UkeireBox | null {
   };
 }
 
-/** 答え合わせの内容。正解は、AI の1位と同じか、答えの確率が 1位の確率の半分以上（E-59）。 */
+/**
+ * 答え合わせの内容。正解は、打牌: AI の1位と同じか、答えの確率が 1位の確率の半分以上（E-59）、鳴き・カン・和了: 確率が最大のボタンだけ（E-62）、
+ * リーチ: リーチかダマかが確率の大きいほうで、切る牌がその側の候補の1位の半分以上（E-63）。
+ * 前の形（ボタン）で保存したリーチの答えは、前の決まり（E-59）と前の見た目（リーチ／しないの棒）で組み立てる。
+ */
 export function buildReveal(decision: Decision, choice: QuizChoice): RevealModel {
   const probability = choiceProbability(decision, choice);
-  const top = topChoice(decision);
+  const legacyRiichi = decision.kind === 'riichi' && choice.type === 'option';
+  const top = legacyRiichi ? topButtonChoice(decision) : topChoice(decision);
+  const rule: VerdictRule = decision.kind === 'discard' || legacyRiichi ? 'half' : decision.kind === 'riichi' ? 'riichi' : 'max';
   const verdict = {
     correct: isCorrectChoice(decision, choice),
+    rule,
     legacyCorrect: isCorrectByLegacyRule(probability),
     matchesTop: matchesTopChoice(decision, choice),
-    topProbability: topProbability(decision),
+    topProbability: legacyRiichi ? (topButton(decision)?.probability ?? 0) : topProbability(decision),
     topText: top === null ? null : choiceText(decision, top),
   };
+  if (decision.kind === 'riichi' && (choice.type === 'dahai' || choice.type === 'riichi')) {
+    const riichi = riichiReveal(decision, choice);
+    return {
+      probability,
+      ...verdict,
+      riichi,
+      bars: riichi.damaBars,
+      actualTile: tileOf(actualChoice(decision)),
+      topTile: tileOf(topChoice(decision)),
+      ukeire: null,
+      yaku: yakuBoxOf(decision, choice),
+      waits: waitBoxOf(decision, choice),
+      danger: dangerBoxOf(decision, choice),
+    };
+  }
   if (decision.kind === 'discard' && choice.type === 'dahai') {
     const topAction = decision.entry.details[0]?.action;
     return {
       probability,
       ...verdict,
+      riichi: null,
       bars: discardBars(decision, choice),
       actualTile: decision.entry.actual.type === 'dahai' ? decision.entry.actual.pai : null,
       topTile: topAction?.type === 'dahai' ? topAction.pai : null,
@@ -268,6 +378,7 @@ export function buildReveal(decision: Decision, choice: QuizChoice): RevealModel
   return {
     probability,
     ...verdict,
+    riichi: null,
     bars: optionBars(decision, choice),
     actualTile: null,
     topTile: null,

@@ -103,9 +103,9 @@ describe.skipIf(!process.env.YAKU_SAMPLES)('役の表示の見本（プロトタ
         });
         return [
           {
-            kind: choice.type === 'dahai' ? 'dahai' : (answerOptions(d).find((o) => o.id === choice.id)?.kind ?? 'option'),
+            kind: choice.type === 'dahai' ? 'dahai' : choice.type === 'riichi' ? 'riichi' : (answerOptions(d).find((o) => o.id === choice.id)?.kind ?? 'option'),
             label: choiceText(d, choice),
-            tile: choice.type === 'dahai' ? choice.tile : null,
+            tile: choice.type === 'dahai' || choice.type === 'riichi' ? choice.tile : null,
             tags,
             afterHand: sortTiles(concealed),
             afterMelds: made.shape.melds.map((m) => ({ type: m.type, first: m.first, open: m.open })),

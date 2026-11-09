@@ -1072,6 +1072,11 @@
   cursor: default;
 }
 
+/* リーチの宣言牌を選ぶ段で、宣言牌の候補に無い牌（選べない）。鳴かれた牌（.tile.called）と同じ薄さ */
+.tile-btn[data-off] {
+  opacity: 0.38;
+}
+
 /* 鳴きの選択肢で選んだ組み合わせに使う手牌 */
 .slot[data-use] > .tile {
   transform: translateY(-10px);
@@ -1636,12 +1641,14 @@
   border-color: var(--ink);
 }
 
-.q-choice[aria-checked="true"] .c-body {
+.q-choice[aria-checked="true"] .c-body,
+.q-choice[aria-pressed="true"] .c-body {
   background: var(--accent-fill);
   border-color: var(--accent);
 }
 
-.q-choice[aria-checked="true"] .c-body::before {
+.q-choice[aria-checked="true"] .c-body::before,
+.q-choice[aria-pressed="true"] .c-body::before {
   background: var(--accent);
   border-color: var(--accent);
 }

@@ -47,6 +47,8 @@ async function reveal(user: ReturnType<typeof renderQuiz>['user'], pick: () => H
 
 const tile = (name: string) => () => screen.getAllByRole('button', { name: `${name}を切る` })[0] as HTMLElement;
 const option = (id: string) => () => document.querySelector<HTMLElement>(`[data-option="${id}"]`) as HTMLElement;
+/** 手牌のいちばん左の牌（リーチの判断で、ダマの答えとして切る牌）。リーチの判断は、ボタンでなく手牌から答える（E-63）。 */
+const anyTile = () => screen.getAllByRole('button', { name: /を切る$/ })[0] as HTMLElement;
 
 const tabs = (): HTMLElement[] => screen.queryAllByRole('tab');
 const panel = (): HTMLElement => {
@@ -114,7 +116,7 @@ describe('U-34 タブは、その場面に関係があるときだけ出る（�
 
   it('リーチの判断の場面でも出る。鳴きの判断（スルーで聴牌のまま）でも出る', async () => {
     const riichi = renderQuiz(RIICHI);
-    await reveal(riichi.user, option('pass'));
+    await reveal(riichi.user, anyTile);
     // この場面は、リーチの人はいないが、副露の気配の 1 行の人がいるので、守備のタブも出る（R16-6。DangerTab.test.tsx）
     expect(tabs().map((t) => t.textContent)).toEqual(['受け入れ・役', '待ちと打点', '守備']);
     riichi.unmount();
@@ -270,7 +272,7 @@ describe('F14 タブ「待ちと打点」の表（ポンのあとの打牌。副
 describe('F14 リーチの判断（南4局 10巡目）: 聴牌になる切り方すべて。ダマとリーチ。多面張', () => {
   async function open() {
     const view = renderQuiz(RIICHI);
-    await reveal(view.user, option('pass'));
+    await reveal(view.user, anyTile);
     await view.user.click(screen.getByRole('tab', { name: '待ちと打点' }));
     return view;
   }
@@ -336,7 +338,7 @@ describe('F14 リーチの判断（南4局 10巡目）: 聴牌になる切り方
 
   it('ロンできない待ち（役が無い）には内訳が無い。ロンは「役なし（ロンできない）」', async () => {
     const { user } = renderQuiz({ report: 'fx5' as const, find: (d: Decision) => d.kyokuLabel === '南4局' && d.entryIndex === 5 });
-    await reveal(user, option('pass'));
+    await reveal(user, anyTile);
     await user.click(screen.getByRole('tab', { name: '待ちと打点' }));
     const rows = [...document.querySelectorAll<HTMLElement>('[data-ai="waits"] tbody tr')];
     expect(rows).toHaveLength(2);
