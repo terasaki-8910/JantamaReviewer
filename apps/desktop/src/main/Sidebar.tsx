@@ -178,8 +178,8 @@ interface SidebarProps extends HeaderToolsProps {
 
 /** この画面が、サイドバーのどの行き先に当たるか。 */
 function destinationOf(view: View): 'today' | 'review' | 'log' | 'week' | 'stats' | null {
-  if (view.kind === 'today' || view.kind === 'retry') return 'today';
-  if (view.kind === 'review') return 'review';
+  if (view.kind === 'today' || view.kind === 'retry' || view.kind === 'closeCalls') return 'today';
+  if (view.kind === 'review' || view.kind === 'reviewAhead') return 'review';
   if (view.kind === 'log') return 'log';
   if (view.kind === 'week') return 'week';
   if (view.kind === 'stats') return 'stats';

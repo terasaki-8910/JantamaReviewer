@@ -23,6 +23,7 @@ import { buildListRows, neighborAfterDelete } from './sessionRows';
 import { SessionPage } from './SessionPage';
 import { SettingsPage } from './SettingsPage';
 import { Sidebar, TopBar } from './Sidebar';
+import { CloseCallsPage } from './study/CloseCallsPage';
 import { QuizPage } from './study/QuizPage';
 import { RetryPage } from './study/RetryFlow';
 import { ReviewPage } from './study/ReviewPage';
@@ -322,6 +323,8 @@ function Shell({ solvedProblems, recordsNotice, startOnSettings, onRecordsReplac
   const openFromList = useCallback((sessionId: string) => push(sessionView(sessionId)), [push]);
   const openToday = useCallback(() => push({ kind: 'today' }), [push]);
   const openReview = useCallback(() => push({ kind: 'review' }), [push]);
+  const openReviewAhead = useCallback(() => push({ kind: 'reviewAhead' }), [push]);
+  const openCloseCalls = useCallback(() => push({ kind: 'closeCalls' }), [push]);
   const openRetry = useCallback(() => push({ kind: 'retry' }), [push]);
   const openLog = useCallback(() => push({ kind: 'log' }), [push]);
   const openWeek = useCallback(() => push({ kind: 'week' }), [push]);
@@ -329,6 +332,8 @@ function Shell({ solvedProblems, recordsNotice, startOnSettings, onRecordsReplac
   // ログの行: 保存した答えで開く（答えの種類は、最後の答えのもの）
   const openLogged = useCallback((sessionId: string, key: string, mode: AnswerMode) => push(quizView(sessionId, key, mode)), [push]);
   const openProblem = useCallback((sessionId: string, key: string) => push(quizView(sessionId, key)), [push]);
+  // 試しのモード「僅差の局面だけを解く」の一覧から開く問題（答えたあとは、その一覧の次の問題へ進む）
+  const openCloseProblem = useCallback((sessionId: string, key: string) => push(quizView(sessionId, key, 'quiz', 'close')), [push]);
   // 半荘を通して見る画面。`key` は、開く判断の鍵（迷いのカードの「この局面を解く」）。無ければ半荘の頭から
   const openReplay = useCallback((sessionId: string, key?: string) => push(replayView(sessionId, key)), [push]);
   // 読みのモデルが入っていないときの案内（F23）: 設定を開いて、「解析のモデル」の欄へ移る（設定が描かれてから移るので、見出しを探して待つ）
@@ -553,8 +558,12 @@ function Shell({ solvedProblems, recordsNotice, startOnSettings, onRecordsReplac
             />
           )}
           {view.kind === 'import' && <ImportPage flow={flow} onOpenSession={openSession} />}
-          {view.kind === 'today' && <TodayPage onOpen={openProblem} onRetry={openRetry} />}
+          {view.kind === 'today' && (
+            <TodayPage onOpen={openProblem} onRetry={openRetry} onReviewAhead={openReviewAhead} onCloseCalls={openCloseCalls} />
+          )}
+          {view.kind === 'closeCalls' && <CloseCallsPage onOpen={openCloseProblem} onToday={openToday} />}
           {view.kind === 'review' && <ReviewPage />}
+          {view.kind === 'reviewAhead' && <ReviewPage ahead />}
           {view.kind === 'retry' && <RetryPage onDone={openToday} />}
           {view.kind === 'log' && <LogPage state={log} onOpen={openLogged} />}
           {view.kind === 'week' && <WeekPage sessions={sessions ?? NO_SESSIONS} summaries={summaries} />}
@@ -565,8 +574,9 @@ function Shell({ solvedProblems, recordsNotice, startOnSettings, onRecordsReplac
               sessionId={view.sessionId}
               decisionKey={view.key}
               mode={view.mode}
-              onOpen={openProblem}
-              onToday={openToday}
+              from={view.from}
+              onOpen={view.from === 'close' ? openCloseProblem : openProblem}
+              onToday={view.from === 'close' ? openCloseCalls : openToday}
               onReview={openReview}
               onRetry={openRetry}
             />

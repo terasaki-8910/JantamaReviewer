@@ -4,6 +4,8 @@
  * 答え合わせで、正解か不正解かと、次の解き直しの日・間隔の変わり方を出す。
  * 答えると期限が先へ延びて、その問題は期限の一覧から外れるので、始めたときの並びで最後まで進む。
  * 不正解だった問題は、最後の問題の次に、もう一度解く（U-55）。
+ * 「解き直しを先に解く」（`ahead`。U-62）は、期限が明日以降の解き直しを、期限の近い順に同じ形で解く。答えは普通の解き直しの答えとして記録し、
+ * 次の予定は今日から数える。
  */
 import { problemId } from '@jantama/engine';
 import { useState } from 'react';
@@ -15,8 +17,10 @@ import { StudyNotice } from './StudyNotice';
 import { useStudy } from './StudyProvider';
 import type { DueEntry } from './studyModel';
 
-/** `due` は、解き直しを開いたときの、今日が期限の問題。開いたときの並びで、最後まで進む（答えると、一覧から外れるため）。 */
-function ReviewFlow({ due }: { due: readonly DueEntry[] }) {
+/**
+ * `due` は、解き直しを開いたときの、今日が期限の問題（`ahead` なら、先に解く問題）。開いたときの並びで、最後まで進む（答えると、一覧から外れるため）。
+ */
+function ReviewFlow({ due, ahead }: { due: readonly DueEntry[]; ahead: boolean }) {
   const study = useStudy();
   const [queue] = useState(due);
   const [index, setIndex] = useState(0);
@@ -35,7 +39,7 @@ function ReviewFlow({ due }: { due: readonly DueEntry[] }) {
     const { nextDue } = study.model;
     return (
       <StudyNotice title="解き直し">
-        今日が期限の解き直しはありません。
+        {ahead ? '先に解ける解き直しはありません。' : '今日が期限の解き直しはありません。'}
         {nextDue !== null && `次の解き直しは、${formatMonthDay(nextDue)}です。`}
       </StudyNotice>
     );
@@ -53,7 +57,7 @@ function ReviewFlow({ due }: { due: readonly DueEntry[] }) {
     const { nextDue } = study.model;
     return (
       <StudyNotice title="解き直し">
-        今日の解き直しは、終わりました（{queue.length}問のうち、正解 {correct}問）。
+        {ahead ? '先に解く解き直しは' : '今日の解き直しは'}、終わりました（{queue.length}問のうち、正解 {correct}問）。
         {nextDue !== null && `次の解き直しは、${formatMonthDay(nextDue)}です。`}
       </StudyNotice>
     );
@@ -66,7 +70,8 @@ function ReviewFlow({ due }: { due: readonly DueEntry[] }) {
       mode="review"
       kicker={
         <p className="kicker">
-          解き直し<span aria-hidden="true"> · </span>今日の期限 <b>{queue.length}</b>問
+          解き直し<span aria-hidden="true"> · </span>
+          {ahead ? '先に解く' : '今日の期限'} <b>{queue.length}</b>問
         </p>
       }
       progress={{ current: index + 1, total: queue.length }}
@@ -85,7 +90,7 @@ function ReviewFlow({ due }: { due: readonly DueEntry[] }) {
   );
 }
 
-export function ReviewPage() {
+export function ReviewPage({ ahead = false }: { ahead?: boolean }) {
   const study = useStudy();
   if (!study.ready) {
     return study.error === null ? (
@@ -96,5 +101,5 @@ export function ReviewPage() {
       </StudyNotice>
     );
   }
-  return <ReviewFlow due={study.model.due} />;
+  return <ReviewFlow due={ahead ? study.model.ahead : study.model.due} ahead={ahead} />;
 }

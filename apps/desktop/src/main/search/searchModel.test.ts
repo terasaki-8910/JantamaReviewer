@@ -43,6 +43,10 @@ function build(options: { answers?: AnswerRow[]; ready?: boolean; seeds?: readon
 }
 
 const { model: MODEL } = build();
+/** 同じ固定データの問題（今日の出題と同じ `listProblems`）。僅差の局面の問題（F25）を数えるのに使う。 */
+const FIXTURE = searchFixture();
+const closeOf = (id: string) => FIXTURE.problems.filter((p) => p.sessionId === id && p.kind === 'close').length;
+const closeKeys = new Set(FIXTURE.problems.filter((p) => p.kind === 'close').map((p) => `${p.sessionId}/${p.key}`));
 
 const search = (patch: Partial<SearchState> = {}, model: SearchModel = MODEL) =>
   runSearch(model, { ...FRESH_SEARCH, ...patch }, NOW);
@@ -51,15 +55,17 @@ const gameIds = (patch: Partial<SearchState> = {}, model: SearchModel = MODEL) =
 const problemsOf = (patch: Partial<SearchState> = {}, model: SearchModel = MODEL) => search(patch, model).problems;
 
 describe('U-22: 検索の元になる値', () => {
-  it('半荘は一覧の行と同じ数、問題は今日の出題と同じ一覧（悪手 + 迷いに結びついた判断）。取り込み前の半荘には、問題が無い', () => {
+  it('半荘は一覧の行と同じ数、問題は今日の出題と同じ一覧（悪手 + 迷いに結びついた判断 + 僅差の局面）。取り込み前の半荘には、問題が無い', () => {
     expect(MODEL.games.map((g) => g.id)).toEqual(['g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7']);
     const perGame = (id: string) => MODEL.problems.filter((p) => p.sessionId === id).length;
-    // 取り込み済みの半荘ごとの問題の数: 悪手（FX-1 の件数は ACCEPTANCE の固定データ）と、迷いに結びついた判断の数だけ増える
-    expect(perGame('g2')).toBe(19);
-    expect(perGame('g3')).toBe(15);
-    expect(perGame('g6')).toBe(22);
+    // 取り込み済みの半荘ごとの問題の数: 悪手（FX-1 の件数は ACCEPTANCE の固定データ）と、迷いに結びついた判断の数だけ増え、
+    // 実戦が AI の1位だった僅差の局面（E-64）の問題が加わる
+    expect(closeKeys.size).toBeGreaterThan(0);
+    expect(perGame('g2')).toBe(19 + closeOf('g2'));
+    expect(perGame('g3')).toBe(15 + closeOf('g3'));
+    expect(perGame('g6')).toBe(22 + closeOf('g6'));
     expect(perGame('g7')).toBe(0);
-    expect(MODEL.problems.every((p) => p.markNumber !== null || p.probability < THRESHOLD)).toBe(true);
+    expect(MODEL.problems.every((p) => p.markNumber !== null || p.probability < THRESHOLD || closeKeys.has(`${p.sessionId}/${p.key}`))).toBe(true);
     expect(MODEL.games.find((g) => g.id === 'g1')?.problemCount).toBe(perGame('g1'));
     expect(MODEL.games.find((g) => g.id === 'g7')?.problemCount).toBe(0);
   });
@@ -99,8 +105,8 @@ describe('U-22: 検索の元になる値', () => {
     const { model } = build({ answers });
     const answered = model.problems.find((p) => p.sessionId === 'g2' && p.key === target?.key);
     expect(answered).toMatchObject({ answered: true, principle: '受け入れを数えてから切る' });
-    expect(model.games.find((g) => g.id === 'g2')?.unanswered).toBe(18);
-    expect(model.games.find((g) => g.id === 'g3')?.unanswered).toBe(15);
+    expect(model.games.find((g) => g.id === 'g2')?.unanswered).toBe(19 + closeOf('g2') - 1);
+    expect(model.games.find((g) => g.id === 'g3')?.unanswered).toBe(15 + closeOf('g3'));
   });
 
   it('問題を読み終えるまでは、問題が空で、半荘の問題の数は null（0 と出さない）', () => {

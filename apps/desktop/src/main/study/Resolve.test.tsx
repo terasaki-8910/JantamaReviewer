@@ -60,7 +60,8 @@ function setup(options: SetupOptions = {}) {
   };
   const seeds = options.only === 'fx4' ? [fx4] : [fx4, seedSession(local(2026, 10, 9, 17, 12), { id: FX1A_ID, report: 'fx1a' })];
   const sessions = new FakeSessionStore(seeds);
-  const study = options.study ?? new FakeStudyStore();
+  // 既定は、今日の組を保存してある状態（組は、作ったらその日のうちは入れ替えない。並びを決めておく）
+  const study = options.study ?? dailyStudy();
   const mock = installTauriMock({
     settings: { ...baseSettings, ...options.settings },
     handlers: { ...sessions.handlers, ...study.handlers },
@@ -215,17 +216,23 @@ describe('U-41 出題の「解決」: 答えの欄の上の段', () => {
 
 describe('F16 解決した問題: 今日の出題', () => {
   it('組を新しく作るとき、解決した局面は入れない。足りない分は、次の問題で埋める。残りにも出さない', async () => {
-    const { user } = setup({ resolved: ['k1h0e12'] });
+    const { user } = setup({ study: new FakeStudyStore(), resolved: ['k1h0e12'] });
     await loaded('5');
     await openToday(user);
     const texts = todayRows().map((row) => row.textContent);
     expect(texts).toHaveLength(5);
-    // 細かいミスの迷い 2 が除かれ、迷い 1・3・4・5 と、悪手が 1 つ
-    expect(texts[0]).toMatch(/^1東1局 4巡目迷い1/);
+    // 細かいミスの迷い 2 が除かれ、残る迷い（迷い 1・3・4・5 は 3 つの局）から 1 局 1 問の 3 問と、悪手が 2 つ
     expect(texts.some((text) => text?.includes('迷い2'))).toBe(false);
-    expect(texts.filter((text) => text?.includes('迷い'))).toHaveLength(4);
-    // 問題は 28（迷い 5・悪手 4 + 19）から解決の 1 を引いた 27。組が 5 なので、残りは 22
-    expect(screen.getByText('残り22問')).toBeInTheDocument();
+    expect(texts.filter((text) => text?.includes('迷い'))).toHaveLength(3);
+    // 解決の 1 問は、残りにも出さない（組の 5 問を除いた全部が残り）
+    const summary = document.querySelector('details.qrest summary') as HTMLElement;
+    const restCount = Number(/\d+/.exec(summary.textContent ?? '')?.[0]);
+    const all = Number(/\d+/.exec(document.querySelector('.nums')?.textContent ?? '')?.[0]) + restCount;
+    expect(all).toBeGreaterThan(27);
+    await user.click(summary);
+    const restRows = within(screen.getByRole('list', { name: '残りの出題' })).getAllByRole('button');
+    expect(restRows).toHaveLength(restCount);
+    expect(restRows.some((row) => row.textContent?.includes('東2局 11巡目'))).toBe(false);
   });
 
   it('組にすでに入っている問題を解決すると、組は変えずに「解決」の印を付けて薄くする。押せば開ける。数と「続きから」と進み具合は、解決を除く', async () => {

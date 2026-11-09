@@ -4,23 +4,30 @@
  * 結びつけが決まっていない迷いがあれば、その数と、半荘のページで決めると入ることを出す。
  * 解決した問題（F16）は、「解決」の札を付けて薄くする（押せば開ける）。「続きから」と、サイドバーの数には数えない。
  * 答えるまで、AI の情報は何も出さない（並べ替えの確率も、ここには出さない。U-1）。
+ *
+ * 今日の組を全部答えたら（解決したものを除く）、「もう N 問」（組の後ろに同じ選び方の問題を足して保存する）と、
+ * 「解き直しを先に解く（N問）」（期限が明日以降の解き直し）を出す（U-62）。数が 0 のボタンは出さない。
+ * 一覧の下には、試しのモード「僅差の局面だけを解く（試し）」への小さなボタン（U-63）。
  */
 import { shantenTag, type Problem } from '@jantama/engine';
-import type { CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
 import { Icon } from '../Icon';
 import { formatSessionShort } from '../format';
-import { KIND_NAME, formatMonthDayOfMs } from './labels';
+import { KIND_NAME } from './labels';
 import { retryLabel } from './RetryFlow';
 import { StudyNotice } from './StudyNotice';
 import { useStudy } from './StudyProvider';
-import type { TodayItem } from './studyModel';
 
 interface TodayPageProps {
   /** 問題を開く（半荘の名前と判断の鍵）。 */
   onOpen: (sessionId: string, key: string) => void;
   /** もう一度の画面を開く（U-55）。 */
   onRetry: () => void;
+  /** 「解き直しを先に解く」を開く（U-62）。 */
+  onReviewAhead: () => void;
+  /** 試しのモード「僅差の局面だけを解く」の一覧を開く（U-63）。 */
+  onCloseCalls: () => void;
 }
 
 interface RowProps {
@@ -33,7 +40,8 @@ interface RowProps {
   onOpen: TodayPageProps['onOpen'];
 }
 
-function ProblemRow({ n, problem, answered, resolved, next, onOpen }: RowProps) {
+/** 一覧の 1 行（今日の出題と、試しのモードの一覧が使う）。 */
+export function ProblemRow({ n, problem, answered, resolved, next, onOpen }: RowProps) {
   const { decision } = problem;
   return (
     <li>
@@ -76,19 +84,39 @@ function ProblemRow({ n, problem, answered, resolved, next, onOpen }: RowProps) 
   );
 }
 
-/** 組の説明の 1 行（どの半荘から何問か）。 */
-function ruleLine(items: readonly TodayItem[], sessionCount: number): string {
-  const days = new Set(items.map((item) => formatMonthDayOfMs(item.problem.startedMs)));
-  const [day] = [...days];
-  const where =
-    days.size === 1 && day !== undefined
-      ? `${day}の${sessionCount === 1 ? '' : `${sessionCount}つの`}半荘`
-      : `${sessionCount}つの半荘`;
-  return `${where}から${items.length}問。細かいミス（迷ったうえで実戦が AI の1位と違った局面）を先に、次にほかの迷い、最後に悪手を実戦の確率が低い順で入れています。1日に出す数は設定で変えられます。`;
+/** 組の説明の 1 行（段の順・ランダム・同じ局は続けない）。僅差の局面の問題が無いときは、僅差の局面に触れない。 */
+export function ruleLine(hasCloseCalls: boolean): string {
+  const order = hasCloseCalls ? '迷いを先に、次に悪手、最後に僅差の局面を、' : '迷いを先に、次に悪手を、';
+  return `${order}それぞれランダムに選んでいます。同じ局の問題は続けて出しません。1日に出す数は設定で変えられます。`;
 }
 
-export function TodayPage({ onOpen, onRetry }: TodayPageProps) {
+/** 試しのモードへの小さなボタン（一覧の下）。 */
+function CloseCallsLink({ onCloseCalls }: { onCloseCalls: () => void }) {
+  return (
+    <div className="q-tools">
+      <button type="button" className="btn sm" onClick={onCloseCalls}>
+        僅差の局面だけを解く（試し）
+      </button>
+    </div>
+  );
+}
+
+export function TodayPage({ onOpen, onRetry, onReviewAhead, onCloseCalls }: TodayPageProps) {
   const study = useStudy();
+  // 「もう N 問」を押したあと、増えた組の続きのボタンへキーボードの位置を移す（押したボタンは、組が増えると別のボタンに替わる）
+  const continueRef = useRef<HTMLButtonElement>(null);
+  const [moreBusy, setMoreBusy] = useState(false);
+  const [moreError, setMoreError] = useState<string | null>(null);
+  const [focusContinue, setFocusContinue] = useState(false);
+  const itemCount = study.model.today.items.length;
+  useEffect(() => {
+    if (!focusContinue) return;
+    const button = continueRef.current;
+    if (button === null) return;
+    button.focus();
+    setFocusContinue(false);
+  }, [focusContinue, itemCount]);
+
   if (!study.ready) {
     return study.error === null ? (
       <StudyNotice title="今日の出題">読み込み中です。</StudyNotice>
@@ -99,13 +127,20 @@ export function TodayPage({ onOpen, onRetry }: TodayPageProps) {
     );
   }
   const { today } = study.model;
-  const { items, answered, resolvedOnly, rest, undecidedMarks } = today;
+  const { items, answered, resolvedOnly, rest, undecidedMarks, moreCount } = today;
+  // 出せる僅差の局面が無いときは、試しのモードのボタンを出さない（操作する相手の無い部品を残さない）
+  const closeAvailable = study.closeCalls.items.length > 0 || study.closeCalls.remaining > 0;
   if (items.length === 0 && rest.length === 0) {
     return (
       <>
         <StudyNotice title="今日の出題">
           出す問題がありません。検討結果を取り込んだ半荘に、AIとの差が大きい局面や、迷いに結びついた局面があると、ここに出ます。
         </StudyNotice>
+        {closeAvailable && (
+          <div className="page">
+            <CloseCallsLink onCloseCalls={onCloseCalls} />
+          </div>
+        )}
         {undecidedMarks > 0 && <UndecidedNote count={undecidedMarks} />}
       </>
     );
@@ -114,6 +149,26 @@ export function TodayPage({ onOpen, onRetry }: TodayPageProps) {
   const firstUnanswered = items.findIndex((item) => item.answer === null && !item.resolved);
   const total = items.length - resolvedOnly;
   const retries = study.retryQueue.length;
+  // 組を全部答えたあとの 2 つ（数が 0 のものは出さない。U-62）
+  const allDone = firstUnanswered < 0;
+  const aheadCount = study.model.ahead.length;
+  const showMore = allDone && moreCount > 0;
+  const showAhead = allDone && aheadCount > 0;
+  // 主なボタンは 1 つだけ: 続きから → もう N 問 → もう一度解く の順に、あるものの先頭
+  const retryIsPrimary = allDone && !showMore;
+  const retryButton = retries > 0 && (
+    <button type="button" className={retryIsPrimary ? 'btn primary lg' : 'btn lg'} onClick={onRetry}>
+      {retryLabel(retries)}
+    </button>
+  );
+  const pressMore = async () => {
+    setMoreBusy(true);
+    setMoreError(null);
+    const failure = await study.appendMore();
+    setMoreBusy(false);
+    if (failure === null) setFocusContinue(true);
+    else setMoreError(failure);
+  };
   return (
     <>
       <header className="head qhead">
@@ -138,6 +193,7 @@ export function TodayPage({ onOpen, onRetry }: TodayPageProps) {
             <button
               type="button"
               className="btn primary lg"
+              ref={continueRef}
               onClick={() => {
                 const item = items[firstUnanswered];
                 if (item !== undefined) onOpen(item.problem.sessionId, item.problem.key);
@@ -146,14 +202,27 @@ export function TodayPage({ onOpen, onRetry }: TodayPageProps) {
               {answered > 0 ? `続きから（${firstUnanswered + 1}問目）` : '出題を始める'}
             </button>
           )}
-          {retries > 0 && (
-            <button type="button" className={firstUnanswered >= 0 ? 'btn lg' : 'btn primary lg'} onClick={onRetry}>
-              {retryLabel(retries)}
+          {showMore && (
+            <button type="button" className="btn primary lg" disabled={moreBusy} onClick={() => void pressMore()}>
+              もう {moreCount}問
             </button>
           )}
+          {retryIsPrimary && retryButton}
+          {showAhead && (
+            <button type="button" className="btn lg" onClick={onReviewAhead}>
+              解き直しを先に解く（{aheadCount}問）
+            </button>
+          )}
+          {!retryIsPrimary && retryButton}
         </div>
+        {moreError !== null && (
+          <p className="q-note" role="alert">
+            <Icon name="info" />
+            <span>{moreError}</span>
+          </p>
+        )}
         {/* 一覧と説明は、組に問題があるかぎり出す（全部を答えないまま解決しても、「解決」の札を付けた行を残し、開いて解決を切れるように） */}
-        {items.length > 0 && <p className="q-rule">{ruleLine(items, today.sessionCount)}</p>}
+        {items.length > 0 && <p className="q-rule">{ruleLine(study.model.problems.some((problem) => problem.kind === 'close'))}</p>}
         {items.length > 0 && (
           <ol className="qlist" aria-label="今日の出題">
             {items.map((item, index) => (
@@ -190,6 +259,7 @@ export function TodayPage({ onOpen, onRetry }: TodayPageProps) {
             </ol>
           </details>
         )}
+        {closeAvailable && <CloseCallsLink onCloseCalls={onCloseCalls} />}
         {undecidedMarks > 0 && <UndecidedNote count={undecidedMarks} />}
       </div>
     </>

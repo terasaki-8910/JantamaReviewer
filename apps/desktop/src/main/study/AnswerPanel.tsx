@@ -35,6 +35,7 @@ import { Tile } from './Tile';
 import { tileName } from './tiles';
 import { AnswerBar, type ResolveControl } from './AnswerBar';
 import { AnswerTabs, type TabSpec } from './AnswerTabs';
+import { CloseCallNote } from './CloseCallNote';
 import { DEFAULT_TAB_LABEL, visibleRevealTabs } from './revealTabs';
 import { UkeireSection } from './UkeireSection';
 import { YakuSection } from './YakuSection';
@@ -456,6 +457,7 @@ function Reveal({ decision, quiz, model, row, dora, nextLabel, onNext, focusOnMo
         {above}
         <div className="only-revealed q-review" id="review">
       <Verdict decision={decision} quiz={quiz} model={model} />
+      <CloseCallNote decision={decision} />
       <div className="q-sec">
         <h2 className="sec-title sr-only" id="reveal-h" tabIndex={-1} ref={headingRef}>
           自分の答え

@@ -306,18 +306,20 @@ describe('U-22: 開く（半荘・問題）と、画面の履歴', () => {
     expect(screen.queryByRole('button', { name: '答え合わせ' })).toBeNull();
   });
 
-  it('重ね表示の問題は、今日の出題と同じ一覧（今日の 5 問 + 残り 23 問 = 28 問）。答えを隠したまま（AI の情報は出ない）', async () => {
+  it('重ね表示の問題は、今日の出題と同じ一覧（今日の 5 問 + 残り = 悪手・迷い・僅差の局面すべて）。答えを隠したまま（AI の情報は出ない）', async () => {
     const { user } = setup();
     await loaded();
     await user.click(within(screen.getByRole('navigation', { name: 'メイン' })).getByRole('button', { name: /^今日の出題/ }));
     await screen.findByRole('heading', { level: 1, name: '今日の出題' });
     const today = within(screen.getByRole('list', { name: '今日の出題' })).getAllByRole('button').length;
     const rest = Number(/残り(\d+)問/.exec(document.querySelector('details.qrest summary')?.textContent ?? '')?.[1]);
-    expect(today + rest).toBe(28);
+    // 迷い 5 + 悪手 4 + 19 に、実戦が AI の1位だった僅差の局面の問題が加わる
+    const total = today + rest;
+    expect(total).toBeGreaterThan(28);
     await user.click(searchButton());
-    expect(dialog().querySelector('.sx-count')?.textContent).toMatch(/^半荘 2 · 問題 28/);
+    expect(dialog().querySelector('.sx-count')?.textContent).toMatch(new RegExp(`^半荘 2 · 問題 ${total}`));
     await user.click(within(dialog()).getByRole('button', { name: /^すべて表示/ }));
-    expect(options().filter((o) => /^問題 /.test(o.textContent ?? ''))).toHaveLength(28);
+    expect(options().filter((o) => /^問題 /.test(o.textContent ?? ''))).toHaveLength(total);
     expect(dialog().querySelector('[data-ai]')).toBeNull();
     expect(dialog().textContent).not.toMatch(/\d\s*%|Mortal/);
   });

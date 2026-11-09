@@ -415,16 +415,17 @@ export function tauriMockScript(scenario: Scenario): string {
         if (dailySets[args.date] === undefined) dailySets[args.date] = args.items;
         return JSON.parse(JSON.stringify(dailySets[args.date]));
       case 'append_daily_set': {
-        // その日の組の後ろに足す（すでにある問題は足さない）。study.sqlite の daily_sets の偽物
-        const current = (dailySets[args.date] ?? []) as Array<{ session_id: string; decision_key: string }>;
-        const known = new Set(current.map((item) => `${item.session_id}/${item.decision_key}`));
-        const added = (args.items as typeof current).filter((item) => {
-          const id = `${item.session_id}/${item.decision_key}`;
-          if (known.has(id)) return false;
-          known.add(id);
+        // その日の組の後ろに足す（すでにある問題は足さない）。study.sqlite の daily_sets の偽物。この文字列（テンプレート）の中なので、古い書き方で書く
+        var current = dailySets[args.date] || [];
+        var known = {};
+        current.forEach(function (item) { known[item.session_id + '/' + item.decision_key] = true; });
+        var added = args.items.filter(function (item) {
+          var id = item.session_id + '/' + item.decision_key;
+          if (known[id]) return false;
+          known[id] = true;
           return true;
         });
-        dailySets[args.date] = [...current, ...added];
+        dailySets[args.date] = current.concat(added);
         return JSON.parse(JSON.stringify(dailySets[args.date]));
       }
       case 'list_weeks':
