@@ -20,6 +20,8 @@
  *   2向聴からの先: `followAfterTwoShanten`（E-23）
  * - 出題: 問題の一覧 `listProblems`・今日の出題の組 `buildDailySet`・「残り」`restOfProblems`・解き直しの期限 `dueAnswers`（E-24・E-25）、
  *   答えのボタンと AI の候補への当てはめ `answerOptions` / `choiceProbability`（打牌以外の答えは、雀魂と同じ並びのボタン）
+ *   正解の決まり `isCorrectChoice`（打牌は1位か1位の半分以上〔E-59〕、鳴き・カン・和了は確率が最大のボタンだけ〔E-62〕、リーチはリーチかダマかが確率の大きいほうで、
+ *   切る牌がその側の候補の1位の半分以上〔E-63。ダマの打牌の答え `dahai` かリーチの宣言 `riichi`。宣言牌の局面は `Decision.declaration`〕）
  * - 半荘を通して見る画面（F12）: 時間軸 `buildReplayTimeline`（局ごとの手の列。手のあとの盤面は `replayFrames` の盤面そのもの。
  *   自分の判断は、ちょうど 1 つの手に属する。局の結果 `kyokuEndOf`。行き先は `nextTurnStep` / `prevTurnStep` / `nextKyokuStep` /
  *   `prevKyokuStep` / `decisionSteps` と `nextStepIn` / `prevStepIn`）、場面 `listReplayScenes`（迷いと不一致。E-26 の

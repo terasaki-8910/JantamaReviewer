@@ -693,6 +693,11 @@ describe('U-61 リーチの出題（E-63）: 手牌を押してダマ、「リ�
     expect(probe.recorded[0]?.interval_days).toBe(1);
     // 答えの牌に、自分の印
     expect(screen.getByRole('button', { name: /^八萬.*（自分・実戦・AI）$/ })).toBeDisabled();
+    // 役の欄: 自分（リーチ・打8m）が、行動の見出しに「リーチ」と牌で出る。ダマの行動は「打」と牌だけ
+    await user.click(within(document.querySelector('[data-ai="yaku-box"]') as HTMLElement).getByRole('button', { name: '役' }));
+    const heads = [...document.querySelectorAll('[data-ai="yaku-box"] .yk-dis')].map((el) => el.textContent);
+    expect(heads).toEqual(['リーチ打']);
+    expect(document.querySelector('[data-ai="yaku-box"] .yk-dis img')?.getAttribute('alt')).toBe(tileName('8m'));
   });
 
   it('宣言牌の局面の候補の 2 位（5m 15.1%）は、1位の半分に届かないので不正解（リーチの側は合っている）', async () => {

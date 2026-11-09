@@ -407,7 +407,8 @@ const STATES: StateDef[] = [
     scenario: { dueKeys: [WAIT_RIICHI_KEY], dueSession: FX1A_ID },
     run: async (page) => {
       await openReview(page);
-      await answerWith(page, () => page.locator('[data-option="pass"]').click());
+      // リーチの判断は、手牌を押してダマで切る答え（「リーチ」を押すと宣言牌を選ぶ段。E-63）
+      await answerWith(page, () => page.locator('.hand .tile-btn').first().click());
       await selectWaitsTab(page);
     },
   },
