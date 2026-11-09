@@ -137,6 +137,12 @@ export function SessionPage({
     () => (report === null || ready === null ? null : buildHandTable({ report, summary: ready, session })),
     [report, ready, session],
   );
+  // 局の評価の表の局の名前から、通して見る画面のその局の最初の自分の判断へ飛ぶ（U-67）。局の添字 → 最初の判断の鍵
+  const firstKeyOfKyoku = useMemo(() => {
+    const keys = new Map<number, string>();
+    for (const decision of decisions) if (!keys.has(decision.kyokuPosition)) keys.set(decision.kyokuPosition, decision.key);
+    return keys;
+  }, [decisions]);
   // 局の評価の表の「迷い」の列の札（迷いのカードと同じ結びつけから。U-27）
   const chips = useMemo(() => (resolved === null ? undefined : chipsByKyoku(resolved)), [resolved]);
   // 局の評価の表の行を開いたときの、向聴数の推移（U-36）: 迷いごとの、結びつけた判断の鍵（迷いの番号は、並びの位置 + 1）
@@ -352,6 +358,8 @@ export function SessionPage({
                 report={report ?? undefined}
                 detailBelow={myTrackBelow}
                 showSelf={!doubtOnly}
+                onOpenKyoku={replayable ? (row) => onOpenReplay?.(session.id, firstKeyOfKyoku.get(row.position)) : undefined}
+                canOpenKyoku={(row) => firstKeyOfKyoku.has(row.position)}
               />
             </section>
           ) : readingReport ? (

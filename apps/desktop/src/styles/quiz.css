@@ -213,6 +213,12 @@
   isolation: isolate;
   flex: none;
   width: var(--tw, 26px);
+
+  /*
+    高さは幅から決める（aspect-ratio だけに任せない）。Mac の WebKit では、高さが auto のままだと、中の画像の height: 100% が
+    画像の元の大きさで数えられ、flex の行で引き伸ばされて、牌が縦に長い箱になった（局の評価の表の結果の手。U-67）。
+  */
+  height: calc(var(--tw, 26px) * 4 / 3);
   aspect-ratio: 3 / 4;
   background: url("/tiles/Front.svg") center / 100% 100% no-repeat;
   border-radius: 10% / 7.5%;

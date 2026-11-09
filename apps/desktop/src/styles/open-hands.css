@@ -70,6 +70,7 @@
 .oh-tiles {
   display: inline-flex;
   flex-wrap: wrap;
+  align-items: flex-end;
   gap: 1px;
 }
 
