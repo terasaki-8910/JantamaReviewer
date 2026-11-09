@@ -141,7 +141,6 @@ export function HandTable({
               const detailId = `${baseId}-detail-${row.position}`;
               return (
                 <Fragment key={row.key}>
-                  {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- 行を押すのはマウスの近道。キーボードでは、行の頭の矢印のボタンで同じことができる */}
                   <tr
                     className={report === undefined ? undefined : 'hx-row'}
                     onClick={report === undefined ? undefined : (event) => onRowClick(event, row.position)}

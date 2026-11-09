@@ -710,7 +710,7 @@ describe('U-36 向聴数の推移（実ブラウザ。局の評価の行を開�
       expect(names.findIndex((entry) => /符の内訳/.test(entry))).toBeLessThan(at('向聴数の推移の説明'));
       // 表で見るを閉じたまま、次の行（東3局）の操作へ進む
       await page.keyboard.press('Tab');
-      expect(await page.evaluate(() => (document.activeElement as HTMLElement).textContent ?? '')).toBe('東3局');
+      expect(await page.evaluate(() => (document.activeElement as HTMLElement).getAttribute('aria-label') ?? '')).toBe('東3局の結果の手');
     } finally {
       await context.close();
     }
