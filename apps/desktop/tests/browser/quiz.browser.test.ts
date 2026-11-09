@@ -41,6 +41,7 @@ import {
   type Scenario,
 } from './harness';
 import { expectBoardContrast, expectNoHorizontalScroll, expectSameTable, expectWallFits, measureBoard } from './board-checks';
+import { expectFits, measureFit } from './table-fit';
 import { faceColor, multiply, patternColors } from './tile-colors';
 
 const SCHEMES = ['light', 'dark'] as const;
@@ -2397,3 +2398,88 @@ describe('U-45: 迷いのスクショの欄（出題。実ブラウザ）', () =
   });
 });
 
+
+describe('U-65: 卓の大きさ（出題と解き直し。実ブラウザ。通して見る画面は replay.browser.test.ts）', () => {
+  for (const [width, height] of [
+    [1280, 800],
+    [1366, 768],
+    [1440, 900],
+    [1282, 874],
+  ] as const) {
+    it(`${width}×${height}: 文書がスクロールせず、手牌の帯の下端から作業の面の下端までの空きが 24px 以下（牌が上限・幅いっぱいのときを除く）。卓は置く場所の高さを使い切り、手牌に重ならない。答える前後で卓は動かない`, { timeout: 180_000 }, async () => {
+      const quiz = await open({ width, height });
+      try {
+        await ensureSidebar(quiz.page);
+        await openRow(quiz.page, 1);
+        const before = await measureFit(quiz.page);
+        expectFits(before, `出題 ${width}×${height} 答える前`);
+        await answerCurrent(quiz.page);
+        const after = await measureFit(quiz.page);
+        expectFits(after, `出題 ${width}×${height} 答えたあと`);
+        expect(Math.abs(after.table.height - before.table.height), `出題 ${width}×${height}: 答える前後で卓の高さが同じ`).toBeLessThanOrEqual(0.5);
+        expect(Math.abs((after.riverTile ?? 0) - (before.riverTile ?? 0)), `出題 ${width}×${height}: 答える前後で河の牌の幅が同じ`).toBeLessThanOrEqual(0.5);
+        // 鳴きの判断（手牌の帯の高さは同じ）
+        await openRow(quiz.page, 4);
+        expectFits(await measureFit(quiz.page), `鳴きの判断 ${width}×${height} 答える前`);
+      } finally {
+        await quiz.context.close();
+      }
+      const review = await open({ width, height, scenario: scenario({ due: true }) });
+      try {
+        await ensureSidebar(review.page);
+        await openReview(review.page);
+        expectFits(await measureFit(review.page), `解き直し ${width}×${height} 答える前`);
+        await answerCurrent(review.page);
+        expectFits(await measureFit(review.page), `解き直し ${width}×${height} 答えたあと`);
+      } finally {
+        await review.context.close();
+      }
+    });
+  }
+
+  it('卓の列を狭くした配置（data-compact）は、置く場所の高さが足りないときだけ。高い窓（1920×1080）では大きい配置のまま、河の牌の幅が上限に近い。窓の高さを変えても、行き来しない（高さを戻すと、同じ配置に戻る）', { timeout: 180_000 }, async () => {
+    const { context, page } = await open({ width: 1920, height: 1080 });
+    try {
+      await ensureSidebar(page);
+      await openRow(page, 1);
+      const tall = await measureFit(page);
+      expectFits(tall, '出題 1920×1080');
+      const settle = async () => {
+        for (let attempt = 0; attempt < 30; attempt += 1) {
+          const a = JSON.stringify(await measureFit(page));
+          await page.waitForTimeout(80);
+          if (JSON.stringify(await measureFit(page)) === a) return;
+        }
+      };
+      // 低くすると、狭くした配置になり、文書はスクロールしない
+      await page.setViewportSize({ width: 1920, height: 700 });
+      await settle();
+      const low = await measureFit(page);
+      expect(low.compact, '1920×700 は狭くした配置').toBe(true);
+      expectFits(low, '出題 1920×700');
+      // 元の高さに戻すと、元の配置・元の大きさに戻る
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      await settle();
+      const back = await measureFit(page);
+      expect(back.compact, '1920×1080 に戻すと大きい配置').toBe(tall.compact);
+      expect(Math.abs((back.riverTile ?? 0) - (tall.riverTile ?? 0))).toBeLessThanOrEqual(0.5);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('縦に並ぶ配置（幅 768）は、これまでと同じ: 卓を置く場所は高さを持つ枠にならず、文書がスクロールし、横スクロールは出ない', { timeout: 90_000 }, async () => {
+    const { context, page } = await open({ width: 768, height: 1024 });
+    try {
+      await openRow(page, 1);
+      const m = await page.evaluate(() => ({
+        sized: getComputedStyle(document.querySelector('.table-area') as Element).containerType,
+        scroll: [document.documentElement.scrollWidth, document.documentElement.clientWidth],
+      }));
+      expect(m.sized).not.toBe('size');
+      expect(m.scroll[0]).toBeLessThanOrEqual(m.scroll[1] as number);
+    } finally {
+      await context.close();
+    }
+  });
+});

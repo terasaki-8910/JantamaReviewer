@@ -14,6 +14,7 @@
  * - U-52: 操作の段の 1 段目の「NAGA の結果を開く」リンク（URL を保存してあるときだけ）が、各幅で収まり、操作の段を高くしない
  * jsdom の試験（src/main/replay/Replay.test.tsx）と同じふるまいを、実際の描画・キー・時計で確かめる。
  */
+import { buildReplayTimeline, importReportText, kyokuEntryStep } from '@jantama/engine';
 import type { Browser, BrowserContext, Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -40,6 +41,7 @@ import {
   type Scenario,
 } from './harness';
 import { expectBoardContrast, expectNoHorizontalScroll, expectSameTable, expectWallFits, measureBoard } from './board-checks';
+import { RIVER_TILE_CAP, baselineRiverTile, expectFits, measureFit } from './table-fit';
 import { faceColor, multiply, patternColors } from './tile-colors';
 
 const SCHEMES = ['light', 'dark'] as const;
@@ -75,6 +77,24 @@ const USER_LINKS: Links = {
 
 /** FX-4 の場面（迷い 6 と悪手 5。迷い 2 は悪手でもある）の鍵。半荘の順。 */
 const SCENE_KEYS = ['k0h0e4', 'k1h0e12', 'k1h1e6', 'k1h1e7', 'k1h1e9', 'k1h1e10', 'k2h1e2', 'k2h1e6', 'k2h1e14', 'k2h1e16'];
+
+/** FX-4 の時間軸（局に入る手・位置の帯の行き先を、画面と別に、エンジンから求める）。 */
+const FX4_TIMELINE = (() => {
+  const imported = importReportText(REPORT_TEXTS.fx4);
+  if (!imported.ok) throw new Error('FX-4 を読めません');
+  return buildReplayTimeline(imported.value);
+})();
+/** 手 `g` の見出しの太字の側（局の名前は本場なし・巡目）と、「手 n / m」。 */
+const titleAt = (g: number): string => {
+  const step = FX4_TIMELINE.steps[g]!;
+  return `${FX4_TIMELINE.kyokus[step.kyokuPosition]!.label.replace(/\d+本場$/, '')} ${step.junme > 0 ? `${step.junme}巡目` : '配牌'}`;
+};
+const posAt = (g: number): string => {
+  const step = FX4_TIMELINE.steps[g]!;
+  return `手 ${step.position + 1} / ${FX4_TIMELINE.kyokus[step.kyokuPosition]!.steps.length}`;
+};
+/** 局 `position` に入るときに着く手（その局の最初の自分の判断）。 */
+const entryOf = (position: number): number => kyokuEntryStep(FX4_TIMELINE, position)!;
 
 /** FX-4（読み取りの写しつき）と、f9da（河の段が多い長い局がある）。`resolved` は、最初から解決している FX-4 の判断の鍵。 */
 function sessions(resolved: readonly string[] = [], naga?: string) {
@@ -187,11 +207,11 @@ async function openReplay(page: Page, which: 'fx4' | 'f9da' = 'fx4'): Promise<vo
   await page.locator('.pbar').waitFor();
 }
 
-/** 局を選んで（0 から数えた何番目か）、その局の終わりへ。 */
+/** 局を選んで（0 から数えた何番目か）、その局の終わりへ（End キー。局の終わりのボタンは無い）。 */
 async function goToKyokuEnd(page: Page, kyoku: number): Promise<void> {
   await page.getByRole('button', { name: /^局を選ぶ/ }).click();
   await page.getByRole('menuitemradio').nth(kyoku).click();
-  await page.locator('#b-kend').click();
+  await page.keyboard.press('End');
   await page.locator('.now-res').waitFor();
 }
 
@@ -284,7 +304,7 @@ const STATES: StateDef[] = [
     run: async (page) => {
       await openReplay(page);
       await openKeyHelp(page);
-      await page.getByRole('button', { name: '次の巡目のキーを変更' }).click();
+      await page.getByRole('button', { name: '次の判断のキーを変更' }).click();
       await page.keyboard.press('ArrowRight');
       await page.getByRole('alert').filter({ hasText: 'すでに' }).waitFor();
     },
@@ -473,7 +493,7 @@ describe('U-4: 1280×800 で、操作の段・卓・手牌が、ページをス�
             height: window.innerHeight,
             width: window.innerWidth,
             scrollY: window.scrollY,
-            title: rect('.rp .head .title'),
+            title: rect('.pbar .pb-h'),
             bar: rect('.pbar'),
             strip: rect('.pbar .tl'),
             table: rect('.board-col .table'),
@@ -691,7 +711,7 @@ describe('U-5: Tab ですべての操作に届く', () => {
       await pin.focus();
       await page.keyboard.press('Enter');
       await page.locator('.qz[data-state="answering"]').waitFor();
-      expect(await titleText(page)).toBe('東2局1本場 6巡目');
+      expect(await titleText(page)).toBe('東2局 6巡目');
     } finally {
       await context.close();
     }
@@ -866,13 +886,15 @@ describe('U-21: 既定のキー（実ブラウザ）', () => {
       expect(await page.locator('.q-chips .q-chip').allTextContents()).toEqual(['1向聴', '実戦：打8p', '迷い2', '細かいミス', '悪手']);
       await page.keyboard.press('ArrowUp');
       expect(await titleText(page)).toBe('東2局 11巡目');
-      // Shift+↑ は前の迷い（東1局 4巡目）。Shift+→ は次の局の頭。Shift+← は前の局の頭
+      // Shift+↑ は前の迷い（東1局 4巡目）。Shift+→ は次の局の最初の自分の判断。Shift+← は前の局の最初の自分の判断（E-67）
       await page.keyboard.press('Shift+ArrowUp');
       expect(await titleText(page)).toBe('東1局 4巡目');
       await page.keyboard.press('Shift+ArrowRight');
-      expect(await titleText(page)).toBe('東2局 配牌');
+      expect(await titleText(page)).toBe(titleAt(entryOf(1)));
+      expect(await posText(page)).toBe(posAt(entryOf(1)));
       await page.keyboard.press('Shift+ArrowLeft');
-      expect(await titleText(page)).toBe('東1局 配牌');
+      expect(await titleText(page)).toBe(titleAt(entryOf(0)));
+      expect(await posText(page)).toBe(posAt(entryOf(0)));
       await page.keyboard.press('Shift+ArrowDown');
       expect(await titleText(page)).toBe('東1局 4巡目');
       // 割り当てたキーは、窓のスクロールを止める（390px の縦長の窓で、押しても scrollY が変わらない）
@@ -940,7 +962,7 @@ describe('U-21: キーの一覧と割り当ての変更（実ブラウザ）', (
         // マウスを乗せると出る
         await button.hover();
         await dialog.waitFor();
-        expect(await dialog.locator('.kp-row').count()).toBe(15);
+        expect(await dialog.locator('.kp-row').count()).toBe(16);
         // 離すと閉じる
         await page.mouse.move(2, 2);
         await expect.poll(() => dialog.count(), { timeout: 3000 }).toBe(0);
@@ -998,7 +1020,7 @@ describe('U-21: キーの一覧と割り当ての変更（実ブラウザ）', (
     try {
       await openKeyHelp(page);
       const dialog = page.getByRole('dialog', { name: 'キーの一覧と割り当て' });
-      await page.getByRole('button', { name: '次の巡目のキーを変更' }).click();
+      await page.getByRole('button', { name: '次の判断のキーを変更' }).click();
       await page.keyboard.press('ArrowRight');
       await expect
         .poll(() => dialog.getByRole('alert').textContent())
@@ -1121,11 +1143,12 @@ describe('U-1・N-8: 答える前の DOM と、牌の画像', () => {
         expect(await page.locator('.q-chips .q-chip').last().textContent()).toBe('悪手');
       }
       // ↑ ↓ は、増えた場面にも止まる（8 か所）
-      await page.getByRole('button', { name: '局の頭へ' }).click();
       await page.keyboard.press('Shift+ArrowLeft');
       await page.keyboard.press('Shift+ArrowLeft');
       await page.keyboard.press('Shift+ArrowLeft');
       await page.keyboard.press('Shift+ArrowLeft');
+      expect(await titleText(page)).toBe(titleAt(entryOf(0)));
+      await page.keyboard.press('Home');
       expect(await titleText(page)).toBe('東1局 配牌');
       const seen = new Set<string>();
       for (let index = 0; index < 8; index += 1) {
@@ -1595,6 +1618,8 @@ describe('U-44・盤面の見方: 通して見る画面（実ブラウザ）', (
           const icon = document.querySelector('.board-tools .infotip-btn[aria-label="盤面の見方"]') as Element;
           return {
             stripHasDora: strip.querySelector('.dora, .tile') !== null || (strip.textContent ?? '').includes('ドラ'),
+            // 局・本場・残りの 1 行は、操作の段の見出しに移したので、出ない（F25）
+            stripDisplay: getComputedStyle(strip).display,
             icon: box(icon),
             column: box(document.querySelector('.board-col') as Element),
             table: box(document.querySelector('.table') as Element),
@@ -1603,6 +1628,7 @@ describe('U-44・盤面の見方: 通して見る画面（実ブラウザ）', (
           };
         });
         expect(m.stripHasDora).toBe(false);
+        expect(m.stripDisplay).toBe('none');
         expect(m.icon.right).toBeLessThanOrEqual(m.column.right + 1);
         expect(m.icon.right).toBeGreaterThanOrEqual(m.column.right - 8);
         expect(m.icon.bottom).toBeLessThanOrEqual(m.table.top + 1);
@@ -1673,9 +1699,9 @@ describe('U-45: 迷いのスクショ（通して見る画面。実ブラウザ�
     try {
       await openReplay(page);
       await gotoScene(page, 'k1h1e7');
-      expect(await titleText(page)).toBe('東2局1本場 6巡目');
+      expect(await titleText(page)).toBe('東2局 6巡目');
       await page.getByRole('button', { name: '迷い3を次の手に付け替える' }).click();
-      await expect.poll(() => titleText(page)).not.toBe('東2局1本場 6巡目');
+      await expect.poll(() => titleText(page)).not.toBe('東2局 6巡目');
       await page.locator('.qz[data-state="answering"]').waitFor();
       await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('迷い3の画像を大きく見る');
       // 付け替えた先の場面の見出しに、迷い 3 の札
@@ -1752,7 +1778,7 @@ describe('U-44: 王牌の列と「→ ドラ」の行は折り返さず、中央
         // いちばん最後の局（西1局）の終わり
         await page.getByRole('button', { name: /^局を選ぶ/ }).click();
         await page.getByRole('menuitemradio').last().click();
-        await page.locator('#b-kend').click();
+        await page.keyboard.press('End');
         await page.locator('.now-res').waitFor();
         expect(await page.getByRole('heading', { level: 1 }).textContent()).toContain('西1局');
         const result = await expectDoraRowFits(page, `f9da 西1局 ${width}×${height}`);
@@ -1840,8 +1866,8 @@ describe('U-50: フェルトの卓・黄色い牌の背・王牌の列（通し�
         expect(await sideways.count(), `${scheme} リーチ宣言牌`).toBe(1);
         expect(await sideways.evaluate((el) => getComputedStyle(el).transform), `${scheme} リーチ宣言牌は横向き`).not.toBe('none');
 
-        await page.locator('#b-kstart').click();
-        await page.getByRole('button', { name: '次の巡目へ' }).click();
+        await page.keyboard.press('Home');
+        await page.getByRole('button', { name: '次の判断' }).click();
         await page.getByRole('button', { name: '1手進む' }).click();
         const latest = page.locator('.table .tile.latest').first();
         expect(await latest.count(), `${scheme} 直前の打牌`).toBe(1);
@@ -2101,7 +2127,6 @@ describe('F22・U-52: 通して見る画面の操作の段の「NAGA の結果�
         kyoku: box(document.querySelector('.kyoku-btn')),
         jumps: box(document.querySelector('.pb-jumps')),
         strip: box(document.querySelector('.pbar .tl')),
-        rpStyle: document.querySelector('.rp')?.getAttribute('style') ?? '',
         label: link?.getAttribute('aria-label') ?? null,
         title: link?.getAttribute('title') ?? null,
         href: link?.getAttribute('href') ?? null,
@@ -2163,13 +2188,12 @@ describe('F22・U-52: 通して見る画面の操作の段の「NAGA の結果�
     }
   });
 
-  it('リンクを足しても、操作の段は高くならない: 幅 390〜1500 のどの幅でも、リンクが有るときの操作の段は、無いときより高くない。標準の窓（390・768・1120・1280・1366・1440・1920）では、操作の段・1 段目・位置の帯・文書の高さ・卓の大きさの指定が同じで、1280×800 と 1920×1080 では文書が窓の高さに収まる（U-39）', { timeout: 240_000 }, async () => {
+  it('リンクを足しても、横にはみ出さない: 幅 390〜1500 のどの幅でも、リンクはキーの一覧のアイコンの左に同じ高さで並び、操作の段の外へ出ない。文書の高さは、1280×800 と 1920×1080 で窓に収まる（U-39）。リンクが有っても無くても、位置の帯は 1 段目の下（F25: 1 段目が 1 行に収まる幅を超えれば、1 段目が折り返して、リンクの有るときだけ低い位置になってよい）', { timeout: 240_000 }, async () => {
     const without = await open({ width: 1280, height: 800 });
     const withUrl = await open({ width: 1280, height: 800, scenario: scenario({ naga: REPORT_URL }) });
     try {
       await openReplay(without.page);
       await openReplay(withUrl.page);
-      // 同じ高さを求める標準の窓
       const standard: Array<[number, number]> = [
         [390, 844],
         [768, 1024],
@@ -2179,10 +2203,8 @@ describe('F22・U-52: 通して見る画面の操作の段の「NAGA の結果�
         [1440, 900],
         [1920, 1080],
       ];
-      // それ以外は、20px ごとに、「高くならない」ことだけを確かめる
       const sweep: Array<[number, number]> = [];
       for (let width = 400; width <= 1500; width += 20) sweep.push([width, 800]);
-      const isStandard = (width: number, height: number) => standard.some(([w, h]) => w === width && h === height);
       // 窓の大きさを替えたあと、測った値が 2 回続けて同じになるまで待つ（卓の大きさの指定は、大きさの変化を見る仕組みで、少し遅れて決まる）
       const settled = async (page: Page) => {
         let last = JSON.stringify(await measureBar(page));
@@ -2202,15 +2224,15 @@ describe('F22・U-52: 通して見る画面の操作の段の「NAGA の結果�
         expect(a.link, `${at}: 無いとき`).toBeNull();
         expect(b.link, `${at}: 有るとき`).not.toBeNull();
         expect(b.scroll, `${at}: 横スクロール`).toBeLessThanOrEqual(b.client);
-        expect(b.bar!.height, `${at}: 操作の段が高くならない`).toBeLessThanOrEqual(a.bar!.height);
-        if (!isStandard(width, height)) continue;
-        expect(b.bar!.height, `${at}: 操作の段の高さ`).toBe(a.bar!.height);
-        expect(b.row!.height, `${at}: 1 段目の高さ`).toBe(a.row!.height);
-        expect(b.strip!.top, `${at}: 位置の帯の位置`).toBe(a.strip!.top);
-        expect(b.jumps!.top, `${at}: 悪手・迷いの段の位置`).toBe(a.jumps!.top);
-        expect(b.steps!.top, `${at}: 進める・戻るの位置`).toBe(a.steps!.top);
-        expect(b.rpStyle, `${at}: 卓の大きさの指定`).toBe(a.rpStyle);
-        expect(b.documentHeight, `${at}: 文書の高さ`).toBe(a.documentHeight);
+        expect(b.body, `${at}: body の横スクロール`).toBeLessThanOrEqual(b.client);
+        // リンクは、キーの一覧のアイコンのすぐ左に、同じ高さで並び、操作の段の中に収まる
+        expect(Math.abs(b.link!.top - b.key!.top), `${at}: リンクの高さ`).toBeLessThanOrEqual(1);
+        expect(b.key!.left - b.link!.right, `${at}: リンクとアイコンの間`).toBeLessThanOrEqual(12);
+        expect(b.link!.right, `${at}: リンクが操作の段の右に収まる`).toBeLessThanOrEqual(b.bar!.right + 0.5);
+        expect(b.link!.left, `${at}: リンクが操作の段の左に収まる`).toBeGreaterThanOrEqual(b.bar!.left - 0.5);
+        // 位置の帯は、1 段目の下
+        expect(b.strip!.top, `${at}: 位置の帯が 1 段目の下`).toBeGreaterThanOrEqual(b.row!.bottom - 0.5);
+        // 横に並ぶ窓（1280・1920）では、文書が窓の高さに収まる
         if ((width === 1280 && height === 800) || (width === 1920 && height === 1080)) {
           expect(b.documentHeight, `${at}: 文書が窓の高さに収まる`).toBeLessThanOrEqual(b.windowHeight);
         }
@@ -2242,6 +2264,471 @@ describe('F22・U-52: 通して見る画面の操作の段の「NAGA の結果�
       expect(await link.getAttribute('href')).toBe(REPORT_URL);
       expect(problems).toEqual([]);
       expect(external).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+// ---- F25: 操作の段の 1 段目（U-64）・位置の帯で着く手（E-67）・卓の大きさ（U-65）・AI の評価を隠す（U-66）----
+
+/** 1 段目（見出しと操作）の、見えている操作の箱。DOM の並びのまま。 */
+async function rowControls(page: Page) {
+  return page.evaluate(() => {
+    const row = document.querySelector('.pb-row.top') as HTMLElement;
+    const r = row.getBoundingClientRect();
+    const items = Array.from(row.querySelectorAll<HTMLElement>('button, a[href]'))
+      .filter((el) => !(el as HTMLButtonElement).disabled && el.checkVisibility())
+      .map((el) => {
+        const b = el.getBoundingClientRect();
+        return {
+          name: el.getAttribute('aria-label') ?? (el.textContent ?? '').replace(/\s+/g, ' ').trim(),
+          left: b.left,
+          right: b.right,
+          top: b.top,
+          bottom: b.bottom,
+          centerY: (b.top + b.bottom) / 2,
+        };
+      });
+    const labelWidth = (selector: string) => Array.from(row.querySelectorAll<HTMLElement>(selector)).map((el) => Math.round(el.getBoundingClientRect().width));
+    const h1 = row.querySelector('.pb-h') as HTMLElement;
+    const sub = row.querySelector('.pb-sub') as HTMLElement;
+    const probe = document.createElement('i');
+    probe.style.color = 'var(--muted)';
+    document.body.append(probe);
+    const muted = getComputedStyle(probe).color;
+    probe.remove();
+    return {
+      row: { top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height },
+      items,
+      keepLabels: labelWidth('.lbl.keep'),
+      plainLabels: labelWidth('.lbl:not(.keep)'),
+      h1: { text: h1.textContent ?? '', fontSize: getComputedStyle(h1).fontSize, weight: getComputedStyle(h1).fontWeight, color: getComputedStyle(h1).color },
+      sub: { text: sub.textContent ?? '', fontSize: getComputedStyle(sub).fontSize, color: getComputedStyle(sub).color },
+      muted,
+      scroll: [document.documentElement.scrollWidth, document.documentElement.clientWidth],
+      barScroll: [(document.querySelector('.pbar') as HTMLElement).scrollWidth, (document.querySelector('.pbar') as HTMLElement).clientWidth],
+    };
+  });
+}
+
+describe('U-64: 操作の段の 1 段目（見出しと操作）と、幅による見え方（実ブラウザ）', () => {
+  it('幅 1282px・サイドバーあり: 1 段目は 1 行で、前の判断・次の判断に文字がある。ほかの進める・戻るのボタンはアイコンだけ。見出しは太字 18px、本場・残りは静かな色', { timeout: 90_000 }, async () => {
+    const { context, page, problems } = await open({ width: 1282, height: 874 });
+    try {
+      await ensureSidebar(page);
+      await openReplay(page);
+      const m = await rowControls(page);
+      // 1 行: すべての操作の縦の中心が、ほぼ同じ高さ。1 段目の高さは、2 行分にならない
+      const centers = m.items.map((item) => item.centerY);
+      expect(Math.max(...centers) - Math.min(...centers), `1 段目の操作の縦の中心の幅（${m.items.map((i) => i.name).join('、')}）`).toBeLessThanOrEqual(6);
+      expect(m.row.height, '1 段目の高さ').toBeLessThanOrEqual(46);
+      // 前の判断・次の判断には文字が見え、ほかのボタンの文字は隠れている
+      expect(m.keepLabels).toHaveLength(2);
+      expect(m.keepLabels.every((width) => width > 20), `前の判断・次の判断の文字の幅 ${m.keepLabels}`).toBe(true);
+      expect(m.plainLabels.every((width) => width <= 1), `ほかのボタンの文字の幅 ${m.plainLabels}`).toBe(true);
+      // 見出し: 局と巡目は太字 18px（ink）、本場・残りは静かな色
+      expect(m.h1).toMatchObject({ text: '東1局 配牌', fontSize: '18px' });
+      expect(Number(m.h1.weight)).toBeGreaterThanOrEqual(700);
+      expect(m.sub.text).toBe('0本場・残り70枚');
+      expect(m.sub.color).toBe(m.muted);
+      expect(m.h1.color).not.toBe(m.muted);
+      // 横スクロールが無い
+      expect(m.scroll[0]).toBeLessThanOrEqual(m.scroll[1] as number);
+      expect(m.barScroll[0]).toBeLessThanOrEqual(m.barScroll[1] as number);
+      // 局の頭・局の終わり・前の巡目・次の巡目のボタンは無い。前の局・次の局・前の判断・次の判断はある
+      for (const name of ['局の頭へ', '局の終わりへ', '前の巡目へ', '次の巡目へ']) expect(await page.getByRole('button', { name }).count(), name).toBe(0);
+      for (const name of ['前の局', '次の局', '前の判断', '次の判断', '1手戻る', '1手進む']) expect(await page.getByRole('button', { name }).count(), name).toBe(1);
+      // アイコンだけのボタンにも、名前（aria-label）とツールチップ（title）がある
+      for (const name of ['前の局', '次の局', '1手戻る', '1手進む']) {
+        expect(await page.getByRole('button', { name }).getAttribute('title'), name).toContain(name);
+      }
+      // 局の頭へのボタンが無くても、Home・End は働く
+      await page.keyboard.press('End');
+      expect(await posText(page)).toBe('手 80 / 80');
+      await page.keyboard.press('Home');
+      expect(await posText(page)).toBe('手 1 / 80');
+      expect(problems).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('幅 1282px: 1 段目の見える順（左から右）が、DOM の順（Tab の順）と同じ。Tab で、1 段目の操作・位置の帯の印・位置の帯に、その順で届く', { timeout: 90_000 }, async () => {
+    const { context, page } = await open({ width: 1282, height: 874 });
+    try {
+      await ensureSidebar(page);
+      await openReplay(page);
+      const m = await rowControls(page);
+      for (let index = 1; index < m.items.length; index += 1) {
+        const before = m.items[index - 1]!;
+        const after = m.items[index]!;
+        // 同じ行なら、右へ。行が変わるなら、下へ
+        const sameLine = Math.abs(after.centerY - before.centerY) < 8;
+        expect(sameLine ? after.left >= before.left - 0.5 : after.top > before.top, `${before.name} → ${after.name}`).toBe(true);
+      }
+      // Tab で、DOM の順に届く（1 段目の操作を先頭から。無効なボタンは Tab を受けないので、rowControls も除いてある）
+      const expected = m.items.map((item) => item.name);
+      await page.locator('.pb-row.top').first().evaluate((row) => {
+        (row.querySelector('button, a[href]') as HTMLElement).focus();
+      });
+      const seen: string[] = [];
+      for (let index = 0; index < expected.length; index += 1) {
+        seen.push(await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? (document.activeElement?.textContent ?? '').replace(/\s+/g, ' ').trim()));
+        await page.keyboard.press('Tab');
+      }
+      expect(seen).toEqual(expected);
+      // 1 段目の次は、位置の帯（印 → スライダー）
+      expect(await page.evaluate(() => document.activeElement?.closest('.tl') !== null)).toBe(true);
+      const reach = await unreachableByTab(page);
+      expect(reach.missed).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  for (const scheme of SCHEMES) {
+    it(`幅 640・1024・1280・1600px（${scheme}）: 横スクロールが出ない。1 段目の行は、狭くなるほど減らない。axe の重大な違反が 0 件`, { timeout: 240_000 }, async () => {
+      const { context, page, problems } = await open({ width: 1600, height: 900, scheme });
+      try {
+        await openReplay(page);
+        let previousLines = 0;
+        for (const width of [1600, 1280, 1024, 640]) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.waitForTimeout(150);
+          const m = await rowControls(page);
+          expect(m.scroll[0], `@${width} 横スクロール`).toBeLessThanOrEqual(m.scroll[1] as number);
+          expect(m.barScroll[0], `@${width} 操作の段`).toBeLessThanOrEqual(m.barScroll[1] as number);
+          const lines = new Set(m.items.map((item) => Math.round(item.centerY / 12))).size;
+          expect(lines, `@${width} 行の数`).toBeGreaterThanOrEqual(previousLines);
+          previousLines = lines;
+          expect(m.items.every((item) => item.right <= m.row.right + 0.5 && item.left >= m.row.left - 0.5), `@${width} 操作が 1 段目の中`).toBe(true);
+          // 狭いときも、前の判断・次の判断の名前（aria-label）と title が残る
+          expect(await page.getByRole('button', { name: '前の判断' }).getAttribute('title')).toContain('前の判断');
+          expect(seriousViolations(await runAxe(page)), `@${width} axe`).toEqual([]);
+        }
+        expect(problems).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+
+  it('幅 1920px（広い）: 進める・戻るのボタンにアイコンと文字が出る。1 段目は 1 行。幅 640px（狭い）: 1 段目は 2 行以上に折り返し、悪手・迷いの名前の文字が出る', { timeout: 90_000 }, async () => {
+    const { context, page } = await open({ width: 1920, height: 1080 });
+    try {
+      await openReplay(page);
+      const wide = await rowControls(page);
+      expect(wide.plainLabels.every((width) => width > 12), `広い幅の文字の幅 ${wide.plainLabels}`).toBe(true);
+      const centers = wide.items.map((item) => item.centerY);
+      expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(6);
+      await page.setViewportSize({ width: 640, height: 900 });
+      await page.waitForTimeout(150);
+      const narrow = await rowControls(page);
+      expect(new Set(narrow.items.map((item) => Math.round(item.centerY / 12))).size).toBeGreaterThanOrEqual(2);
+      expect(await page.locator('.jump[data-kind="mismatch"] .jl-name').evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThan(10);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+describe('E-67: 位置の帯・局の移動で着いた手は、自分の判断の手（実ブラウザ）', () => {
+  /** 位置の帯の、手 `g` の位置をマウスで押す。 */
+  async function clickStripAt(page: Page, g: number): Promise<void> {
+    const box = await page.locator('.tl-track').boundingBox();
+    if (box === null) throw new Error('位置の帯が描かれていません');
+    const total = FX4_TIMELINE.steps.length;
+    await page.mouse.click(box.x + (box.width * g) / (total - 1), box.y + box.height / 2);
+  }
+  const ownDecisionShown = async (page: Page) => {
+    expect(await page.locator('.now-d').textContent()).toMatch(/^自分の判断の場面です（/);
+    expect(await page.locator('.hand .slot').count()).toBeGreaterThanOrEqual(13);
+  };
+
+  it('位置の帯を押すと、押した手以後の同じ局の最初の自分の判断へ。局の終わりを押すと、その局の最後の自分の判断へ（次の局へは行かない）', { timeout: 90_000 }, async () => {
+    const { context, page } = await open({ width: 1440, height: 900 });
+    try {
+      await openReplay(page);
+      const k1 = FX4_TIMELINE.kyokus[1]!;
+      await clickStripAt(page, k1.first);
+      expect(await titleText(page)).toBe(titleAt(entryOf(1)));
+      expect(await posText(page)).toBe(posAt(entryOf(1)));
+      await ownDecisionShown(page);
+      // 局の終わりの手を押す: その局の最後の自分の判断
+      const lastOwn = [...k1.steps].reverse().find((step) => step.decision !== null)!.index;
+      await clickStripAt(page, k1.last);
+      expect(await posText(page)).toBe(posAt(lastOwn));
+      await ownDecisionShown(page);
+      // 半荘の頭（配牌）を押す: 最初の局の最初の自分の判断
+      await clickStripAt(page, 0);
+      expect(await posText(page)).toBe(posAt(entryOf(0)));
+      await ownDecisionShown(page);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('局の選択・前の局・次の局: 着く手は、その局の最初の自分の判断（配牌ではない）。前の判断・次の判断は、局をまたいで、自分の判断から判断へ', { timeout: 90_000 }, async () => {
+    const { context, page } = await open({ width: 1440, height: 900 });
+    try {
+      await openReplay(page);
+      await page.getByRole('button', { name: /^局を選ぶ/ }).click();
+      await page.getByRole('menuitemradio').nth(3).click();
+      expect(await posText(page)).toBe(posAt(entryOf(3)));
+      await ownDecisionShown(page);
+      await page.getByRole('button', { name: '前の局' }).click();
+      expect(await posText(page)).toBe(posAt(entryOf(2)));
+      await ownDecisionShown(page);
+      await page.getByRole('button', { name: '次の局' }).click();
+      expect(await posText(page)).toBe(posAt(entryOf(3)));
+      await page.getByRole('button', { name: '前の判断' }).click();
+      const stops = FX4_TIMELINE.steps.filter((step) => step.decision !== null).map((step) => step.index);
+      const before = [...stops].reverse().find((g) => g < entryOf(3))!;
+      expect(FX4_TIMELINE.steps[before]!.kyokuPosition).toBe(2);
+      expect(await posText(page)).toBe(posAt(before));
+      await page.getByRole('button', { name: '次の判断' }).click();
+      expect(await posText(page)).toBe(posAt(entryOf(3)));
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+describe('U-65: 卓の大きさ（通して見る画面。実ブラウザ。出題は quiz.browser.test.ts）', () => {
+  for (const [width, height] of [
+    [1280, 800],
+    [1366, 768],
+    [1440, 900],
+    [1282, 874],
+  ] as const) {
+    it(`${width}×${height}: 文書がスクロールせず、手牌の帯の下端から作業の面の下端までの空きが 24px 以下（牌が上限・幅いっぱいのときを除く）。卓は置く場所の高さを使い切り、手牌に重ならない`, { timeout: 120_000 }, async () => {
+      const { context, page } = await open({ width, height });
+      try {
+        await ensureSidebar(page);
+        await openReplay(page);
+        const browse = await measureFit(page);
+        expectFits(browse, `通して見る ${width}×${height} 盤面を見ている手`);
+        // 場面（答える前・答えたあと）でも、同じ
+        await gotoScene(page, 'k1h1e7');
+        expectFits(await measureFit(page), `通して見る ${width}×${height} 迷いの場面`);
+        await answerCurrent(page);
+        const after = await measureFit(page);
+        expectFits(after, `通して見る ${width}×${height} 答えたあと`);
+        expect(Math.abs(after.table.height - browse.table.height), `${width}×${height}: 場面でも卓の高さが同じ`).toBeLessThanOrEqual(0.5);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+
+  it('1282×874（サイドバーあり）: 通して見る画面の河の牌の幅を記録する。直す前（2026-11-09 の main）の 1.3 倍以上', { timeout: 120_000 }, async () => {
+    const { context, page } = await open({ width: 1282, height: 874 });
+    try {
+      await ensureSidebar(page);
+      await openReplay(page);
+      const m = await measureFit(page);
+      expectFits(m, '通して見る 1282×874');
+      expect(m.riverTile).not.toBeNull();
+      // 卓の列は 638px（639px 以下の狭い配置）。直す前は、決め打ちの高さ（486px）から河の牌の幅を求めていた
+      expect(m.columnWidth).toBeLessThanOrEqual(639);
+      const before = baselineRiverTile(874, m.rows, m.riichi);
+      // 記録（試験の出力に残す）
+      console.info(`[U-65] 通して見る 1282×874: 河の牌の幅 ${m.riverTile!.toFixed(2)}px（直す前の見積り ${before.toFixed(2)}px・${(m.riverTile! / before).toFixed(2)} 倍）。置く場所 ${m.area.height.toFixed(0)}px・卓 ${m.table.height.toFixed(0)}px・段 ${m.rows}・狭くした配置 ${m.compact}`);
+      expect(m.riverTile!, '河の牌の幅は、直す前の 1.3 倍以上').toBeGreaterThanOrEqual(before * 1.3);
+      expect(m.riverTile!).toBeLessThanOrEqual(RIVER_TILE_CAP + 0.1);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+describe('U-66: AI の評価を隠す（通して見る画面。実ブラウザ）', () => {
+  const mutedColor = (page: Page) =>
+    page.evaluate(() => {
+      const probe = document.createElement('i');
+      probe.style.color = 'var(--muted)';
+      document.body.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    });
+  const bandBox = (page: Page) =>
+    page.evaluate(() => {
+      const band = document.querySelector('.board-col > .ai-band') as HTMLElement | null;
+      if (band === null) return null;
+      const r = band.getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, height: r.height, off: band.classList.contains('is-off') };
+    });
+
+  it('棒の帯は 56px の本物のボタン「AI の評価を隠す」。押すと棒が消え、帯の高さ・卓・手牌はそのまま、点線の真ん中に小さな文字のボタン「AI の評価を出す」。押すと戻る', { timeout: 120_000 }, async () => {
+    for (const scheme of SCHEMES) {
+      const { context, page, problems } = await open({ width: 1440, height: 900, scheme });
+      try {
+        await openReplay(page);
+        await nextDecision(page); // 東1局 1巡目（場面ではない自分の打牌の判断）
+        await page.locator('.hand .ai-bar').first().waitFor();
+        const hide = page.getByRole('button', { name: 'AI の評価を隠す' });
+        expect(await hide.count()).toBe(1);
+        const shownBand = await bandBox(page);
+        expect(Math.abs(shownBand!.height - 56)).toBeLessThanOrEqual(0.6);
+        const before = await replayBoxes(page);
+        // Tab で届く（フォーカスの輪が見える）
+        await hide.focus();
+        expect(await hide.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
+        await hide.click();
+        expect(await page.locator('.hand .ai-bar').count()).toBe(0);
+        const show = page.getByRole('button', { name: 'AI の評価を出す' });
+        expect(await show.count()).toBe(1);
+        const hiddenBand = await bandBox(page);
+        expect(hiddenBand!.off).toBe(true);
+        // 帯は同じ場所・同じ高さ。卓も手牌も動かない
+        expect(Math.abs(hiddenBand!.top - shownBand!.top)).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(hiddenBand!.height - shownBand!.height)).toBeLessThanOrEqual(0.5);
+        const after = await replayBoxes(page);
+        for (const name of ['column', 'table', 'hand', 'handWrap'] as const) {
+          for (const key of ['left', 'top', 'width', 'height'] as const) {
+            expect(Math.abs(before[name][key] - after[name][key]), `隠したあと ${name}.${key}`).toBeLessThanOrEqual(0.5);
+          }
+        }
+        // 点線（トークンの色の線）の真ん中に、小さな文字のボタン
+        const line = await page.evaluate(() => {
+          const band = document.querySelector('.board-col > .ai-band.is-off') as HTMLElement;
+          const lineBefore = getComputedStyle(band, '::before');
+          const lineAfter = getComputedStyle(band, '::after');
+          const button = band.querySelector('button') as HTMLElement;
+          const b = band.getBoundingClientRect();
+          const r = button.getBoundingClientRect();
+          const probe = document.createElement('i');
+          probe.style.color = 'var(--line-strong)';
+          document.body.append(probe);
+          const lineStrong = getComputedStyle(probe).color;
+          probe.remove();
+          return {
+            beforeStyle: lineBefore.borderTopStyle,
+            afterStyle: lineAfter.borderTopStyle,
+            beforeColor: lineBefore.borderTopColor,
+            lineStrong,
+            font: getComputedStyle(button).fontSize,
+            centerX: (r.left + r.right) / 2 - (b.left + b.right) / 2,
+            centerY: (r.top + r.bottom) / 2 - (b.top + b.bottom) / 2,
+          };
+        });
+        expect(line.beforeStyle).toBe('dashed');
+        expect(line.afterStyle).toBe('dashed');
+        expect(line.beforeColor).toBe(line.lineStrong);
+        expect(Number.parseFloat(line.font)).toBeLessThanOrEqual(13);
+        expect(Math.abs(line.centerX)).toBeLessThanOrEqual(2);
+        expect(Math.abs(line.centerY)).toBeLessThanOrEqual(2);
+        expect(seriousViolations(await runAxe(page)), `${scheme} axe`).toEqual([]);
+        await show.click();
+        await page.locator('.hand .ai-bar').first().waitFor();
+        expect(await page.getByRole('button', { name: 'AI の評価を隠す' }).count()).toBe(1);
+        expect(problems).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    }
+  });
+
+  it('隠した状態は、手を進めても、別の判断へ飛んでも、画面を開き直しても（再読み込みしても）残る。棒の出ない手（ほかの人の打牌）には、帯のボタンも「出す」も出ない', { timeout: 120_000 }, async () => {
+    const { context, page } = await open({ width: 1440, height: 900 });
+    try {
+      await openReplay(page);
+      await nextDecision(page);
+      await page.getByRole('button', { name: 'AI の評価を隠す' }).click();
+      await page.keyboard.press('Period'); // 自分の打牌の手（判断なし）
+      expect(await page.locator('.board-col > .ai-band').count()).toBe(0);
+      await nextDecision(page);
+      await page.getByRole('button', { name: 'AI の評価を出す' }).waitFor();
+      expect(await page.locator('.hand .ai-bar').count()).toBe(0);
+      // 画面を開き直す（半荘のページへ戻って、また開く）
+      await page.keyboard.press('Alt+ArrowLeft');
+      await openReplay(page);
+      await nextDecision(page);
+      await page.getByRole('button', { name: 'AI の評価を出す' }).waitFor();
+      expect(await page.locator('.hand .ai-bar').count()).toBe(0);
+      // ページを読み込み直しても残る（起動し直しと同じ）
+      await page.reload();
+      await waitForMainReady(page);
+      await waitForSidebarCounts(page, 20_000);
+      await openReplay(page);
+      await nextDecision(page);
+      await page.getByRole('button', { name: 'AI の評価を出す' }).waitFor();
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('鳴きの判断の手: 右の欄の候補の一覧も隠れ、静かな 1 行「AI の評価を隠しています。」と「出す」。押すと一覧が戻る。卓・手牌は動かない', { timeout: 120_000 }, async () => {
+    const { context, page } = await open({ width: 1440, height: 900 });
+    try {
+      await openReplay(page);
+      await nextDecision(page, 3);
+      await page.locator('section.answer [data-ai="eval"]').waitFor();
+      const before = await replayBoxes(page);
+      // 打牌ではないので、帯のボタンは無い。隠すのは、打牌の手の帯（ここでは、最初の自分の判断）
+      expect(await page.locator('.board-col > .ai-band').count()).toBe(0);
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('ArrowLeft');
+      await page.getByRole('button', { name: 'AI の評価を隠す' }).click();
+      await nextDecision(page, 2);
+      await page.locator('.ai-off-note').waitFor();
+      expect(await page.locator('section.answer [data-ai="eval"]').count()).toBe(0);
+      const note = await page.locator('.ai-off-note').evaluate((el) => ({ text: el.textContent ?? '', color: getComputedStyle(el).color }));
+      expect(note.text.replace(/\s+/g, '')).toBe('AIの評価を隠しています。出す');
+      expect(note.color).toBe(await mutedColor(page));
+      expect(seriousViolations(await runAxe(page))).toEqual([]);
+      const hiddenBoxes = await replayBoxes(page);
+      for (const name of ['column', 'table', 'hand', 'handWrap'] as const) {
+        expect(Math.abs(before[name].top - hiddenBoxes[name].top), `${name}.top`).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(before[name].height - hiddenBoxes[name].height), `${name}.height`).toBeLessThanOrEqual(0.5);
+      }
+      await page.getByRole('button', { name: '出す' }).click();
+      await page.locator('section.answer [data-ai="eval"]').waitFor();
+      expect(await page.locator('.ai-off-note').count()).toBe(0);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('キーの割り当て「AI の評価の表示」（既定は無し）: 割り当てたキーで切り替わる。答える場面と答え合わせは、今までどおり（隠していても、答え合わせのあとの棒は出る）', { timeout: 120_000 }, async () => {
+    const { context, page } = await open({ width: 1440, height: 900, scenario: scenario({ keys: { ...defaultReplayKeys(), toggle_ai: 'KeyA' } }) });
+    try {
+      await openReplay(page);
+      await nextDecision(page);
+      await page.locator('.hand .ai-bar').first().waitFor();
+      await page.keyboard.press('KeyA');
+      await page.getByRole('button', { name: 'AI の評価を出す' }).waitFor();
+      expect(await page.locator('.hand .ai-bar').count()).toBe(0);
+      // 隠したまま、迷いの場面へ。答える前は棒も帯のボタンも無い。答え合わせのあとは、棒が出る
+      await gotoScene(page, 'k1h1e7');
+      expect(await page.locator('.board-col > .ai-band').count()).toBe(0);
+      expect(await page.locator('[data-ai]').count()).toBe(0);
+      await answerCurrent(page);
+      expect(await page.locator('.hand .ai-bar').count()).toBeGreaterThanOrEqual(13);
+      expect(await page.locator('.board-col > .ai-band').count()).toBe(0);
+      // 場面でキーを押しても、状態は変わらない（局の頭から自分の判断へ進むと、まだ隠れている）
+      await page.keyboard.press('KeyA');
+      await page.keyboard.press('Home');
+      for (let index = 0; index < 6; index += 1) {
+        await page.keyboard.press('ArrowRight');
+        if ((await page.getByRole('button', { name: 'AI の評価を出す' }).count()) > 0) break;
+      }
+      expect(await page.getByRole('button', { name: 'AI の評価を出す' }).count()).toBe(1);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('キーの一覧に「AI の評価の表示」が出る（既定は「なし」）', { timeout: 60_000 }, async () => {
+    const { context, page } = await open({ width: 1440, height: 900 });
+    try {
+      await openReplay(page);
+      await openKeyHelp(page);
+      expect(await page.locator('.kp-row[data-action="toggle_ai"] .kp-name').textContent()).toContain('AI の評価の表示');
+      expect(await page.locator('.kp-row[data-action="toggle_ai"] .kp-key').textContent()).toBe('なし');
     } finally {
       await context.close();
     }

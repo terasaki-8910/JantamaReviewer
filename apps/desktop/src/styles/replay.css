@@ -67,7 +67,7 @@
   display: none;
 }
 
-.kyoku-btn {
+.pb-row .kyoku-btn {
   gap: 4px;
   padding-inline: 8px;
 }
@@ -86,8 +86,8 @@
 /*
   ---- 操作の段（1 段目: 見出し・局・判断・1手・場面へ飛ぶ・キー。2 段目: 位置の帯） ----
   見え方は、操作の段の幅（コンテナ `pbar` の幅。窓の幅ではない）で 3 つ。下の規則の既定が「中くらい」の見え方:
-  - 広い（1190px 以上）: 進める・戻るのボタンはアイコンと文字、「細かいミスだけ」は文字
-  - 中くらい（960px 以上 1190px 未満。窓 1282px・サイドバー付きは 976px）: 1 段目が 1 行に収まる。前の判断・次の判断だけ文字を残し、
+  - 広い（1210px 以上。操作の段が最大の幅のとき）: 進める・戻るのボタンはアイコンと文字、「細かいミスだけ」は文字
+  - 中くらい（960px 以上 1210px 未満。窓 1282px・サイドバー付きは 976px）: 1 段目が 1 行に収まる。前の判断・次の判断だけ文字（アイコンなし）を残し、
     ほかのボタンはアイコンだけ（名前は title と読み上げに残る）。悪手・迷いの名前は読み上げだけ。「細かいミスだけ」は四角の印だけ（読み上げの名前は同じ）
   - 狭い（960px 未満）: 1 段目が折り返す（見出し・局の選択・進める・戻るのあと、悪手・迷いの前後とキーの一覧が次の行）。悪手・迷いの名前と「細かいミスだけ」の文字は出す
   どの幅でも横にはみ出さない（折り返す）。DOM の並びは、見える並びのまま（Tab の順）。
@@ -108,7 +108,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -177,7 +177,7 @@
 
 .pos {
   box-sizing: border-box;
-  min-width: 80px;
+  min-width: 70px;
   padding: 0 4px;
   font-family: var(--font-mono);
   font-size: 12.5px;
@@ -216,7 +216,6 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-right: 2px;
   font-size: 12.5px;
   color: var(--muted);
   white-space: nowrap;
@@ -316,7 +315,12 @@
   background: currentcolor;
 }
 
-@container pbar (960px <= width < 1190px) {
+@container pbar (960px <= width < 1210px) {
+  /* 前の判断・次の判断は、文字だけ（アイコンは、幅が足りるときだけ） */
+  .pb-steps .btn.has-text .ic {
+    display: none;
+  }
+
   .jump .fm-toggle {
     min-width: 32px;
     padding: 0 7px;
@@ -344,7 +348,7 @@
 }
 
 /* 広い: 進める・戻るのボタンの文字を出す */
-@container pbar (width >= 1190px) {
+@container pbar (width >= 1210px) {
   .pb-steps .btn .lbl:not(.keep) {
     position: static;
     width: auto;

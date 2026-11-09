@@ -134,7 +134,7 @@ export function ControlBar({ timeline, g, scenes, nav, keys, answered, currentKe
       <button
         key={def.id}
         type="button"
-        className="btn sm"
+        className={def.keepText === true ? 'btn sm has-text' : 'btn sm'}
         id={def.id}
         ref={bind(def.action)}
         aria-label={def.label}

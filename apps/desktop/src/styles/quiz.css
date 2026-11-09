@@ -1391,6 +1391,13 @@
     min-height: 0;
     align-content: stretch;
     grid-template-rows: auto minmax(0, 1fr) auto;
+
+    /* 行どうしの隙間は取らない（卓の上の 1 行の下の 6px は下で、卓と手牌の間は、手牌の上の棒の帯が受け持つ。空きを卓の大きさに回す） */
+    row-gap: 0;
+  }
+
+  .board-col > .board-tools {
+    margin-bottom: 6px;
   }
 
   .board-col > .table-wrap {
