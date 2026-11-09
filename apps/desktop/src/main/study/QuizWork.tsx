@@ -77,7 +77,8 @@ export function QuizWork({ work, decision, mode, info, board, past, anyCalled, n
         <Hand
           items={work.items}
           interactive={!past}
-          kind={decision.kind}
+          // リーチの判断（E-63）は、打牌の判断と同じ手牌の選び方（ダマで切る牌を選ぶ）
+          kind={decision.kind === 'riichi' ? 'discard' : decision.kind}
           selected={work.selected}
           revealed={work.revealed}
           marks={work.marks}
@@ -85,6 +86,7 @@ export function QuizWork({ work, decision, mode, info, board, past, anyCalled, n
           calledCaption={work.calledFrom === null ? null : `${work.calledFrom}の打牌`}
           dora={work.dora}
           onPick={work.onPick}
+          blocked={work.blocked}
           bars={work.bars}
           reads={popover.handReads}
         />
@@ -96,6 +98,7 @@ export function QuizWork({ work, decision, mode, info, board, past, anyCalled, n
         quiz={work.quiz}
         pickedTile={work.pickedTile}
         options={work.options}
+        riichi={work.riichi}
         calledFrom={work.calledFrom}
         dora={work.dora}
         nextLabel={nextLabel}

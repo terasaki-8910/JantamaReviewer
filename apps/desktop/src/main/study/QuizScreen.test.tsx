@@ -6,6 +6,7 @@ import { answerRow } from '../../../tests/fake-study';
 import { decisionOf, renderQuiz } from '../../../tests/study-harness';
 import { revealed } from '../../../tests/reveal';
 import { doraKinds } from './dora';
+import { tileName } from './tiles';
 
 
 /** 試験の「いま」: 2026 年 10 月 9 日 22:00（日付だけ動かす）。 */
@@ -580,17 +581,8 @@ describe('U-16 鳴き（チー・ポン・スルー）の判断', () => {
   });
 });
 
-describe('U-16 リーチ・和了・カンの判断も、雀魂と同じ並びのボタンで答える', () => {
+describe('U-16 和了・カンの判断も、雀魂と同じ並びのボタンで答える（リーチの判断は U-61）', () => {
   const labelsOf = () => screen.getAllByRole('radio').map((radio) => radio.querySelector('.c-name')?.textContent);
-
-  it('リーチ: リーチ → しない', () => {
-    renderQuiz({ report: 'fx1a', key: 'k1h0e10' });
-    expect(labelsOf()).toEqual(['リーチ', 'しない']);
-    expect(screen.getByText(/^実戦：リーチ$/)).toBeInTheDocument();
-    expect(gate()).toBe('リーチ・しないのどちらかを選ぶと押せます');
-    // 鳴く牌は無い（自分の手番）。ツモ牌は右端
-    expect(document.querySelector('.cap-top')).toBeNull();
-  });
 
   it('和了: ツモ（またはロン）→ スキップ', () => {
     const win = decisionOf('fx1a', { key: 'k1h0e11' });
@@ -606,17 +598,228 @@ describe('U-16 リーチ・和了・カンの判断も、雀魂と同じ並び�
     await user.click(screen.getAllByRole('radio')[0] as HTMLElement);
     expect(document.querySelectorAll('.slot[data-use]').length).toBeGreaterThan(0);
   });
+});
 
-  it('リーチの答え合わせ: 棒は「リーチ」「しない」。受け入れ枚数は出さない。実戦の行動は見出しに', async () => {
-    const { user, probe } = renderQuiz({ report: 'fx1a', key: 'k1h0e10' });
-    await user.click(screen.getAllByRole('radio')[0] as HTMLElement);
+describe('U-61 リーチの出題（E-63）: 手牌を押してダマ、「リーチ」を押すと宣言牌を選ぶ', () => {
+  /** 002c の南…（位置 3）の 5巡目。リーチ 99.5%・宣言牌の局面あり（8m 84.9%・5m 15.1%）。実戦はリーチ（宣言牌 8m）。 */
+  const WITH_DECLARATION = { report: 'fx1d' as const, find: (d: Decision) => d.kind === 'riichi' && d.kyokuPosition === 3 && d.entryIndex === 5 };
+  /** 002c の位置 2 の 8巡目。リーチ 0.17%・ダマの 1位は 7s 93.5%。宣言牌の局面は無い。実戦はダマ。 */
+  const DAMA_BEST = { report: 'fx1d' as const, find: (d: Decision) => d.kind === 'riichi' && d.kyokuPosition === 2 && d.entryIndex === 13 };
+  /** 002c の位置 2 の 9巡目。リーチ 50.7%・ダマ 49.3%。宣言牌の局面は無い。実戦はダマ。 */
+  const COINFLIP = { report: 'fx1d' as const, find: (d: Decision) => d.kind === 'riichi' && d.kyokuPosition === 2 && d.entryIndex === 14 };
+  /** f9da の東2局…（位置 1）の 10巡目。実戦はリーチ。宣言牌の局面は無い（宣言牌の選択肢が 1 つだけ）。 */
+  const REACH_NO_DECLARATION = { report: 'fx1a' as const, key: 'k1h0e10' };
+
+  const toggle = () => screen.getByRole('button', { name: 'リーチ' });
+  const handTile = (tile: string) =>
+    screen.getAllByRole('button', { name: new RegExp(`^${tileName(tile)}(（ツモ牌）)?を切る`) })[0] as HTMLElement;
+  const pickText = () => document.querySelector('.pick')?.textContent ?? '';
+
+  it('ボタンは「リーチ」の切り替え 1 つだけ（しない、は無い）。手牌は打牌の判断と同じく全部押せる。答える前に AI の情報は無い（U-1）', () => {
+    renderQuiz(WITH_DECLARATION);
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'しない' })).toBeNull();
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false');
+    expect(handButtons()).toHaveLength(14);
+    for (const button of handButtons()) expect(button).toBeEnabled();
+    expect(gate()).toBe('切る牌を選ぶか、「リーチ」を押すと押せます');
+    expect(submit()).toBeDisabled();
+    expect(pickText()).toBe('切る牌を選ぶか、「リーチ」を押してください');
+    expect(document.querySelector('[data-ai]')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/\d\s*%|Mortal/);
+    // 見出しの実戦の行動は、リーチ（宣言牌つき）
+    expect(screen.getByText('実戦：リーチ（打8m）')).toBeInTheDocument();
+  });
+
+  it('手牌を押すとダマで切る答え。AI の1位（リーチ）と違う側なので不正解。答え合わせは「リーチ 99.5%・ダマ 0.5%」の 1 行と、手牌の上のダマの棒、宣言牌の候補', async () => {
+    const { user, probe } = renderQuiz(WITH_DECLARATION);
+    await user.click(handTile('8m'));
+    expect(pickText()).toBe('打8m');
+    expect(gate()).toBe('AIの評価が出ます。出したあとは答えを変えられません');
+    await user.type(reasonBox(), 'ダマで十分');
+    await user.click(submit());
+    await revealed();
+    expect(probe.recorded[0]?.choice).toEqual({ type: 'dahai', tile: '8m' });
+    expect(probe.recorded[0]?.correct).toBe(false);
+    const verdict = document.querySelector('[data-ai="verdict"]') as HTMLElement;
+    expect(verdict.getAttribute('data-result')).toBe('ng');
+    expect(verdict.querySelector('.v-text')?.textContent).toMatch(/^打8m は AI が 0\.\d\d% の確率で選ぶ手です正解は、リーチかダマかが確率の大きいほう（リーチ 99\.5%・ダマ 0\.5%）で/);
+    expect(document.querySelector('[data-ai="riichi-line"]')?.textContent).toBe('リーチ 99.5%・ダマ 0.5%');
+    expect(document.querySelectorAll('.hand [data-ai="bar"]')).toHaveLength(14);
+    // 実戦がリーチだったので、宣言牌の候補も出る（実戦の牌 8m は、AI の1位でもある）
+    const rows = [...document.querySelectorAll('[data-ai="candidate"]')];
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.querySelector('.btag')?.textContent).toBe('実戦・AI');
+    expect(screen.getByText('リーチしたときの宣言牌の候補')).toBeInTheDocument();
+    expect(document.querySelector('.what')?.textContent).toBe('自分打8m');
+  });
+
+  it('「リーチ」を押すと宣言牌を選ぶ段になり、宣言牌の候補に無い牌は押せない（薄く出る）。もう一度押すとダマに戻る', async () => {
+    const { user } = renderQuiz(WITH_DECLARATION);
+    await user.click(toggle());
+    expect(toggle()).toHaveAttribute('aria-pressed', 'true');
+    expect(gate()).toBe('宣言牌を選ぶと押せます');
+    expect(pickText()).toBe('宣言牌を選んでください');
+    const enabled = handButtons().filter((button) => !(button as HTMLButtonElement).disabled);
+    expect(enabled.length).toBeGreaterThanOrEqual(1);
+    expect(enabled.length).toBeLessThan(handButtons().length);
+    for (const button of enabled) expect(button.getAttribute('aria-label')).toMatch(/^(八萬|五萬)/);
+    for (const button of handButtons().filter((b) => (b as HTMLButtonElement).disabled)) expect(button).toHaveAttribute('data-off', '1');
+    // Tab の止まり場所は、押せる牌の中に 1 つ
+    expect(handButtons().filter((button) => button.tabIndex === 0)).toHaveLength(1);
+    expect(handButtons().find((button) => button.tabIndex === 0)).toBeEnabled();
+    await user.click(toggle());
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false');
+    for (const button of handButtons()) expect(button).toBeEnabled();
+    expect(gate()).toBe('切る牌を選ぶか、「リーチ」を押すと押せます');
+  });
+
+  it('宣言牌を選んで答える: リーチ（打8m）は、リーチが大きい側で、宣言牌も 1位なので一発正解（3日後）。選び直しの回数は、ダマ → リーチで 1 回', async () => {
+    const { user, probe } = renderQuiz(WITH_DECLARATION);
+    await user.click(handTile('5m'));
+    await user.click(toggle());
+    await user.click(handTile('8m'));
+    expect(pickText()).toBe('リーチ 打8m');
+    expect(handTile('8m')).toHaveAttribute('aria-pressed', 'true');
     await user.type(reasonBox(), '良形の聴牌');
     await user.click(submit());
     await revealed();
-    expect(probe.recorded[0]?.choice).toEqual({ type: 'option', id: 'reach' });
+    expect(probe.recorded[0]).toMatchObject({ choice: { type: 'riichi', tile: '8m' }, correct: true, reselect_count: 1 });
+    const verdict = document.querySelector('[data-ai="verdict"]') as HTMLElement;
+    expect(verdict.getAttribute('data-result')).toBe('ok');
+    expect(verdict.querySelector('.v-text')?.textContent).toMatch(/^リーチ（打8m） は AI が \d+\.\d\d% の確率で選ぶ手です/);
+    expect(document.querySelector('.what')?.textContent).toBe('自分リーチ（打8m）');
+    // 選び直したので、一発正解にはならない（1日後）
+    expect(probe.recorded[0]?.interval_days).toBe(1);
+    // 答えの牌に、自分の印
+    expect(screen.getByRole('button', { name: /^八萬.*（自分・実戦・AI）$/ })).toBeDisabled();
+  });
+
+  it('宣言牌の局面の候補の 2 位（5m 15.1%）は、1位の半分に届かないので不正解（リーチの側は合っている）', async () => {
+    const { user, probe } = renderQuiz(WITH_DECLARATION);
+    await user.click(toggle());
+    await user.click(handTile('5m'));
+    await user.click(submit());
+    await revealed();
+    expect(probe.recorded[0]).toMatchObject({ choice: { type: 'riichi', tile: '5m' }, correct: false, reselect_count: 0 });
+    expect(document.querySelector('.what')?.textContent).toBe('自分リーチ（打5m）');
+  });
+
+  it('リーチの宣言牌を選ぶ段で、選んだ牌をもう一度押すと答えが外れる', async () => {
+    const { user } = renderQuiz(WITH_DECLARATION);
+    await user.click(toggle());
+    await user.click(handTile('8m'));
+    expect(submit()).toBeEnabled();
+    await user.click(handTile('8m'));
+    expect(submit()).toBeDisabled();
+    expect(pickText()).toBe('宣言牌を選んでください');
+  });
+
+  it('ダマが大きい側（リーチ 0.17%）: ダマの候補の 1位を切れば一発正解（3日後）。AI の評価は「リーチ 0.2%・ダマ 99.8%」。実戦もダマなので宣言牌の候補は出ない', async () => {
+    const { user, probe } = renderQuiz(DAMA_BEST);
+    await user.click(handTile('7s'));
+    await user.click(submit());
+    await revealed();
+    expect(probe.recorded[0]).toMatchObject({ choice: { type: 'dahai', tile: '7s' }, correct: true, interval_days: 3 });
+    expect(document.querySelector('[data-ai="riichi-line"]')?.textContent).toBe('リーチ 0.2%・ダマ 99.8%');
+    expect(screen.queryByText('リーチしたときの宣言牌の候補')).toBeNull();
+    expect(document.querySelector('[data-ai="riichi-note"]')).toBeNull();
+    expect(document.querySelector('[data-ai="verdict"] .v-rule')?.textContent).toBe('AI の1位の手です（リーチかダマかと、切る牌が、どちらも1位）');
+  });
+
+  it('宣言牌の局面が無く、実戦もダマの問題: 「リーチ」を押すとそれで答えが決まり（牌は選ばない）、答え合わせに、宣言牌の AI の評価が無いわけを 1 行で出す', async () => {
+    const { user, probe } = renderQuiz(COINFLIP);
+    expect(gate()).toBe('切る牌を選ぶか、「リーチ」を押すと押せます');
+    await user.click(toggle());
+    expect(toggle()).toHaveAttribute('aria-pressed', 'true');
+    expect(pickText()).toBe('リーチ');
+    expect(submit()).toBeEnabled();
+    // 手牌はそのまま押せる
+    for (const button of handButtons()) expect(button).toBeEnabled();
+    await user.click(submit());
+    await revealed();
+    expect(probe.recorded[0]).toMatchObject({ choice: { type: 'riichi', tile: null }, correct: true });
+    expect(document.querySelector('[data-ai="riichi-line"]')?.textContent).toBe('リーチ 50.7%・ダマ 49.3%');
+    expect(document.querySelector('[data-ai="riichi-note"]')?.textContent).toBe('実戦ではリーチしなかったので、宣言牌の AI の評価はありません。');
+    expect(document.querySelector('.what')?.textContent).toBe('自分リーチ');
+    // 手牌の上のダマの棒は出る
+    expect(document.querySelectorAll('.hand [data-ai="bar"]')).toHaveLength(14);
+  });
+
+  it('宣言牌の局面が無いとき、「リーチ」を押したあとに手牌を押すと、ダマの答えに替わる（答えは 1 つ）。もう一度「リーチ」を押すと外れる', async () => {
+    const { user } = renderQuiz(COINFLIP);
+    await user.click(toggle());
+    await user.click(handButtons()[0] as HTMLElement);
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false');
+    expect(pickText()).toMatch(/^打/);
+    await user.click(toggle());
+    expect(pickText()).toBe('リーチ');
+    await user.click(toggle());
+    expect(submit()).toBeDisabled();
+    expect(pickText()).toBe('切る牌を選ぶか、「リーチ」を押してください');
+  });
+
+  it('実戦でリーチしたが宣言牌の局面が牌譜に無い問題: 実戦は「リーチ」、答え合わせの一言は、宣言牌の選択肢が 1 つだけだったこと', async () => {
+    const { user, probe } = renderQuiz(REACH_NO_DECLARATION);
+    expect(screen.getByText(/^実戦：リーチ$/)).toBeInTheDocument();
+    await user.click(toggle());
+    await user.click(submit());
+    await revealed();
+    expect(probe.recorded[0]).toMatchObject({ choice: { type: 'riichi', tile: null }, correct: true });
+    expect(document.querySelector('[data-ai="riichi-note"]')?.textContent).toBe('実戦では宣言牌の選択肢が 1 つだけだったので、宣言牌の AI の評価はありません。');
+  });
+
+  it('「リーチ」は、キーボードで押せる（Tab で手牌のあとに止まり、Space で入り、もう一度で外れる）', async () => {
+    const { user } = renderQuiz(WITH_DECLARATION);
+    toggle().focus();
+    expect(toggle()).toHaveFocus();
+    await user.keyboard(' ');
+    expect(toggle()).toHaveAttribute('aria-pressed', 'true');
+    await user.keyboard('{Enter}');
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('前の形（ボタン「リーチ」「しない」）で保存した答えは、開くと今までどおり「リーチ」「リーチしない」と出て、保存した正誤のまま', () => {
+    const decision = decisionOf('fx1d', WITH_DECLARATION);
+    const key = keyOfDecision(decision);
+    const reach = renderQuiz({ ...WITH_DECLARATION, existing: answerRow({ id: 5, session_id: 'sess', decision_key: key, choice: { type: 'option', id: 'reach' }, correct: true }) });
+    expect(document.querySelector('.qz')?.getAttribute('data-state')).toBe('revealed');
+    expect(document.querySelector('.what')?.textContent).toBe('自分リーチ');
+    expect(document.querySelector('[data-ai="verdict"]')?.getAttribute('data-result')).toBe('ok');
     const labels = [...document.querySelectorAll('[data-ai="candidate"] .lab b')].map((b) => b.textContent);
     expect(labels).toEqual(expect.arrayContaining(['リーチ', 'しない']));
-    expect(document.querySelector('[data-ai="ukeire-box"]')).toBeNull();
+    expect(document.querySelector('[data-ai="riichi-line"]')).toBeNull();
+    reach.unmount();
+    renderQuiz({ ...WITH_DECLARATION, existing: answerRow({ id: 6, session_id: 'sess', decision_key: key, choice: { type: 'option', id: 'pass' }, correct: false }) });
+    expect(document.querySelector('.what')?.textContent).toBe('自分リーチしない');
+    expect(document.querySelector('[data-ai="verdict"]')?.getAttribute('data-result')).toBe('ng');
+    expect(document.querySelector('[data-ai="verdict"] .v-rule')?.textContent).toMatch(/^正解は、AI の1位（リーチ [\d.]+%）か、その半分の [\d.]+% 以上の手$/);
+  });
+});
+
+describe('E-62 鳴きの判断の正解: 確率が最大のボタンだけ（ポン 55.8%・スルー 44.2%）', () => {
+  /** f9da の東3局1本場 1巡目: ポン 55.8%・スルー 44.2%。実戦もポン。 */
+  const PON_OR_PASS = { report: 'fx1a' as const, find: (d: Decision) => d.kind === 'call' && d.kyokuPosition === 4 && d.entryIndex === 1 };
+  const radioOf = (id: string) => document.querySelector<HTMLElement>(`[data-option="${id}"]`) as HTMLElement;
+
+  it('スルーは不正解（前の決まりなら、半分以上で正解だった）。正解の一言は「確率が最大のボタン（ポン …）だけです」。1日後に出す', async () => {
+    const { user, probe } = renderQuiz(PON_OR_PASS);
+    await user.click(radioOf('pass'));
+    await user.click(submit());
+    await revealed();
+    expect(probe.recorded[0]).toMatchObject({ choice: { type: 'option', id: 'pass' }, correct: false, interval_days: 1 });
+    const verdict = document.querySelector('[data-ai="verdict"]') as HTMLElement;
+    expect(verdict.getAttribute('data-result')).toBe('ng');
+    expect(verdict.querySelector('.v-rule')?.textContent).toMatch(/^正解は、確率が最大のボタン（.+をポン 55\.\d\d%）だけです$/);
+  });
+
+  it('ポンは正解で、AI の1位と同じ手なので一発正解（3日後）', async () => {
+    const { user, probe } = renderQuiz(PON_OR_PASS);
+    await user.click(radioOf('pon'));
+    await user.click(submit());
+    await revealed();
+    expect(probe.recorded[0]).toMatchObject({ choice: { type: 'option', id: 'pon' }, correct: true, interval_days: 3 });
+    expect(document.querySelector('[data-ai="verdict"] .v-rule')?.textContent).toBe('AI の1位の手です（確率が最大のボタンだけが正解）');
   });
 });
 

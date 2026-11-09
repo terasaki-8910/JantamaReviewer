@@ -108,8 +108,11 @@ export interface QuizAnswer {
 /** もう一度の問題の、保存しない答えの番号（保存した答えの番号は 1 から）。 */
 const PRACTICE_ROW_ID = -1;
 
+/** 選び直しを数える鍵。打牌は牌の種類（赤五は普通の五）、リーチの宣言は「リーチ」と宣言牌の種類、ボタンはその鍵。 */
 function keyOf(choice: QuizChoice): string {
-  return choice.type === 'dahai' ? plainTile(choice.tile) : choice.id;
+  if (choice.type === 'dahai') return plainTile(choice.tile);
+  if (choice.type === 'riichi') return choice.tile === null ? 'riichi' : `riichi:${plainTile(choice.tile)}`;
+  return choice.id;
 }
 
 export function useQuizAnswer(options: QuizAnswerOptions): QuizAnswer {
