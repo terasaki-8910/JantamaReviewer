@@ -139,6 +139,7 @@ pub fn run() {
             study::commands::list_answers,
             study::commands::get_daily_set,
             study::commands::save_daily_set,
+            study::commands::append_daily_set,
             study::commands::count_solved,
             study::commands::list_weeks,
             study::commands::set_week,

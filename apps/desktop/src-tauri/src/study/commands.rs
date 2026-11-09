@@ -137,6 +137,19 @@ pub async fn save_daily_set(
     study.with(&data_dir(&core), |db| db.save_daily_set(&date, &items))
 }
 
+/// その日の今日の出題の組の後ろに、問題を足す（「もう N 問」。U-62）。その日の組にすでにある問題は足さない。足したあとの組（全部）を返す。
+#[tauri::command]
+pub async fn append_daily_set(
+    window: WebviewWindow,
+    core: State<'_, SharedCore>,
+    study: State<'_, SharedStudy>,
+    date: String,
+    items: Vec<ProblemRef>,
+) -> Result<Vec<ProblemRef>, String> {
+    ensure_main(&window)?;
+    study.with(&data_dir(&core), |db| db.append_daily_set(&date, &items))
+}
+
 /// すべての週の記録（手で入れた成績と来週の重点。週の古い順。U-30）。
 #[tauri::command]
 pub async fn list_weeks(

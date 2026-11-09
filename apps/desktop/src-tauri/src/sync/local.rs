@@ -34,13 +34,14 @@ use crate::study::{
 };
 
 /// 同期する設定の項目の名前（データの保存先と窓の位置は入れない）。
-pub const SETTING_NAMES: [&str; 9] = [
+pub const SETTING_NAMES: [&str; 10] = [
     "trigger",
     "orientation",
     "sound",
     "doubt_only",
     "capture_keywords",
     "daily_count",
+    "close_call_ratio",
     "highlight_dora",
     "show_all_mismatches",
     "replay_keys",
@@ -526,6 +527,7 @@ fn setting_value(settings: &Settings, name: &str) -> Option<serde_json::Value> {
         "doubt_only" => serde_json::to_value(settings.doubt_only),
         "capture_keywords" => serde_json::to_value(&settings.capture_keywords),
         "daily_count" => serde_json::to_value(settings.daily_count),
+        "close_call_ratio" => serde_json::to_value(settings.close_call_ratio),
         "highlight_dora" => serde_json::to_value(settings.highlight_dora),
         "show_all_mismatches" => serde_json::to_value(settings.show_all_mismatches),
         "replay_keys" => serde_json::to_value(&settings.replay_keys),
@@ -545,6 +547,9 @@ fn set_setting(settings: &mut Settings, name: &str, text: &str) -> Result<(), St
             settings.capture_keywords = serde_json::from_str(text).map_err(bad)?
         }
         "daily_count" => settings.daily_count = serde_json::from_str(text).map_err(bad)?,
+        "close_call_ratio" => {
+            settings.close_call_ratio = serde_json::from_str(text).map_err(bad)?
+        }
         "highlight_dora" => settings.highlight_dora = serde_json::from_str(text).map_err(bad)?,
         "show_all_mismatches" => {
             settings.show_all_mismatches = serde_json::from_str(text).map_err(bad)?

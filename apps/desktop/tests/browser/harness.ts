@@ -414,6 +414,19 @@ export function tauriMockScript(scenario: Scenario): string {
       case 'save_daily_set':
         if (dailySets[args.date] === undefined) dailySets[args.date] = args.items;
         return JSON.parse(JSON.stringify(dailySets[args.date]));
+      case 'append_daily_set': {
+        // その日の組の後ろに足す（すでにある問題は足さない）。study.sqlite の daily_sets の偽物
+        const current = (dailySets[args.date] ?? []) as Array<{ session_id: string; decision_key: string }>;
+        const known = new Set(current.map((item) => `${item.session_id}/${item.decision_key}`));
+        const added = (args.items as typeof current).filter((item) => {
+          const id = `${item.session_id}/${item.decision_key}`;
+          if (known.has(id)) return false;
+          known.add(id);
+          return true;
+        });
+        dailySets[args.date] = [...current, ...added];
+        return JSON.parse(JSON.stringify(dailySets[args.date]));
+      }
       case 'list_weeks':
         return JSON.parse(JSON.stringify(weeks.slice().sort(function (a, b) { return a.week < b.week ? -1 : 1; })));
       case 'set_week': {

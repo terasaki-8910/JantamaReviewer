@@ -182,6 +182,8 @@ fn populate(dev: &Dev) -> (String, String) {
         // 既定（入）とは違う値にして、設定の行で届くことを確かめる（W-15）
         s.doubt_only = false;
         s.daily_count = 9;
+        // 既定（1/4）とは違う値にして、設定の行で届くことを確かめる（E-64）
+        s.close_call_ratio = 0.5;
         s.orientation = Orientation::Horizontal;
         s.trigger = Trigger::Key {
             code: "F13".to_string(),
@@ -335,6 +337,11 @@ fn d4_records_round_trip_through_the_sync_rows_into_another_local_db_identically
     assert!(!b.ports.settings().sound);
     assert!(!b.ports.settings().doubt_only, "迷いだけの設定も届く");
     assert_eq!(b.ports.settings().daily_count, 9);
+    assert_eq!(
+        b.ports.settings().close_call_ratio,
+        0.5,
+        "僅差の局面の割合も届く"
+    );
     // 解決した局面（D-6）が、同じ時刻のまま届く
     let resolved = b.store().load_resolved(&sa).unwrap();
     assert_eq!(resolved.decisions.len(), 2);
@@ -1212,6 +1219,10 @@ fn d4_a_new_device_takes_the_existing_settings_and_never_overwrites_them_with_it
     b.cycle(1_100_000).unwrap();
     let s = b.ports.settings();
     assert!(!s.sound && s.daily_count == 9 && s.orientation == Orientation::Horizontal);
+    assert_eq!(
+        s.close_call_ratio, 0.5,
+        "既定（1/4）の B が、A の値を上書きしない"
+    );
     assert!(!s.doubt_only, "既定（入）の B が、A の切を上書きしない");
     assert!(matches!(s.trigger, Trigger::Key { .. }));
     // A に、B の既定値が戻ってこない
@@ -1225,6 +1236,64 @@ fn d4_a_new_device_takes_the_existing_settings_and_never_overwrites_them_with_it
     );
     assert_eq!(b.ports.settings().widget_position, None);
     assert_eq!(b.ports.settings().data_dir, b.data());
+}
+
+#[test]
+fn e64_the_close_call_ratio_is_a_synced_setting_and_a_value_that_is_not_allowed_is_refused() {
+    use super::local::ApplyResult;
+    use super::merge::LocalOp;
+
+    // 同期する設定の名前に入っている（データの保存先・窓の位置とは違う）
+    assert!(super::local::SETTING_NAMES.contains(&"close_call_ratio"));
+    let (_server, mut a, mut b, _sa, _sb) = pair();
+    b.ports.settings.lock().unwrap().close_call_ratio = 0.25;
+    b.cycle(2_000_000).unwrap();
+    a.cycle(2_100_000).unwrap();
+    assert_eq!(
+        a.ports.settings().close_call_ratio,
+        0.25,
+        "あとの変更が届く"
+    );
+
+    // 使えない値（1/4 と 1/2 のほか）が届いたら、入れずに断る（手元の設定は変わらない）
+    let key = make_key(Kind::Setting, &["close_call_ratio"]);
+    let results = a.local.apply(
+        &[LocalOp::Put {
+            key: key.clone(),
+            value: "0.3".to_string(),
+            expect: Some("0.25".to_string()),
+        }],
+        &BTreeMap::new(),
+    );
+    assert!(
+        matches!(results.as_slice(), [ApplyResult::Failed(_)]),
+        "{results:?}"
+    );
+    assert_eq!(a.ports.settings().close_call_ratio, 0.25);
+    // 数でない値も断る
+    let results = a.local.apply(
+        &[LocalOp::Put {
+            key: key.clone(),
+            value: "\"half\"".to_string(),
+            expect: Some("0.25".to_string()),
+        }],
+        &BTreeMap::new(),
+    );
+    assert!(
+        matches!(results.as_slice(), [ApplyResult::Failed(_)]),
+        "{results:?}"
+    );
+    // 使える値は入る
+    let results = a.local.apply(
+        &[LocalOp::Put {
+            key,
+            value: "0.5".to_string(),
+            expect: Some("0.25".to_string()),
+        }],
+        &BTreeMap::new(),
+    );
+    assert_eq!(results, vec![ApplyResult::Applied]);
+    assert_eq!(a.ports.settings().close_call_ratio, 0.5);
 }
 
 #[test]

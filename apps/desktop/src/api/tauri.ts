@@ -235,6 +235,9 @@ export const api = {
   /** その日の今日の出題の組を作る。その日の組がすでにあれば、入れ替えずに、あるものを返す（E-24）。 */
   saveDailySet: (date: string, items: StoredProblemRef[]) =>
     invoke<StoredProblemRef[]>('save_daily_set', { date, items }),
+  /** その日の今日の出題の組の後ろに、問題を足す（「もう N 問」。U-62）。その日の組にすでにある問題は足さない。足したあとの組（全部）を返す。 */
+  appendDailySet: (date: string, items: StoredProblemRef[]) =>
+    invoke<StoredProblemRef[]>('append_daily_set', { date, items }),
   /** 半荘ごとの、答えた問題の数（半荘を消す確認の「解いた問題 N問」に使う）。 */
   countSolved: (sessionIds: string[]) => invoke<SolvedCount[]>('count_solved', { sessionIds }),
 

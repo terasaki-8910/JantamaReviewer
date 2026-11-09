@@ -2,7 +2,7 @@
 //!
 //! 保存する項目: 迷いマークのボタン（マウスのボタン、または修飾キー付きのキー）、ウィジェットの形と位置、音、
 //! 迷いだけを記録する（既定は入。ウィジェットが 48px 角の「迷い」ボタン 1 つになり、〇△✕ と終局直後メモの画面の部品を出さない）、
-//! 雀魂の窓を探す語、データの保存先、出題の設定（1 日に出す数・ドラを目立たせる）、
+//! 雀魂の窓を探す語、データの保存先、出題の設定（1 日に出す数・僅差の局面の割合・ドラを目立たせる）、
 //! 半荘を通して見る画面の設定（AI の1位と違う判断も飛び先に入れる・キーの割り当て）、
 //! 更新の知らせで「この版は飛ばす」を押した版と、盤面の「読み」の入切（どちらもこの PC だけの値。データの保存先・窓の位置と同じく、
 //! 同期にも書き出しにも入れない）。
@@ -29,6 +29,10 @@ pub const SETTINGS_FILE_NAME: &str = "settings.json";
 pub const DEFAULT_DAILY_COUNT: u32 = 5;
 pub const MIN_DAILY_COUNT: u32 = 1;
 pub const MAX_DAILY_COUNT: u32 = 50;
+
+/// 僅差の局面（F25、E-64）の割合: 2 位の確率が 1 位の確率の何倍以上か。使えるのは 1/4（既定）と 1/2 だけ。
+pub const CLOSE_CALL_RATIOS: [f64; 2] = [0.25, 0.5];
+pub const DEFAULT_CLOSE_CALL_RATIO: f64 = 0.25;
 
 /// データの保存先の既定のフォルダ名（ユーザーのフォルダの直下）。
 pub const DEFAULT_DATA_DIR_NAME: &str = "JantamaReviewerData";
@@ -140,7 +144,7 @@ pub struct WidgetPosition {
     pub y: i32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub trigger: Trigger,
@@ -154,6 +158,9 @@ pub struct Settings {
     pub data_dir: PathBuf,
     /// 1 日に出す問題の数（今日の出題。既定 5）。
     pub daily_count: u32,
+    /// 僅差の局面（F25、E-64）の割合。2 位の確率が 1 位の確率のこの割合以上の打牌の判断を、僅差の局面とする。
+    /// 使えるのは 0.25（2 位が 1 位の 1/4 以上。既定）と 0.5（半分以上）だけ。
+    pub close_call_ratio: f64,
     /// 出題・半荘を通して見る画面で、ドラ表示牌が指す牌の面を黄色にする（既定は切。U-19）。
     pub highlight_dora: bool,
     /// 半荘を通して見る画面で、AI の1位と違う判断も悪手の段の飛び先に入れる（既定は切。R10-4、E-26）。出題は変えない。
@@ -185,6 +192,7 @@ impl Default for Settings {
                 .collect(),
             data_dir: default_data_dir(),
             daily_count: DEFAULT_DAILY_COUNT,
+            close_call_ratio: DEFAULT_CLOSE_CALL_RATIO,
             highlight_dora: false,
             show_all_mismatches: false,
             replay_keys: replay_keys::default_keys(),
@@ -196,12 +204,14 @@ impl Default for Settings {
 }
 
 /// 設定の値が使えないときの理由。
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum SettingsError {
     /// 割り当てられないキー。
     UnsupportedKey(String),
     /// 1 日に出す数が範囲の外。
     DailyCountOutOfRange(u32),
+    /// 僅差の局面の割合が、使える値（1/4 と 1/2）のどちらでもない。
+    CloseCallRatioInvalid(f64),
     /// 半荘を通して見る画面のキーの割り当てが使えない。
     ReplayKeys(ReplayKeysError),
 }
@@ -215,6 +225,10 @@ impl std::fmt::Display for SettingsError {
             SettingsError::DailyCountOutOfRange(value) => write!(
                 f,
                 "1日に出す数は {MIN_DAILY_COUNT} から {MAX_DAILY_COUNT} の間で指定してください: {value}"
+            ),
+            SettingsError::CloseCallRatioInvalid(value) => write!(
+                f,
+                "僅差の局面の割合は 0.25（1/4）か 0.5（1/2）で指定してください: {value}"
             ),
             SettingsError::ReplayKeys(error) => write!(f, "{error}"),
         }
@@ -266,6 +280,10 @@ impl Settings {
             daily_count: field::<u32>(value, "daily_count")
                 .filter(|n| (MIN_DAILY_COUNT..=MAX_DAILY_COUNT).contains(n))
                 .unwrap_or(defaults.daily_count),
+            // 使える割合（1/4 と 1/2）のほかの値・数でない値・無い項目は、既定値にする。
+            close_call_ratio: field::<f64>(value, "close_call_ratio")
+                .filter(|ratio| CLOSE_CALL_RATIOS.contains(ratio))
+                .unwrap_or(defaults.close_call_ratio),
             highlight_dora: field(value, "highlight_dora").unwrap_or(defaults.highlight_dora),
             show_all_mismatches: field(value, "show_all_mismatches")
                 .unwrap_or(defaults.show_all_mismatches),
@@ -315,6 +333,9 @@ impl Settings {
         }
         if !(MIN_DAILY_COUNT..=MAX_DAILY_COUNT).contains(&self.daily_count) {
             return Err(SettingsError::DailyCountOutOfRange(self.daily_count));
+        }
+        if !CLOSE_CALL_RATIOS.contains(&self.close_call_ratio) {
+            return Err(SettingsError::CloseCallRatioInvalid(self.close_call_ratio));
         }
         replay_keys::validate(&self.replay_keys).map_err(SettingsError::ReplayKeys)?;
         Ok(())
@@ -516,6 +537,75 @@ mod tests {
         assert!(SettingsError::DailyCountOutOfRange(0)
             .to_string()
             .contains("1 から 50"));
+    }
+
+    #[test]
+    fn e64_the_close_call_ratio_defaults_to_a_quarter_and_only_a_quarter_or_a_half_is_valid() {
+        assert_eq!(Settings::default().close_call_ratio, 0.25);
+        assert_eq!(DEFAULT_CLOSE_CALL_RATIO, 0.25);
+        // 昔の設定ファイル（この項目が無い）は、既定の 1/4
+        let old = Settings::from_json_str(r#"{ "sound": false, "daily_count": 8 }"#).unwrap();
+        assert_eq!(old.close_call_ratio, 0.25);
+        assert_eq!(old.daily_count, 8);
+        // 使える 2 つ
+        for good in [0.25, 0.5] {
+            let s = Settings {
+                close_call_ratio: good,
+                ..Settings::default()
+            };
+            assert_eq!(s.validate(), Ok(()), "{good}");
+        }
+        // 使えない値は、保存を断る
+        for bad in [0.0, 0.3, 0.75, 1.0, 2.0, -0.25, f64::NAN] {
+            let s = Settings {
+                close_call_ratio: bad,
+                ..Settings::default()
+            };
+            assert!(
+                matches!(s.validate(), Err(SettingsError::CloseCallRatioInvalid(_))),
+                "{bad}"
+            );
+        }
+        assert!(SettingsError::CloseCallRatioInvalid(0.3)
+            .to_string()
+            .contains("0.25"));
+    }
+
+    #[test]
+    fn e64_a_close_call_ratio_that_is_not_allowed_or_not_a_number_loads_as_the_default_and_keeps_the_other_settings(
+    ) {
+        for bad in [
+            "0.3", "0", "1", "3", "-0.5", r#""0.5""#, "null", "true", "[]",
+        ] {
+            let s = Settings::from_json_str(&format!(
+                r#"{{ "close_call_ratio": {bad}, "sound": false, "daily_count": 8 }}"#
+            ))
+            .unwrap();
+            assert_eq!(s.close_call_ratio, 0.25, "{bad}");
+            assert!(!s.sound, "{bad}");
+            assert_eq!(s.daily_count, 8, "{bad}");
+            assert_eq!(s.validate(), Ok(()), "{bad}");
+        }
+        let half = Settings::from_json_str(r#"{ "close_call_ratio": 0.5 }"#).unwrap();
+        assert_eq!(half.close_call_ratio, 0.5);
+        // 0.50 のような書き方でも同じ値
+        let same = Settings::from_json_str(r#"{ "close_call_ratio": 0.50 }"#).unwrap();
+        assert_eq!(same.close_call_ratio, 0.5);
+    }
+
+    #[test]
+    fn e64_the_close_call_ratio_is_saved_and_read_back() {
+        let dir = temp_dir();
+        let path = settings_path(dir.path());
+        let saved = Settings {
+            close_call_ratio: 0.5,
+            ..Settings::default()
+        };
+        saved.save(&path).unwrap();
+        let loaded = Settings::load(&path).unwrap();
+        assert_eq!(loaded, saved);
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("\"close_call_ratio\": 0.5"), "{text}");
     }
 
     #[test]

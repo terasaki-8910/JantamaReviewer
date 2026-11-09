@@ -643,6 +643,50 @@ impl StudyDb {
         Ok(self.daily_set(date)?.unwrap_or_default())
     }
 
+    /// その日の今日の出題の組の後ろに、問題を足す（「もう N 問」。U-62）。足した行は、いまの最後の位置の次から、渡した順に並ぶ
+    /// （その日の組がまだ無ければ、位置 0 から新しく作る）。その日の組にすでにある問題と、渡した問題の中の重複（先のものを残す）は、足さない。
+    /// 問題の形が違うものがあれば、何も足さずに断る。足したあとのその日の組（全部）を返す。
+    pub fn append_daily_set(
+        &mut self,
+        date: &str,
+        items: &[ProblemRef],
+    ) -> Result<Vec<ProblemRef>, StudyError> {
+        let existing = self.daily_set(date)?.unwrap_or_default();
+        for item in items {
+            if !valid_session_id(&item.session_id) || !valid_decision_key(&item.decision_key) {
+                return Err(invalid("今日の出題の問題の形が違います"));
+            }
+        }
+        let mut known: std::collections::HashSet<(&str, &str)> = existing
+            .iter()
+            .map(|p| (p.session_id.as_str(), p.decision_key.as_str()))
+            .collect();
+        let fresh: Vec<&ProblemRef> = items
+            .iter()
+            .filter(|p| known.insert((p.session_id.as_str(), p.decision_key.as_str())))
+            .collect();
+        if fresh.is_empty() {
+            return Ok(existing);
+        }
+        let tx = self.conn.transaction()?;
+        {
+            let mut insert = tx.prepare(
+                "INSERT INTO daily_sets (date, position, session_id, decision_key)
+                 VALUES (?1, ?2, ?3, ?4)",
+            )?;
+            for (offset, item) in fresh.iter().enumerate() {
+                insert.execute(params![
+                    date,
+                    (existing.len() + offset) as i64,
+                    item.session_id,
+                    item.decision_key
+                ])?;
+            }
+        }
+        tx.commit()?;
+        Ok(self.daily_set(date)?.unwrap_or_default())
+    }
+
     /// 半荘ごとの、答えた問題の数（同じ問題を何度答えても 1 問）。答えの無い半荘は 0。渡した順。
     pub fn solved_counts(&self, session_ids: &[String]) -> Result<Vec<(String, u32)>, StudyError> {
         let mut statement = self
@@ -1504,6 +1548,107 @@ mod tests {
         // 形が違う問題・日付は断る
         assert!(db.save_daily_set("2026-10-11", &[item("zzz")]).is_err());
         assert!(db.daily_set("tomorrow").is_err());
+    }
+
+    #[test]
+    fn u62_more_problems_are_appended_after_the_last_position_and_stay_after_reopening() {
+        let (tmp, data, mut db) = open();
+        let item = |key: &str| ProblemRef {
+            session_id: "20261009-190953".to_string(),
+            decision_key: key.to_string(),
+        };
+        let keys = |set: &[ProblemRef]| -> Vec<String> {
+            set.iter().map(|p| p.decision_key.clone()).collect()
+        };
+        let first = db
+            .save_daily_set("2026-10-09", &[item("k0h0e4"), item("k1h0e12")])
+            .unwrap();
+        assert_eq!(first.len(), 2);
+        // 後ろに足す（渡した順）。足した行は、最後の位置の次から
+        let more = db
+            .append_daily_set("2026-10-09", &[item("k2h1e6"), item("k3h0e2")])
+            .unwrap();
+        assert_eq!(keys(&more), ["k0h0e4", "k1h0e12", "k2h1e6", "k3h0e2"]);
+        assert_eq!(db.daily_set("2026-10-09").unwrap().unwrap(), more);
+        // もう一度足す: 前に足した分の後ろに続く
+        let again = db
+            .append_daily_set("2026-10-09", &[item("k4h0e1")])
+            .unwrap();
+        assert_eq!(
+            keys(&again),
+            ["k0h0e4", "k1h0e12", "k2h1e6", "k3h0e2", "k4h0e1"]
+        );
+        // その日の組にすでにある問題と、渡した中の重複は足さない
+        let same = db
+            .append_daily_set(
+                "2026-10-09",
+                &[
+                    item("k0h0e4"),
+                    item("k5h0e1"),
+                    item("k5h0e1"),
+                    item("k2h1e6"),
+                ],
+            )
+            .unwrap();
+        assert_eq!(
+            keys(&same),
+            ["k0h0e4", "k1h0e12", "k2h1e6", "k3h0e2", "k4h0e1", "k5h0e1"]
+        );
+        // 空・全部すでにあるときは、何も変えない
+        assert_eq!(db.append_daily_set("2026-10-09", &[]).unwrap(), same);
+        assert_eq!(
+            db.append_daily_set("2026-10-09", &[item("k5h0e1")])
+                .unwrap(),
+            same
+        );
+        // 別の日の組は変わらない。その日の組がまだ無い日に足すと、位置 0 から作る
+        assert_eq!(db.daily_set("2026-10-10").unwrap(), None);
+        let other = db
+            .append_daily_set("2026-10-10", &[item("k9h0e1"), item("k9h0e2")])
+            .unwrap();
+        assert_eq!(keys(&other), ["k9h0e1", "k9h0e2"]);
+        assert_eq!(db.daily_set("2026-10-09").unwrap().unwrap(), same);
+        // 足した組は、開き直しても残る（保存してある）。足した日のうちは、組を入れ替えない
+        drop(db);
+        let reopened = StudyDb::open(&data).unwrap();
+        assert_eq!(reopened.daily_set("2026-10-09").unwrap().unwrap(), same);
+        let mut reopened = reopened;
+        assert_eq!(
+            reopened
+                .save_daily_set("2026-10-09", &[item("k8h8e8")])
+                .unwrap(),
+            same
+        );
+        drop(tmp);
+    }
+
+    #[test]
+    fn u62_appending_checks_the_shape_of_every_problem_and_the_date_and_adds_nothing_on_failure() {
+        let (_tmp, _data, mut db) = open();
+        let item = |session: &str, key: &str| ProblemRef {
+            session_id: session.to_string(),
+            decision_key: key.to_string(),
+        };
+        db.save_daily_set("2026-10-09", &[item("20261009-190953", "k0h0e4")])
+            .unwrap();
+        // 形が違う問題が 1 つでもあれば、ほかの問題も足さずに断る
+        assert!(db
+            .append_daily_set(
+                "2026-10-09",
+                &[
+                    item("20261009-190953", "k1h0e12"),
+                    item("20261009-190953", "zzz")
+                ]
+            )
+            .is_err());
+        assert!(db
+            .append_daily_set("2026-10-09", &[item("../escape", "k1h0e12")])
+            .is_err());
+        assert_eq!(db.daily_set("2026-10-09").unwrap().unwrap().len(), 1);
+        // 日付の形が違えば断る
+        assert!(db
+            .append_daily_set("tomorrow", &[item("20261009-190953", "k1h0e12")])
+            .is_err());
     }
 
     #[test]
