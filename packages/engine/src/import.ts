@@ -177,6 +177,18 @@ export function importParsedReport(report: MortalReport): Result<ImportedGame, I
   return ok({ report, playerId, kyokus, decisions });
 }
 
+/**
+ * リーチの判断に、宣言牌の局面（`Decision.declaration`）を結びつける（E-63）。同じ局の中で、リーチの判断のすぐ次の判断が
+ * `at_self_riichi` なら、それが宣言牌の局面（本人が実際にリーチを宣言したときだけ、牌譜に記録がある）。
+ */
+function attachDeclarations(decisions: Decision[]): void {
+  decisions.forEach((decision, index) => {
+    if (decision.kind !== 'riichi') return;
+    const next = decisions[index + 1];
+    if (next !== undefined && next.entry.at_self_riichi) decision.declaration = next.entry;
+  });
+}
+
 function alignKyoku(
   report: MortalReport,
   log: KyokuLog,
@@ -281,6 +293,7 @@ function alignKyoku(
       `判断（${entry.tile}・残り${entry.tiles_left}枚・直前に動いた席${entry.last_actor}）に対応する局面が牌譜に見つかりません`,
     );
   }
+  attachDeclarations(decisions);
   return ok(decisions);
 }
 

@@ -308,14 +308,15 @@
 
 #### F25 の残りの作業（2026-11-09 22:30 時点。/clear のあとに再開するための記録）
 - 済み: クラウドのセッションの変更の取り込み（3b744f5。版は 0.2.4、タグは未作成）。決定記録・F25・受け入れ E-62〜E-67・U-61〜U-67（f6e9754）。局の評価の表（U-67。main e93c516。gate: lint 0、jsdom 1869、実ブラウザ 957。WebKit で直す前の牌 20×400 を再現し、直したあと通過）。
-- 作業中（Kimi の出力待ち）: 出題の選び方・解き直し・続けて解く・僅差の試し（E-64〜E-66、U-62・U-63）。
+- 作業中（Sonnet の作業者。はじめは Kimi に渡した）: 出題の選び方・解き直し・続けて解く・僅差の試し（E-64〜E-66、U-62・U-63）。
   - worktree `../JantamaReviewer.worktrees/mac-release`、枝 `feature/study-flow`。指示書 `../JantamaReviewer.worktrees/_specs/spec-study-flow.md`。
   - Kimi（api-delegate の adx、kimi-k3.1-pro）の run: `〔委託の記録のフォルダ〕/runs/20261109-215851-kimi-mac-release`、OpenCode のセッション `ses_e3f9c12d1ffe641BMQ3H0FEjsh`。Claude Code の背景のタスク `bhnttpu97`（出力は `〔一時フォルダ〕/tasks/bhnttpu97.output`）。
   - 22:30 の時点で、run の events.jsonl は 22:00 から増えておらず、worktree にも変更が無い（止まっている疑いがある）。adx は 5400 秒（23:28 ごろ）で打ち切る。
-  - 22:35 に確かめた: opencode（PID 41544）は CPU も TCP の接続も無く固まっている。Claude からプロセスを止めるのは自動の判定で拒否された。adx が打ち切ったら、同じセッションを `adx resume` で続ける（2 回目）。
+  - 22:35 に確かめた: opencode（PID 41544）は CPU も TCP の接続も無く固まっている。Claude からプロセスを止めるのは自動の判定で拒否された。
+  - 23:28 に adx が打ち切った（変更なし、$0.82）。原因: Kimi の作業者が下に作業者（opencode の task）を 2 つ作ろうとして、Kimi の同時 1 本の上限で失敗し、そのあと固まった。錠が外れた直後に別のプロジェクトのセッションが Kimi を使い始めたので、study-flow も 23:35 に Sonnet の作業者に渡した（main b30749a から）。
   - 終わったら: 出力の要約を読み、diff を見て、lint・jsdom・Rust（cargo test・clippy・fmt）と実ブラウザの検査を自分で回し、main に --no-ff で取り込む。止まって何もできていなければ、`adx resume ses_e3f9c12d1ffe641BMQ3H0FEjsh <worktree>` で続けるか、同じ指示書で `adx run` をやり直す。
+- 済み（2026-11-09 23:55）: 鳴き・カン・和了とリーチの正解、リーチの出題の形（E-62・E-63・U-61）。main 50e468c（gate: lint 0、計算 922、jsdom 1887、実ブラウザ 957、Rust 通過）。作業者が作った文言と、聞かずに決めたことは、最後の確認に載せる（セッション 79c51d35 の scratchpad の final-check-notes.md）。
 - 作業中（Sonnet の作業者。2026-11-09 22:40 に起動。Kimi が止まった run に錠を取られて 1 本も動かせないため、Kimi の順番を待たずに渡した。どちらも main 6e82faf から。作業者は自分の枝にだけ途中のコミットをしてよい）:
-  1. 鳴き・カン・和了とリーチの正解、リーチの出題の形（E-62・E-63・U-61）。worktree `../JantamaReviewer.worktrees/analysis-engine`、枝 `feature/quiz-rules`。指示書 `_specs/spec-quiz-rules.md`。
   2. 通して見る画面の操作の段・飛んだ先を自分の判断に・卓の大きさ・AI の評価を隠す（E-67・U-64〜U-66）。worktree `../JantamaReviewer.worktrees/mac-tests`、枝 `feature/replay-layout`。指示書 `_specs/spec-replay-layout.md`。
   - 作業者が途中で止まったら（セッションが切れたなど）、枝のコミットと worktree の変更を見て、同じ指示書で続きを渡す。
   - 起動の形: `adx run <worktree> --timeout 5400 --setup "pnpm install --frozen-lockfile" --test "pnpm lint:eslint && pnpm lint:style && pnpm lint:types && pnpm --filter @jantama/engine test && pnpm --filter @jantama/desktop exec vitest run --exclude tests/browser/**" < <指示書>`。指示書はファイルで渡す（Bash の heredoc で渡すと、シェルの解釈で失敗した）。Rust に触れる作業は、--test に cargo test・clippy・fmt も足す。

@@ -13,7 +13,7 @@
 import type { Decision } from './decision';
 import { type FuBreakdown, fuBreakdownOf } from './fu-detail';
 import { type WaitShape, type WinFlags, type WinValue, coreEvaluateWin, coreTenpaiWaits, coreWaitShapes } from './majiang-adapter';
-import { type AnswerOption, type QuizChoice, answerOptions } from './quiz-choice';
+import { type AnswerOption, type QuizChoice, type QuizDecision, answerOptions } from './quiz-choice';
 import type { BoardState } from './replay';
 import type { Fuuro, Seat } from './report-types';
 import { type Tile, countTiles, kindToTile, plainTile, sortTiles, tileKind } from './tiles';
@@ -169,7 +169,7 @@ function tenpaiDiscardTiles(tiles: readonly Tile[], melds: readonly Fuuro[], me:
  * リーチの判断は、聴牌になる切り方すべて（実戦・AI の打牌に印）。`mine` が null なら、判断のすべての行動の手（試験用）。
  * 聴牌でない手も含む（聴牌かどうかは、`waitBoxOf` が調べる）。
  */
-export function waitPlansOf(decision: Pick<Decision, 'kind' | 'entry' | 'board'>, mine: QuizChoice | null): WaitPlan[] {
+export function waitPlansOf(decision: QuizDecision, mine: QuizChoice | null): WaitPlan[] {
   const { board, entry } = decision;
   const me = board.playerId;
   const melds = [...(board.melds[me] ?? [])];
@@ -343,7 +343,7 @@ function mergeSame(tables: readonly WaitTable[]): WaitTable[] {
  * 比べる行動（`comparedActions`）の、聴牌になるものごとに表を作る。リーチの判断は、聴牌になる切り方すべて。
  * 待ちも点も同じ表（打牌だけが違う）は、1 つにまとめる（`WaitTable.same`）。
  */
-export function waitBoxOf(decision: Pick<Decision, 'kind' | 'entry' | 'board'>, mine: QuizChoice): WaitBox | null {
+export function waitBoxOf(decision: QuizDecision, mine: QuizChoice): WaitBox | null {
   const built: WaitTable[] = [];
   for (const plan of waitPlansOf(decision, mine)) {
     const table = waitTableOf(decision, plan);

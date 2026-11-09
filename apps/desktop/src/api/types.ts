@@ -352,7 +352,8 @@ export type AnswerMode = 'quiz' | 'review';
 
 /**
  * 答え合わせをするときに記録する答え（Rust の `NewAnswer`）。
- * `choice` は、選んだ答え（エンジンの `QuizChoice`。打牌なら `{ type: 'dahai', tile }`、ボタンなら `{ type: 'option', id }`）。
+ * `choice` は、選んだ答え（エンジンの `QuizChoice`。打牌なら `{ type: 'dahai', tile }`、ボタンなら `{ type: 'option', id }`、リーチの宣言なら `{ type: 'riichi', tile }`〔tile は宣言牌。宣言牌の局面が牌譜に無い問題は null〕）。
+ * Rust は、`type` が文字列の JSON のオブジェクトなら、中身を問わずそのまま保存する。
  * 日付（`due_date`）は、エンジンの `studyDate`（午前 4 時までを前の日として数える）と `scheduleReview` が決めた値をそのまま渡す。
  */
 export interface NewAnswer {

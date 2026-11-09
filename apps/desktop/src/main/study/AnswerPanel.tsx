@@ -1,8 +1,8 @@
 /**
  * 答えの欄（出題・解き直し、あとで半荘を通して見る画面も使う）。
  *
- * 答える前: 場面の情報の 1 行（巡目・向聴数・他家の立直。U-47）、打牌の判断は選んだ牌の表示、ほかの判断（鳴き・リーチ・和了・カン）は
- *   雀魂と同じ並びのボタン。理由（1 行・任意）。答えを選ぶまで「答え合わせ」は押せない（U-2）。この間、AI の候補・確率・順位は、DOM のどこにも出さない（U-1）。
+ * 答える前: 場面の情報の 1 行（巡目・向聴数・他家の立直。U-47）、打牌の判断は選んだ牌の表示、リーチの判断（E-63）は選んだ牌（ダマ）か宣言牌の表示と
+ *   「リーチ」の切り替えボタン、ほかの判断（鳴き・和了・カン）は雀魂と同じ並びのボタン。理由（1 行・任意）。答えを選ぶまで「答え合わせ」は押せない（U-2）。この間、AI の候補・確率・順位は、DOM のどこにも出さない（U-1）。
  * 答え合わせのあと: 自分の答え・（解き直しは）正解か次の予定・AI の評価（打牌の判断は、手牌の上の棒で出すので、ここには無い。
  *   ただし、棒の出ない過去の盤面を見ている間は、一覧をここに出す）・受け入れ枚数（打牌の判断）・差の原因・学んだ原則・MAKA・次へ。
  *   AI の情報を持つ要素には `data-ai` を付ける（答える前の画面に無いことを、試験が確かめる）。
@@ -26,7 +26,7 @@ import type { AnswerMode, AnswerRow } from '../../api/types';
 import { Icon } from '../Icon';
 import type { ShownMemo } from '../memos';
 import { isDoraTile } from './dora';
-import { Evaluation } from './Evaluation';
+import { Evaluation, RiichiEvaluation } from './Evaluation';
 import { formatElapsed, formatMonthDay } from './labels';
 import { MemoShown } from './MemoShown';
 import { formatProbability, type RevealModel } from './reveal';
@@ -41,6 +41,7 @@ import { UkeireSection } from './UkeireSection';
 import { YakuSection } from './YakuSection';
 import { useAnswerNotes } from './useAnswerNotes';
 import type { QuizAnswer } from './useQuizAnswer';
+import type { RiichiControl } from './useQuizWork';
 
 export interface AnswerPanelProps {
   decision: Decision;
@@ -50,6 +51,8 @@ export interface AnswerPanelProps {
   pickedTile: TileCode | null;
   /** 打牌以外の判断の、答えのボタン（雀魂と同じ並び）。 */
   options: readonly AnswerOption[];
+  /** リーチの判断の「リーチ」ボタン（E-63。打牌の判断と同じく手牌から切る牌を選び、「リーチ」で宣言牌を選ぶ段になる）。ほかの判断は null。 */
+  riichi?: RiichiControl | null;
   /** 他家の打牌への判断で、鳴く牌を打った人の呼び名（対面など）。 */
   calledFrom: string | null;
   dora: ReadonlySet<number> | null;
@@ -79,9 +82,12 @@ export interface AnswerPanelProps {
 }
 
 /** 「答え合わせ」を押せない理由（何を選ぶと押せるか）。 */
-function gateText(decision: Decision, options: readonly AnswerOption[], hasChoice: boolean): string {
+function gateText(decision: Decision, options: readonly AnswerOption[], hasChoice: boolean, riichi: RiichiControl | null): string {
   let which = '切る牌を選';
-  if (decision.kind !== 'discard') {
+  if (decision.kind === 'riichi') {
+    // リーチの判断（E-63）: 切る牌を選ぶ（ダマ）か、「リーチ」を押す（宣言牌の局面が無い問題は、それで答えが決まる）
+    if (!hasChoice) return riichi !== null && riichi.on && riichi.hasDeclaration ? '宣言牌を選ぶと押せます' : '切る牌を選ぶか、「リーチ」を押すと押せます';
+  } else if (decision.kind !== 'discard') {
     const names = [...new Set(options.map((option) => option.label))];
     which = `${names.join('・')}${names.length > 2 ? 'のどれか' : 'のどちらか'}を選`;
   }
@@ -98,6 +104,42 @@ function PickedTile({ tile, dora }: { tile: TileCode | null; dora: ReadonlySet<n
         打<span className="mono">{tileLabel(tile)}</span>
       </span>
     </>
+  );
+}
+
+/** リーチの判断で選んでいる答え（ダマの打牌・リーチの宣言牌・牌の無いリーチ）。 */
+function PickedRiichi({ choice, riichi, dora }: { choice: QuizChoice | null; riichi: RiichiControl | null; dora: ReadonlySet<number> | null }) {
+  if (choice === null) {
+    return <span className="none">{riichi !== null && riichi.on && riichi.hasDeclaration ? '宣言牌を選んでください' : '切る牌を選ぶか、「リーチ」を押してください'}</span>;
+  }
+  if (choice.type === 'dahai') return <PickedTile tile={choice.tile} dora={dora} />;
+  if (choice.type !== 'riichi') return null;
+  return (
+    <>
+      {choice.tile !== null && <Tile tile={choice.tile} dora={isDoraTile(choice.tile, dora)} />}
+      <span className="pick-name">
+        リーチ
+        {choice.tile !== null && (
+          <>
+            {' '}
+            打<span className="mono">{tileLabel(choice.tile)}</span>
+          </>
+        )}
+      </span>
+    </>
+  );
+}
+
+/** 「リーチ」の切り替えボタン（押すと宣言牌を選ぶ段。もう一度押すとダマに戻る）。宣言牌の局面が無い問題は、押すと答えが決まる。 */
+function RiichiToggle({ riichi }: { riichi: RiichiControl }) {
+  return (
+    <div className="q-choices">
+      <button type="button" className="q-choice" aria-pressed={riichi.on} data-option="riichi" onClick={riichi.toggle}>
+        <span className="c-body">
+          <span className="c-name">リーチ</span>
+        </span>
+      </button>
+    </div>
   );
 }
 
@@ -214,7 +256,7 @@ function SceneLine({ decision }: { decision: Decision }) {
   );
 }
 
-function AnsweringForm({ decision, quiz, pickedTile, options, calledFrom, dora }: AnswerPanelProps) {
+function AnsweringForm({ decision, quiz, pickedTile, options, calledFrom, dora, riichi = null }: AnswerPanelProps) {
   const submitRef = useRef<HTMLButtonElement>(null);
   // 保存できなかったときは、もう一度押せるよう、ボタンにキーボードの位置を戻す
   useEffect(() => {
@@ -222,7 +264,7 @@ function AnsweringForm({ decision, quiz, pickedTile, options, calledFrom, dora }
   }, [quiz.error]);
 
   const hasChoice = quiz.choice !== null;
-  const message = quiz.error ?? gateText(decision, options, hasChoice);
+  const message = quiz.error ?? gateText(decision, options, hasChoice, riichi);
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -238,6 +280,15 @@ function AnsweringForm({ decision, quiz, pickedTile, options, calledFrom, dora }
           <div className="pick" aria-live="polite">
             <PickedTile tile={pickedTile} dora={dora} />
           </div>
+        </>
+      ) : decision.kind === 'riichi' && riichi !== null ? (
+        // リーチの判断（E-63）: 手牌から切る牌を選ぶとダマの答え。「リーチ」を押すと宣言牌を選ぶ段になる
+        <>
+          <h2 className="sec-title">自分の答え</h2>
+          <div className="pick" aria-live="polite">
+            <PickedRiichi choice={quiz.choice} riichi={riichi} dora={dora} />
+          </div>
+          <RiichiToggle riichi={riichi} />
         </>
       ) : (
         <OptionGroup
@@ -298,13 +349,27 @@ function quizWhy(verdict: NonNullable<QuizAnswer['verdict']>): string | null {
 }
 
 /**
- * 正解の決まりの一言（E-59）。自分の答えが AI の1位なら「AI の1位の手です」。そうでなければ、1位の手と確率、その半分の確率を出す
- * （例: 「正解は、AI の1位（打5m 76.00%）か、その半分の 38.00% 以上の手」）。
+ * 正解の決まりの一言。
+ * - 打牌（E-59）: 自分の答えが AI の1位なら「AI の1位の手です」。そうでなければ、1位の手と確率、その半分の確率を出す
+ *   （例: 「正解は、AI の1位（打5m 76.00%）か、その半分の 38.00% 以上の手」）
+ * - 鳴き・カン・和了（E-62）: 確率が最大のボタンだけが正解。同じ確率のボタンも正解
+ * - リーチ（E-63）: リーチかダマかが確率の大きいほうで、切る牌がその側の候補の1位の半分以上
+ * `rule` が無いときは、打牌の言い方（前の形の呼び出し）。
  */
-export function verdictRuleText(model: Pick<RevealModel, 'matchesTop' | 'topProbability' | 'topText'>): string {
-  if (model.matchesTop) return 'AI の1位の手です（1位か、1位の確率の半分以上の手が正解）';
+export function verdictRuleText(model: Pick<RevealModel, 'matchesTop' | 'topProbability' | 'topText'> & Partial<Pick<RevealModel, 'rule' | 'correct' | 'riichi'>>): string {
   const top = formatProbability(model.topProbability);
   const label = model.topText === null ? top : `${model.topText} ${top}`;
+  if (model.rule === 'max') {
+    if (model.matchesTop) return 'AI の1位の手です（確率が最大のボタンだけが正解）';
+    if (model.correct === true) return `AI の1位（${label}）と同じ確率なので正解です（確率が最大のボタンは、どれも正解）`;
+    return `正解は、確率が最大のボタン（${label}）だけです`;
+  }
+  if (model.rule === 'riichi') {
+    if (model.matchesTop) return 'AI の1位の手です（リーチかダマかと、切る牌が、どちらも1位）';
+    const line = model.riichi === null || model.riichi === undefined ? '' : `（${model.riichi.line}）`;
+    return `正解は、リーチかダマかが確率の大きいほう${line}で、切る牌がその候補の1位の半分以上の手`;
+  }
+  if (model.matchesTop) return 'AI の1位の手です（1位か、1位の確率の半分以上の手が正解）';
   return `正解は、AI の1位（${label}）か、その半分の ${formatProbability(model.topProbability / 2)} 以上の手`;
 }
 
@@ -430,6 +495,8 @@ function Reveal({ decision, quiz, model, row, dora, nextLabel, onNext, focusOnMo
   const discard = decision.kind === 'discard';
   const choice = quiz.choice;
   if (choice === null) return null;
+  // 答えの牌（打牌の答えと、宣言牌つきのリーチ）
+  const shownTile = choice.type === 'dahai' || choice.type === 'riichi' ? choice.tile : null;
 
   // 既定のタブ「受け入れ・役」の中身（受け入れ枚数の欄と役の欄）。足すタブが無い場面では、タブにせず、そのまま並べる
   const defaultSections = (
@@ -462,10 +529,10 @@ function Reveal({ decision, quiz, model, row, dora, nextLabel, onNext, focusOnMo
         <h2 className="sec-title sr-only" id="reveal-h" tabIndex={-1} ref={headingRef}>
           自分の答え
         </h2>
-        <div className={`summary${discard ? '' : ' no-tile'}`}>
-          {discard && choice.type === 'dahai' && (
+        <div className={`summary${shownTile !== null ? '' : ' no-tile'}`}>
+          {shownTile !== null && (
             <span className="tiles">
-              <Tile tile={choice.tile} dora={isDoraTile(choice.tile, dora)} />
+              <Tile tile={shownTile} dora={isDoraTile(shownTile, dora)} />
             </span>
           )}
           <span className="what">
@@ -480,7 +547,11 @@ function Reveal({ decision, quiz, model, row, dora, nextLabel, onNext, focusOnMo
       </div>
       {memoShown !== undefined && <MemoShown memos={memoShown} />}
       {/* 打牌の判断は、手牌の上の棒で出す（U-43）。棒の出ない過去の盤面の間は、ここの一覧。鳴き・リーチ・和了・カンの判断は、いつもここの一覧 */}
-      {(!discard || past) && <Evaluation bars={model.bars} discard={discard} dora={dora} />}
+      {model.riichi !== null ? (
+        <RiichiEvaluation reveal={model.riichi} past={past} dora={dora} />
+      ) : (
+        (!discard || past) && <Evaluation bars={model.bars} discard={discard} dora={dora} />
+      )}
       {extraTabs.length === 0 ? (
         defaultSections
       ) : (

@@ -10,9 +10,18 @@
  * 門前の手の立直・門前清自摸和は、いつでも付けられるので役の欄には出さず、一言（`closedNote`）だけにする。ドラは役ではない。
  * 役の判定は自前（HandCalculator と同じ選び方）。正しさは、Python の mahjong と kobalab の majiang-core（試験だけで使う）の 2 つの正解表と照らす。
  */
-import type { Decision } from './decision';
 import { tileLabel } from './decision-ref';
-import { type AnswerOption, type QuizChoice, actualChoice, answerOptions, sameChoice, topChoice } from './quiz-choice';
+import {
+  type AnswerOption,
+  type QuizChoice,
+  type QuizDecision,
+  actualButtonChoice,
+  actualChoice,
+  answerOptions,
+  sameChoice,
+  topButtonChoice,
+  topChoice,
+} from './quiz-choice';
 import { shantenOfCounts } from './shanten';
 import type { BoardState } from './replay';
 import type { Wind } from './report-types';
@@ -57,19 +66,20 @@ function ownTiles(board: Pick<BoardState, 'hand' | 'drawn'>): Tile[] {
  * - 打牌: ツモ牌を含む手から、その牌を切ったあと（3n+1 枚）
  * - スルー（鳴きの判断）: 手牌のまま（3n+1 枚）。リーチ・カン・和了の「しない」: 切る前の手（3n+2 枚）
  * - チー・ポン: 手牌から 2 枚を出して、副露を足した手（3n+2 枚。まだ切っていない）
- * - リーチ: 切る前の手（3n+2 枚）に、立直がかかる
+ * - リーチ: 切る前の手（3n+2 枚）に、立直がかかる。リーチの宣言（宣言牌つき）は、宣言牌を切ったあとの手（3n+1 枚）に、立直がかかる
  * - カン・ツモ・ロン: 扱わない（null）
  */
-export function yakuShapeOfChoice(decision: Pick<Decision, 'kind' | 'entry' | 'board'>, choice: QuizChoice): ChoiceShape | null {
+export function yakuShapeOfChoice(decision: QuizDecision, choice: QuizChoice): ChoiceShape | null {
   const { board } = decision;
   const tiles = ownTiles(board);
-  if (choice.type === 'dahai') {
+  if (choice.type === 'dahai' || (choice.type === 'riichi' && choice.tile !== null)) {
     const counts = countTiles(tiles);
-    const kind = tileKind(choice.tile);
+    const kind = tileKind(choice.tile as Tile);
     if ((counts[kind] as number) === 0) return null;
     counts[kind] = (counts[kind] as number) - 1;
-    return { shape: boardShape(board, counts), riichi: false };
+    return { shape: boardShape(board, counts), riichi: choice.type === 'riichi' };
   }
+  if (choice.type === 'riichi') return { shape: boardShape(board, countTiles(tiles)), riichi: true };
   const option = answerOptions(decision).find((o) => o.id === choice.id);
   if (option === undefined) return null;
   switch (option.kind) {
@@ -504,7 +514,7 @@ export function describeYakuView(view: YakuView, shape: YakuShape, breaksClosed 
 }
 
 /** `yakuViewOf` と `describeYakuView` を続けて呼ぶ。 */
-export function yakuTextOfChoice(decision: Pick<Decision, 'kind' | 'entry' | 'board'>, choice: QuizChoice, options: YakuViewOptions = {}): { view: YakuView; text: YakuText; shape: YakuShape } | null {
+export function yakuTextOfChoice(decision: QuizDecision, choice: QuizChoice, options: YakuViewOptions = {}): { view: YakuView; text: YakuText; shape: YakuShape } | null {
   const made = yakuShapeOfChoice(decision, choice);
   if (made === null) return null;
   const view = yakuViewOf(made.shape, { ...options, riichi: options.riichi ?? made.riichi });
@@ -543,11 +553,13 @@ export interface YakuAfterDiscard {
 
 /** 欄の中の行動 1 つ。 */
 export interface YakuBlock {
-  /** 画面の鍵。dahai:4p・option:pon。 */
+  /** 画面の鍵。dahai:4p・option:pon・riichi:4p。 */
   key: string;
   tags: YakuMark[];
-  /** 打牌のとき、切る牌。 */
+  /** 打牌のとき、切る牌。リーチの宣言のとき、宣言牌（無ければ null）。 */
   tile: Tile | null;
+  /** リーチの宣言か（リーチの判断で、ダマの打牌と区別する）。 */
+  riichi: boolean;
   /** 打牌以外のとき、答えのボタン（チー・ポン・スルー・リーチ・しない）。 */
   option: AnswerOption | null;
   /** その行動のあとの手が門前か（確定している役の飜に「（副露）」を付けるか）。 */
@@ -567,7 +579,9 @@ export interface YakuBox {
 }
 
 function choiceKey(choice: QuizChoice): string {
-  return choice.type === 'dahai' ? `dahai:${choice.tile}` : `option:${choice.id}`;
+  if (choice.type === 'dahai') return `dahai:${choice.tile}`;
+  if (choice.type === 'riichi') return choice.tile === null ? 'riichi' : `riichi:${choice.tile}`;
+  return `option:${choice.id}`;
 }
 
 function markedWaits(waits: readonly number[], dead: readonly number[]): { tile: Tile; dead: boolean }[] {
@@ -593,7 +607,7 @@ function contentKey(block: YakuBlock): string {
  * 比べる行動: 自分の答え・実戦・AI の 1 位（同じ行動は 1 つ。印は重ねる）。打牌以外の判断（鳴き・リーチ）は、ほかの答えのボタンも
  * `MAX_COMPARED_ACTIONS` まで足し、ボタンの並びに揃える。カン・和了の判断は、行動で役が変わらないので、空にする（欄を出さない）。
  */
-export function comparedActions(decision: Pick<Decision, 'kind' | 'entry' | 'board'>, mine: QuizChoice): { choice: QuizChoice; tags: YakuMark[] }[] {
+export function comparedActions(decision: QuizDecision, mine: QuizChoice): { choice: QuizChoice; tags: YakuMark[] }[] {
   if (decision.kind === 'kan' || decision.kind === 'win') return [];
   const picked: { choice: QuizChoice; tags: YakuMark[] }[] = [];
   const add = (choice: QuizChoice | null, tag: YakuMark | null): void => {
@@ -602,10 +616,17 @@ export function comparedActions(decision: Pick<Decision, 'kind' | 'entry' | 'boa
     if (found === undefined) picked.push({ choice, tags: tag === null ? [] : [tag] });
     else if (tag !== null && !found.tags.includes(tag)) found.tags.push(tag);
   };
+  // リーチの判断で、前の形（ボタン）で保存した答えを見るときは、前と同じボタンの形で比べる
+  const legacy = decision.kind === 'riichi' && mine.type === 'option';
   add(mine, '自分');
-  add(actualChoice(decision), '実戦');
-  add(topChoice(decision), 'AI');
+  add(legacy ? actualButtonChoice(decision) : actualChoice(decision), '実戦');
+  add(legacy ? topButtonChoice(decision) : topChoice(decision), 'AI');
   if (decision.kind === 'discard') return picked;
+  if (decision.kind === 'riichi' && !legacy) {
+    // リーチの判断: 比べる行動にリーチの宣言が無ければ、立直がかかる手（宣言牌なし）を足して、リーチとダマの役の違いを見られるようにする
+    if (!picked.some((p) => p.choice.type === 'riichi')) add({ type: 'riichi', tile: null }, null);
+    return picked;
+  }
   // 打牌以外: ボタンの並びで。印の付いた行動は必ず入れ、残りの枠に、ほかのボタンを前から足す
   const options = answerOptions(decision);
   const rest = Math.max(0, MAX_COMPARED_ACTIONS - picked.length);
@@ -625,7 +646,7 @@ export function comparedActions(decision: Pick<Decision, 'kind' | 'entry' | 'boa
  * 答え合わせの欄「役」（F13）の中身。比べる行動（`comparedActions`）ごとに、行動のあとの手の確定している役・近い役・警告を並べる。
  * 手を作れない行動（カン・和了）は飛ばす。並べる行動が 1 つも無ければ null。
  */
-export function yakuBoxOf(decision: Pick<Decision, 'kind' | 'entry' | 'board'>, mine: QuizChoice, options: YakuViewOptions = {}): YakuBox | null {
+export function yakuBoxOf(decision: QuizDecision, mine: QuizChoice, options: YakuViewOptions = {}): YakuBox | null {
   const buttons = answerOptions(decision);
   const blocks: YakuBlock[] = [];
   for (const { choice, tags } of comparedActions(decision, mine)) {
@@ -636,7 +657,8 @@ export function yakuBoxOf(decision: Pick<Decision, 'kind' | 'entry' | 'board'>, 
     blocks.push({
       key: choiceKey(choice),
       tags,
-      tile: choice.type === 'dahai' ? choice.tile : null,
+      tile: choice.type === 'dahai' || choice.type === 'riichi' ? choice.tile : null,
+      riichi: choice.type === 'riichi',
       option: choice.type === 'option' ? (buttons.find((o) => o.id === choice.id) ?? null) : null,
       closed: view.closed,
       state: view.state,

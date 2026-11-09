@@ -295,3 +295,20 @@ describe('U-30 週の ← の行ける範囲の元（記録のあるいちばん
     expect(problemId({ sessionId: 'a', key: 'k0h0e1' })).toBe('a/k0h0e1');
   });
 });
+
+describe('E-63 リーチの判断の答えの種類（週の「答えの AI 一致率」）', () => {
+  it('リーチの宣言（宣言牌なし）は AI の1位と同じ、ダマの打牌は違う。前の形（リーチ／しない）で保存した答えも、前のとおり数える', () => {
+    const riichi = findDecisionByKey(fx1aGame, 'k1h0e10');
+    if (riichi === undefined || riichi.kind !== 'riichi') throw new Error('リーチの判断がありません');
+    const at = local(2026, 9, 30, 20, 0);
+    const choices = [
+      { type: 'riichi', tile: null },
+      { type: 'dahai', tile: '1s' },
+      { type: 'option', id: 'reach' },
+      { type: 'option', id: 'pass' },
+    ] as const;
+    const answers = choices.map((choice, i) => answerOn(i + 1, FX1A_ID, riichi, at + i, { mode: 'quiz', choice }));
+    const { source } = sourceOf({ sessions: [fx1a()], answers }, [PREV]);
+    expect(source.answers.map((a) => a.topMatch)).toEqual([true, false, true, false]);
+  });
+});

@@ -94,4 +94,10 @@ export interface Decision {
   /** 場面の向聴数（E-21。0 は聴牌）。`tags` の先頭は、この数の言い方。記録の `entry.shanten` とは違うことがある。 */
   shanten: number;
   tags: string[];
+  /**
+   * 宣言牌の局面（E-63）。リーチの判断（kind が riichi）で、実戦でリーチを宣言し、そのすぐ次の判断が宣言牌の局面（`at_self_riichi` が true）のとき、
+   * その記録。取り込み（`importParsedReport`）が、リーチの判断にだけ入れる。実戦でリーチしなかったとき・宣言牌の選択肢が 1 つだけで
+   * 記録が作られなかったときは無い（入れない）。
+   */
+  declaration?: ReportEntry;
 }

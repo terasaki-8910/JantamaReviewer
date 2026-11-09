@@ -41,8 +41,20 @@ function Parts({ parts, dora }: { parts: readonly YakuPart[]; dora: Dora }) {
   );
 }
 
-/** 行動の見出し: 打牌は「打」と牌、鳴きなどはボタンの名前（チー・ポンは、できる面子の牌）。 */
+/** 行動の見出し: 打牌は「打」と牌、リーチの宣言は「リーチ」と宣言牌、鳴きなどはボタンの名前（チー・ポンは、できる面子の牌）。 */
 function ActionLabel({ block, dora }: { block: YakuBlock; dora: Dora }) {
+  if (block.riichi) {
+    return (
+      <>
+        <b>リーチ</b>
+        {block.tile !== null && (
+          <>
+            打<Tile tile={block.tile} dora={isDoraTile(block.tile, dora)} />
+          </>
+        )}
+      </>
+    );
+  }
   if (block.tile !== null) {
     return (
       <>
