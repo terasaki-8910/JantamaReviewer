@@ -109,7 +109,7 @@ describe('U-46 迷いだけの画面: 局の評価の表（取り込んだ半荘
   it('局の名前を押すと、その局の結果の手が開く（列が減っても、開いた欄は表の幅いっぱい）', async () => {
     const { user } = setup();
     const table = await tableReady();
-    await user.click(within(table).getByRole('button', { name: '東1局' }));
+    await user.click(within(table).getByRole('button', { name: '東1局の結果の手' }));
     const open = table.querySelector('tr.hx-exp td') as HTMLElement;
     expect(open).not.toBeNull();
     expect(open).toHaveAttribute('colspan', String(headers(table).length));

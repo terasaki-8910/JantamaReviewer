@@ -122,6 +122,8 @@ interface SetupOptions {
   reread?: RereadOptions;
   /** 読み直しのあとの、評価の当てはめ直し（E-31）を付ける。渡すと、画面に読み直しの部品（`RereadStore`）を渡す。 */
   relink?: boolean;
+  /** 通して見る画面を開く口を渡す（U-67 の局の名前のボタン）。 */
+  replay?: boolean;
 }
 
 function setup(options: SetupOptions = {}) {
@@ -139,6 +141,7 @@ function setup(options: SetupOptions = {}) {
   const mock = installTauriMock({ handlers: { ...store.handlers, ...rereadHandlers, ...options.handlers } });
   const user = userEvent.setup();
   const onOpenImage = vi.fn();
+  const onOpenReplay = vi.fn();
   const summary = 'summary' in options ? options.summary : session.report_path === null ? undefined : summaryOf();
   // 読み直しの部品は、検討画面のシェルと同じく、画面（半荘のページ）より長く生きる（開き直しても、この起動で 1 回だけ）。
   const reloader = { current: async () => undefined as void };
@@ -161,7 +164,14 @@ function setup(options: SetupOptions = {}) {
     const stable = useMemo(() => summary, []);
     return (
       <UndoProvider>
-        <SessionPage session={current} summary={stable} onChanged={reload} onOpenImage={onOpenImage} rereads={rereads} />
+        <SessionPage
+          session={current}
+          summary={stable}
+          onChanged={reload}
+          onOpenImage={onOpenImage}
+          rereads={rereads}
+          {...(options.replay === true ? { onOpenReplay } : {})}
+        />
       </UndoProvider>
     );
   }
@@ -171,7 +181,7 @@ function setup(options: SetupOptions = {}) {
     view.unmount();
     view = render(<Harness />);
   };
-  return { store, mock, user, onOpenImage, reopen };
+  return { store, mock, user, onOpenImage, onOpenReplay, reopen };
 }
 
 /** 結果を読み終えて、局の評価の表が出るまで待つ。 */
@@ -1603,7 +1613,7 @@ describe('E-31 前の当てはめ方で作った評価の結びつけを、半�
 
 describe('U-36 局の評価の表の行を開く: 局の結果の手（F14、E-40、R15-6 の A）', () => {
   const rowOf = (table: HTMLElement, label: string) => within(table).getByRole('rowheader', { name: label }).closest('tr') as HTMLElement;
-  const opener = (table: HTMLElement, label: string) => within(rowOf(table, label)).getByRole('button', { name: label });
+  const opener = (table: HTMLElement, label: string) => within(rowOf(table, label)).getByRole('button', { name: `${label}の結果の手` });
   const detailRows = () => [...document.querySelectorAll<HTMLElement>('tr.hx-exp')];
   const textOf = (element: Element | null | undefined): string => {
     const parts: string[] = [];
@@ -1625,7 +1635,7 @@ describe('U-36 局の評価の表の行を開く: 局の結果の手（F14、E-4
       const button = opener(table, label);
       expect(button).toHaveAttribute('aria-expanded', 'false');
       expect(button).not.toHaveAttribute('aria-controls');
-      expect(button).toHaveAccessibleDescription('局の名前を押すと、その局の結果の手が、行の下に開きます。');
+      expect(button).toHaveAccessibleDescription('行を押すと、その局の結果の手が、行の下に開きます。');
     }
     expect(within(rowOf(table, '半荘全体')).queryByRole('button', { name: '半荘全体' })).toBeNull();
     expect(screen.queryByText('局の結果の手')).toBeNull();
@@ -1696,6 +1706,59 @@ describe('U-36 局の評価の表の行を開く: 局の結果の手（F14、E-4
     const rows = within(table).getAllByRole('row');
     const order = rows.map((row) => (row.classList.contains('hx-exp') ? '開' : (row.querySelector('th')?.textContent ?? '')));
     expect(order.slice(1)).toEqual(['東1局', '開', '東2局', '東2局1本場', '東3局', '東3局1本場', '開', '半荘全体']);
+  });
+
+  it('U-67: 行のどこを押しても開閉する。〇△✕・MAKA のボタンを押したときは開閉しない', async () => {
+    const { user } = setup();
+    const table = await tableReady();
+    const row = rowOf(table, '東3局');
+    await user.click(row.querySelector('td') as HTMLElement);
+    expect(opener(table, '東3局')).toHaveAttribute('aria-expanded', 'true');
+    expect(detailRows()).toHaveLength(1);
+    // 点の欄を押すと閉じる
+    await user.click(row.querySelector('td.num') as HTMLElement);
+    expect(opener(table, '東3局')).toHaveAttribute('aria-expanded', 'false');
+    expect(detailRows()).toHaveLength(0);
+    // MAKA の入力のボタンを押しても、開閉しない（メニューが開くだけ）
+    await user.click(within(row).getByRole('button', { name: '東3局の MAKA を入力' }));
+    expect(opener(table, '東3局')).toHaveAttribute('aria-expanded', 'false');
+    await user.keyboard('{Escape}');
+    // 半荘全体の行は、押しても何も開かない
+    await user.click(within(rowOf(table, '半荘全体')).getByRole('rowheader'));
+    expect(detailRows()).toHaveLength(0);
+  });
+
+  it('U-67: 矢印のボタンは、キーボード（Enter・Space）で開閉する。行そのものは止まり場所にならない', async () => {
+    const { user } = setup();
+    const table = await tableReady();
+    const button = opener(table, '東1局');
+    button.focus();
+    await user.keyboard('{Enter}');
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard(' ');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(rowOf(table, '東1局')).not.toHaveAttribute('tabindex');
+  });
+
+  it('U-67: 局の名前は、通して見る画面のその局の最初の自分の判断へ飛ぶボタン。押しても開閉しない。通して見る口が無ければ、ただの文字', async () => {
+    const { user, onOpenReplay } = setup({ replay: true });
+    const table = await tableReady();
+    const jump = within(rowOf(table, '東2局1本場')).getByRole('button', { name: '東2局1本場を通して見る画面で開く' });
+    expect(jump).toHaveTextContent('東2局1本場');
+    await user.click(jump);
+    expect(onOpenReplay).toHaveBeenCalledTimes(1);
+    const [sessionId, key] = onOpenReplay.mock.calls[0] as [string, string];
+    expect(sessionId).toBe(imported().id);
+    // 東2局1本場（局の通し番号 1・1本場）の最初の判断
+    expect(key).toBe('k1h1e0');
+    expect(detailRows()).toHaveLength(0);
+  });
+
+  it('U-67: 通して見る口を渡さないと、局の名前はボタンにならない', async () => {
+    setup();
+    const table = await tableReady();
+    expect(within(rowOf(table, '東1局')).queryByRole('button', { name: /を通して見る画面で開く$/ })).toBeNull();
+    expect(within(rowOf(table, '東1局')).getByText('東1局')).toBeInTheDocument();
   });
 
   it('キーボード: 局の名前のボタンは Tab で届き、Enter・Space で開閉する。開いたあとも、キーボードの位置はそのボタンに残る', async () => {

@@ -1,5 +1,5 @@
 import { gradeBoundTexts, percentOf, type Grade, type MakaAgreement, type MortalReport } from '@jantama/engine';
-import { Fragment, useId, useState, type ReactNode } from 'react';
+import { Fragment, useId, useState, type MouseEvent, type ReactNode } from 'react';
 
 import type { Rating, SelfRatingValue } from '../api/types';
 import { RATING_GLYPH, RatingShape } from '../shared/RatingShape';
@@ -19,7 +19,9 @@ import { MenuSelect } from './MenuSelect';
  * - MAKA: 任意。入れていなければ点線の「入力」。押すと、14 段階（と「なし」）のメニュー
  * - 迷い（札が 1 つでもあるときだけ出る列。R11-9、U-27）: その局の迷いを、「迷い1 5巡目 打6s」の札で並べる。札を押すと、その迷いのカードへ移る（`onJumpToMark`）。
  *   選んだ（チェックつき）・推定（枠だけ）・巡目は未定（点線）は、形でも見分けられる。幅が狭いときは、局ごとのかたまりに「迷い」の行が付く
- * 局の名前（行の頭の矢印つきのボタン）を押すと、その局の結果の手が、行の下に開く（F14、U-36、R15-6 の A。表の形はそのまま。開かないかぎり増えない）。
+ * 行のどこを押しても、その局の結果の手が、行の下に開く・閉じる（F14、U-36、U-67。表の形はそのまま。開かないかぎり増えない）。
+ *   行の中のボタン・メニュー（〇△✕・MAKA・迷いの札・局の名前）を押したときは開閉しない。キーボードでは、行の頭の矢印のボタンで開閉する。
+ *   局の名前は、通して見る画面のその局の最初の自分の判断へ飛ぶボタン（U-67。`onOpenKyoku`。その局に判断が無ければ、ただの文字）。
  *   和了の局は和了者・手牌・役・符・点数、放銃した局は相手の手牌と待ち、流局は 4 人の手牌（`KyokuResult`）。自分の向聴数の推移の折れ線（`MyShantenTrack`。F14、E-41）は、その下に差し込む（`detailBelow`）
  * 表の下: 旗の説明・当てはまらなかった評価の数・段階の区切りと MAKA の評価の一致の 1 行（U-31。区切りの表は説明のアイコン）。
  * 付け直す・入れるたびに保存し、取り消せる（`onSelfRating`・`onMaka`）。
@@ -60,10 +62,19 @@ interface HandTableProps {
   detailBelow?: (row: HandRow) => ReactNode;
   /** 自分の〇△✕の列（付け直し・旗・説明・当てはまらなかった評価の数）を出すか。迷いだけの設定が入のときは false。既定は出す。 */
   showSelf?: boolean;
+  /**
+   * 局の名前を押して、通して見る画面のその局へ飛ぶ（U-67）。`canOpenKyoku` が真の行だけ、局の名前がボタンになる。
+   * 渡さなければ、局の名前はただの文字。
+   */
+  onOpenKyoku?: (row: HandRow) => void;
+  canOpenKyoku?: (row: HandRow) => boolean;
 }
 
-/** 局の名前の説明（行の頭のボタンの読み上げの説明）。 */
-const OPEN_ROW_HINT = '局の名前を押すと、その局の結果の手が、行の下に開きます。';
+/** 行の頭の矢印のボタンの読み上げの説明。 */
+const OPEN_ROW_HINT = '行を押すと、その局の結果の手が、行の下に開きます。';
+
+/** 行を押したとき、開閉しない要素（行の中のボタン・メニューなど。押した要素か、その祖先がこれに当たれば開閉しない）。 */
+const INNER_CONTROLS = 'button, a, input, select, textarea, label, [role="menu"], [role="menuitem"], [role="menuitemradio"], [role="dialog"], [role="tooltip"]';
 
 export function HandTable({
   table,
@@ -75,6 +86,8 @@ export function HandTable({
   report,
   detailBelow,
   showSelf = true,
+  onOpenKyoku,
+  canOpenKyoku,
 }: HandTableProps) {
   const { rows, hanchan } = table;
   const withChips = chips !== undefined && chips.size > 0;
@@ -91,6 +104,14 @@ export function HandTable({
       if (!next.delete(position)) next.add(position);
       return next;
     });
+  // 行を押したとき: 行の中のボタン・メニューを押したとき、文字を選んだときは開閉しない
+  const onRowClick = (event: MouseEvent<HTMLTableRowElement>, position: number) => {
+    const target = event.target;
+    if (target instanceof Element && target.closest(INNER_CONTROLS) !== null) return;
+    const selection = typeof window.getSelection === 'function' ? window.getSelection() : null;
+    if (selection !== null && selection.toString() !== '') return;
+    toggle(position);
+  };
   return (
     <>
       <div className={wrapClass}>
@@ -120,22 +141,29 @@ export function HandTable({
               const detailId = `${baseId}-detail-${row.position}`;
               return (
                 <Fragment key={row.key}>
-                  <tr>
-                    <th scope="row">
+                  {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- 行を押すのはマウスの近道。キーボードでは、行の頭の矢印のボタンで同じことができる */}
+                  <tr
+                    className={report === undefined ? undefined : 'hx-row'}
+                    onClick={report === undefined ? undefined : (event) => onRowClick(event, row.position)}
+                  >
+                    <th scope="row" aria-label={row.label}>
                       {report === undefined ? (
-                        row.label
+                        <KyokuName row={row} onOpenKyoku={onOpenKyoku} canOpenKyoku={canOpenKyoku} />
                       ) : (
-                        <button
-                          type="button"
-                          className="hx-open"
-                          aria-expanded={open}
-                          aria-controls={open ? detailId : undefined}
-                          aria-describedby={hintId}
-                          onClick={() => toggle(row.position)}
-                        >
-                          <Icon name="chevronRight" className="hx-chev" />
-                          {row.label}
-                        </button>
+                        <span className="hx-head">
+                          <button
+                            type="button"
+                            className="hx-open"
+                            aria-label={`${row.label}の結果の手`}
+                            aria-expanded={open}
+                            aria-controls={open ? detailId : undefined}
+                            aria-describedby={hintId}
+                            onClick={() => toggle(row.position)}
+                          >
+                            <Icon name="chevronRight" className="hx-chev" />
+                          </button>
+                          <KyokuName row={row} onOpenKyoku={onOpenKyoku} canOpenKyoku={canOpenKyoku} />
+                        </span>
                       )}
                     </th>
                     <td>{row.resultText}</td>
@@ -347,5 +375,23 @@ function MakaCell({
         </>
       )}
     </MenuSelect>
+  );
+}
+
+/** 局の名前。飛べる行は、通して見る画面のその局へ飛ぶボタン（U-67）。ほかは、ただの文字。 */
+function KyokuName({
+  row,
+  onOpenKyoku,
+  canOpenKyoku,
+}: {
+  row: HandRow;
+  onOpenKyoku: HandTableProps['onOpenKyoku'];
+  canOpenKyoku: HandTableProps['canOpenKyoku'];
+}) {
+  if (onOpenKyoku === undefined || canOpenKyoku?.(row) === false) return <span className="hx-name">{row.label}</span>;
+  return (
+    <button type="button" className="hx-jump" aria-label={`${row.label}を通して見る画面で開く`} onClick={() => onOpenKyoku(row)}>
+      {row.label}
+    </button>
   );
 }

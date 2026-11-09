@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { chromium, type Browser, type Page } from 'playwright-core';
+import { chromium, webkit, type Browser, type Page } from 'playwright-core';
 import { createLogger, createServer, type ViteDevServer } from 'vite';
 
 import { NAGA_HOST, NAGA_URL_INVALID } from '../../src/main/naga';
@@ -157,6 +157,8 @@ function reoptimizedMessage(messages: string[]): string {
 
 /** インストール済みの Chrome、なければ Edge を起動する。どちらも無ければ失敗させる（黙って飛ばさない）。 */
 export async function launchBrowser(): Promise<Browser> {
+  // Mac の WKWebView に近い見え方を手元で確かめるとき（U-67）: JANTAMA_BROWSER=webkit で Playwright の WebKit を使う
+  if (process.env.JANTAMA_BROWSER === 'webkit') return await webkit.launch({ headless: true });
   const problems: string[] = [];
   for (const channel of ['chrome', 'msedge'] as const) {
     try {

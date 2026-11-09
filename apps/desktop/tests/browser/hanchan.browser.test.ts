@@ -253,18 +253,18 @@ const STATES: Record<string, (page: Page) => Promise<void>> = {
   },
   // 局の名前を押して、局の結果の手を開いたところ（U-36）: 放銃した局（東3局）、和了・他家のツモ・他家のロンを含む複数の行
   rowOpenDealIn: async (page) => {
-    await (await reveal(page, page.getByRole('button', { name: '東3局', exact: true }))).click();
+    await (await reveal(page, page.getByRole('button', { name: '東3局の結果の手', exact: true }))).click();
     await page.locator('tr.hx-exp').waitFor();
   },
   rowOpenMany: async (page) => {
     for (const label of ['東1局', '東2局1本場', '東3局', '東3局1本場']) {
-      await (await reveal(page, page.getByRole('button', { name: label, exact: true }))).click();
+      await (await reveal(page, page.getByRole('button', { name: `${label}の結果の手`, exact: true }))).click();
     }
     await page.locator('tr.hx-exp').first().waitFor();
   },
   // 向聴数の推移（U-36）: 印のある局（東2局1本場）を開き、折れ線の最後の点（聴牌になった打牌と鳴きの迷い）を矢印キーで選んで、吹き出しを出したところ
   rowOpenTrackTip: async (page) => {
-    await (await reveal(page, page.getByRole('button', { name: '東2局1本場', exact: true }))).click();
+    await (await reveal(page, page.getByRole('button', { name: '東2局1本場の結果の手', exact: true }))).click();
     const chart = page.getByRole('group', { name: '東2局1本場の向聴数の推移（矢印キーで点を選ぶ）' });
     await chart.scrollIntoViewIfNeeded();
     await chart.focus();
@@ -273,7 +273,7 @@ const STATES: Record<string, (page: Page) => Promise<void>> = {
   },
   // 「表で見る」を開いたところ（東3局1本場。最後の点が悪手）
   rowOpenTrackTable: async (page) => {
-    await (await reveal(page, page.getByRole('button', { name: '東3局1本場', exact: true }))).click();
+    await (await reveal(page, page.getByRole('button', { name: '東3局1本場の結果の手', exact: true }))).click();
     const toggle = page.locator('.hx-trk').getByRole('button', { name: '表で見る' });
     await (await reveal(page, toggle)).click();
     await page.locator('.hx-trk').getByRole('table', { name: '東3局1本場の向聴数の推移（表）' }).waitFor();
@@ -461,7 +461,7 @@ describe('F10 局の評価の表の形（実ブラウザ）', () => {
         expect(m.th, `行 ${index}: 名前の高さ ${m.th}、結果の文字の高さ ${m.result}`).toBeLessThanOrEqual(m.result + 1);
         expect(m.button, `行 ${index} のボタン`).toBeGreaterThanOrEqual(24);
       }
-      await page.getByRole('button', { name: '東3局', exact: true }).click();
+      await page.getByRole('button', { name: '東3局の結果の手', exact: true }).click();
       await page.locator('tr.hx-exp').waitFor();
       expect(await measure()).toEqual(before);
     } finally {
@@ -472,7 +472,7 @@ describe('F10 局の評価の表の形（実ブラウザ）', () => {
   it('1280px: 開いた行は、表の全幅の 1 行。手牌・待ちは表からはみ出さず、閉じた行の高さは変わらない（42px 前後）。開いた行の下の罫線で、次の行と分かれる', async () => {
     const { context, page } = await open();
     try {
-      await page.getByRole('button', { name: '東3局', exact: true }).click();
+      await page.getByRole('button', { name: '東3局の結果の手', exact: true }).click();
       const detail = page.locator('tr.hx-exp');
       await detail.waitFor();
       const m = await page.evaluate(() => {
@@ -591,13 +591,31 @@ describe('F10 局の評価の表の形（実ブラウザ）', () => {
 describe('U-36 向聴数の推移（実ブラウザ。局の評価の行を開いたとき）', () => {
   const OPEN_ALL = ['東1局', '東2局', '東2局1本場', '東3局', '東3局1本場'];
 
+  it('U-67: 行を押すと開閉し、開いた結果の手の牌は、幅の 4/3 の高さ（縦に伸びない）。JANTAMA_BROWSER=webkit でも同じ', async () => {
+    const { context, page } = await open({ width: 1280 });
+    try {
+      const row = page.locator('.tbl tbody tr', { has: page.getByRole('rowheader', { name: '東3局', exact: true }) });
+      await row.locator('td').first().click();
+      await page.locator('tr.hx-exp .oh-tiles .tile').first().waitFor();
+      const sizes = await page
+        .locator('tr.hx-exp .tile')
+        .evaluateAll((tiles) => tiles.map((tile) => tile.getBoundingClientRect()).map((box) => ({ w: box.width, h: box.height })));
+      expect(sizes.length).toBeGreaterThan(13);
+      for (const [index, { w, h }] of sizes.entries()) expect(Math.abs(h - (w * 4) / 3), `牌 ${index}: ${w}×${h}`).toBeLessThanOrEqual(1);
+      await row.locator('td.num').click();
+      expect(await page.locator('tr.hx-exp').count()).toBe(0);
+    } finally {
+      await context.close();
+    }
+  });
+
   it('390px: 全部の行を開いて「表で見る」も開いても、閉じた行の高さは変わらず、横スクロールが無い。折れ線・輪・菱形・三角は、図の中に収まる（最後の点の菱形も）', async () => {
     const { context, page } = await open({ width: 390 });
     try {
       const heights = () => page.locator('.tbl tbody tr:not(.hx-exp)').evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height)));
       const before = await heights();
       expect(before).toHaveLength(5);
-      for (const label of OPEN_ALL) await page.getByRole('button', { name: label, exact: true }).click();
+      for (const label of OPEN_ALL) await page.getByRole('button', { name: `${label}の結果の手`, exact: true }).click();
       await page.locator('.hx-trk').nth(4).waitFor();
       for (const toggle of await page.locator('.hx-trk').getByRole('button', { name: '表で見る' }).all()) await toggle.click();
       expect(await heights()).toEqual(before);
@@ -636,7 +654,7 @@ describe('U-36 向聴数の推移（実ブラウザ。局の評価の行を開�
   it('1280px: 折れ線は 440px 以内で、局の結果の手の下に出る（右に回り込まない）。表で見ると、折れ線の下に出て、表の欄をはみ出さない', async () => {
     const { context, page } = await open({ width: 1280 });
     try {
-      await page.getByRole('button', { name: '東3局', exact: true }).click();
+      await page.getByRole('button', { name: '東3局の結果の手', exact: true }).click();
       await page.locator('.hx-trk').waitFor();
       await page.locator('.hx-trk').getByRole('button', { name: '表で見る' }).click();
       const m = await page.evaluate(() => {
@@ -669,11 +687,11 @@ describe('U-36 向聴数の推移（実ブラウザ。局の評価の行を開�
   it('Tab の順: 折れ線は 1 つの止まり場所（点ごとの止まり場所は無い）。局の結果の手 → 説明のアイコン → 折れ線 → 「表で見る」 → 次の行', async () => {
     const { context, page } = await open({ width: 1280 });
     try {
-      await page.getByRole('button', { name: '東2局1本場', exact: true }).click();
+      await page.getByRole('button', { name: '東2局1本場の結果の手', exact: true }).click();
       await page.locator('.hx-trk').waitFor();
       expect(await page.locator('.hx-trk [tabindex]').count()).toBe(1);
       expect(await page.locator('.hx-trk svg [tabindex], .hx-trk svg a, .hx-trk svg button').count()).toBe(0);
-      await page.getByRole('button', { name: '東2局1本場', exact: true }).focus();
+      await page.getByRole('button', { name: '東2局1本場の結果の手', exact: true }).focus();
       const names: string[] = [];
       for (let i = 0; i < 30; i += 1) {
         await page.keyboard.press('Tab');
@@ -701,7 +719,7 @@ describe('U-36 向聴数の推移（実ブラウザ。局の評価の行を開�
   it('「表で見る」は、実際の Enter でも Space でも開閉する。キーボードの位置はボタンに残り、表は折れ線と同じ点（東2局1本場は 配牌 + 9 打の 10 行）', async () => {
     const { context, page } = await open({ width: 1280 });
     try {
-      await page.getByRole('button', { name: '東2局1本場', exact: true }).click();
+      await page.getByRole('button', { name: '東2局1本場の結果の手', exact: true }).click();
       const toggle = page.locator('.hx-trk').getByRole('button', { name: '表で見る' });
       await toggle.focus();
       const state = () =>
@@ -727,7 +745,7 @@ describe('U-36 向聴数の推移（実ブラウザ。局の評価の行を開�
     it(`幅 ${width}px: 折れ線を矢印キーで選ぶと、吹き出しが窓の中に収まる。印のある点の吹き出しに、迷いと悪手の文字が出る`, async () => {
       const { context, page } = await open({ width });
       try {
-        await page.getByRole('button', { name: '東2局', exact: true }).click();
+        await page.getByRole('button', { name: '東2局の結果の手', exact: true }).click();
         const chart = page.getByRole('group', { name: '東2局の向聴数の推移（矢印キーで点を選ぶ）' });
         await chart.scrollIntoViewIfNeeded();
         await chart.focus();
@@ -773,7 +791,7 @@ describe('U-36 向聴数の推移（実ブラウザ。局の評価の行を開�
     it(`${scheme}: 印は色だけに頼らない（輪・菱形・三角は別の図形で、凡例と同じ形）。輪は accent、菱形は ink、三角は accent の色で、面の色との差が 3:1 以上`, async () => {
       const { context, page } = await open({ scheme });
       try {
-        await page.getByRole('button', { name: '東2局1本場', exact: true }).click();
+        await page.getByRole('button', { name: '東2局1本場の結果の手', exact: true }).click();
         await page.locator('.hx-trk').waitFor();
         const m = await page.evaluate(() => {
           const token = (name: string) => {

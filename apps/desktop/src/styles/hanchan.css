@@ -1097,20 +1097,27 @@ body.lb-open {
   行の頭のボタンは、見える大きさは文字と同じ高さにして、押せる範囲だけ上下に広げる（幅 390px で、行ごとに縦が伸びない）。
   開いた行は、表の全幅の 1 行（幅 600px 未満では、かたまりの下に続く 1 つの欄）。色はトークンだけ。
 */
-.hx-open {
+.hx-head {
   display: flex;
   align-items: center;
-  gap: 4px;
-  width: fit-content;
+  gap: 2px;
+  margin-left: -4px;
+}
+
+/* 行の頭の矢印（開閉のボタン。キーボードで開くため）。見える大きさは文字の高さにして、押せる範囲だけ上下に広げる */
+.hx-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
   min-height: 28px;
-  margin: -4px 0 -4px -4px;
-  padding: 0 6px 0 4px;
+  margin: -4px 0;
+  padding: 0;
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--r1);
   color: inherit;
-  font: inherit;
-  font-weight: inherit;
 }
 
 .hx-open:hover {
@@ -1126,6 +1133,39 @@ body.lb-open {
 
 .hx-open[aria-expanded="true"] .hx-chev {
   transform: rotate(90deg);
+}
+
+/* 局の名前: 通して見る画面のその局へ飛ぶボタン（U-67）。文字のリンクの見た目（アクセントの色、押せるときに下線） */
+.hx-jump {
+  min-height: 28px;
+  margin: -4px 0;
+  padding: 0 4px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--r1);
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+}
+
+.hx-jump:hover,
+.hx-jump:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.hx-name {
+  padding: 0 4px;
+}
+
+/* 行のどこを押しても開閉する（U-67）。押せることが分かるよう、指の形と、行の薄い色 */
+.tbl tr.hx-row {
+  cursor: pointer;
+}
+
+.tbl tr.hx-row:hover > th,
+.tbl tr.hx-row:hover > td {
+  background: var(--hover);
 }
 
 .tbl tr.hx-exp > .hx-cell {

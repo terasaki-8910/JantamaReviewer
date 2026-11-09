@@ -68,7 +68,7 @@ afterEach(() => {
 
 const tableReady = () => screen.findByRole('table', { name: '局の評価' });
 const rowOf = (table: HTMLElement, label: string) => within(table).getByRole('rowheader', { name: label }).closest('tr') as HTMLElement;
-const opener = (table: HTMLElement, label: string) => within(rowOf(table, label)).getByRole('button', { name: label });
+const opener = (table: HTMLElement, label: string) => within(rowOf(table, label)).getByRole('button', { name: `${label}の結果の手` });
 const detailOf = (table: HTMLElement, label: string) => rowOf(table, label).nextElementSibling as HTMLElement;
 const trackIn = (detail: HTMLElement) => detail.querySelector<HTMLElement>('.hx-trk') as HTMLElement;
 const chartOf = (block: HTMLElement) => within(block).getByRole('group', { name: /の向聴数の推移（矢印キーで点を選ぶ）$/ });
