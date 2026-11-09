@@ -10,6 +10,12 @@ import { tableExtent } from './steps';
 import { tileName } from './tiles';
 import { TableAreaContext } from './useTableFit';
 
+/**
+ * 狭い配置で、卓の上に局・本場・残りの 1 行（`.info-strip`）を作るか。既定は作る。
+ * 通して見る画面は、同じ情報を操作の段の見出しに出す（F25）ので、false にして、この行を作らない。
+ */
+export const InfoStripContext = createContext(true);
+
 /** 盤面の外側の決まり（巡目を行き来しても変わらないもの）。 */
 export interface BoardInfo {
   /** 本人の席（画面の下）。 */
@@ -309,6 +315,7 @@ function DoraRow({ markers }: { markers: readonly TileCode[] }) {
 /** 卓の配置（雀魂と同じ並び。河を四方に置く。副露は持ち主の右手側の角。他家の手牌は、他家の河の外側）。 */
 export function Board({ info, step, dora, target = null, latest = null, hands, tenpai, reads = null }: BoardProps) {
   const bindArea = useContext(TableAreaContext);
+  const infoStrip = useContext(InfoStripContext);
   const me = info.me;
   const seatAt: Record<Position, Seat> = {
     bottom: me,
@@ -379,14 +386,16 @@ export function Board({ info, step, dora, target = null, latest = null, hands, t
 
   return (
     <div className="table-wrap">
-      {/* 狭いときは、局・本場・残りを、中央の箱の外（卓の上）の 1 行にまとめる。ドラ表示牌は、どの幅でも中央の箱に出す。通して見る画面は、操作の段の見出しに出すので、この行は出さない */}
-      <div className="info-strip">
-        <span className="is-round">{info.round}</span>
-        <span>{honba}</span>
-        <span>
-          残り<b>{step.tilesLeft}</b>枚
-        </span>
-      </div>
+      {/* 狭いときは、局・本場・残りを、中央の箱の外（卓の上）の 1 行にまとめる。ドラ表示牌は、どの幅でも中央の箱に出す。通して見る画面は、操作の段の見出しに出すので、この行は作らない */}
+      {infoStrip && (
+        <div className="info-strip">
+          <span className="is-round">{info.round}</span>
+          <span>{honba}</span>
+          <span>
+            残り<b>{step.tilesLeft}</b>枚
+          </span>
+        </div>
+      )}
       {/* 卓を置く場所。卓の列に卓・手牌と右の欄が横に並ぶ配置では、卓の列の残りの高さいっぱいの枠になり、卓の牌の幅は、この枠の高さと幅から決まる（quiz.css） */}
       <div className="table-area" ref={bindArea}>
         <div className="table" role="group" aria-label="卓（4人の河・副露・点数）" style={tableStyle}>

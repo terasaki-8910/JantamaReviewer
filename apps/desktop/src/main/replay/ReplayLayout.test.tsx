@@ -243,9 +243,10 @@ describe('U-64 操作の段の 1 段目', () => {
     expect(title()).toBe(titleAt(g));
     expect(title()).toMatch(/^東3局 \d+巡目$/);
     expect(document.querySelector('.pb-sub')?.textContent).toBe(`1本場・残り${timeline.steps[g]!.board.tilesLeft}枚`);
-    // 操作の段の見出し以外に、ページの大きな見出し（header.head）も、卓の上の局・本場・残りの行（info-strip は CSS で隠す）も、DOM に 1 つずつだけ
+    // 操作の段の見出し以外に、ページの大きな見出し（header.head）も、卓の上の局・本場・残りの 1 行（info-strip）も無い
     expect(document.querySelectorAll('h1')).toHaveLength(1);
     expect(document.querySelector('header.head')).toBeNull();
+    expect(document.querySelector('.info-strip')).toBeNull();
   });
 });
 

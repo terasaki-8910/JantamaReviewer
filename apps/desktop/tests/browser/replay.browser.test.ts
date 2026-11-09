@@ -1614,12 +1614,10 @@ describe('U-44・盤面の見方: 通して見る画面（実ブラウザ）', (
             const r = el.getBoundingClientRect();
             return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width };
           };
-          const strip = document.querySelector('.info-strip') as HTMLElement;
           const icon = document.querySelector('.board-tools .infotip-btn[aria-label="盤面の見方"]') as Element;
           return {
-            stripHasDora: strip.querySelector('.dora, .tile') !== null || (strip.textContent ?? '').includes('ドラ'),
-            // 局・本場・残りの 1 行は、操作の段の見出しに移したので、出ない（F25）
-            stripDisplay: getComputedStyle(strip).display,
+            // 局・本場・残りの 1 行は、操作の段の見出しに移したので、作らない（F25）
+            strips: document.querySelectorAll('.info-strip').length,
             icon: box(icon),
             column: box(document.querySelector('.board-col') as Element),
             table: box(document.querySelector('.table') as Element),
@@ -1627,8 +1625,7 @@ describe('U-44・盤面の見方: 通して見る画面（実ブラウザ）', (
             scroll: [document.documentElement.scrollWidth, document.documentElement.clientWidth],
           };
         });
-        expect(m.stripHasDora).toBe(false);
-        expect(m.stripDisplay).toBe('none');
+        expect(m.strips).toBe(0);
         expect(m.icon.right).toBeLessThanOrEqual(m.column.right + 1);
         expect(m.icon.right).toBeGreaterThanOrEqual(m.column.right - 8);
         expect(m.icon.bottom).toBeLessThanOrEqual(m.table.top + 1);
@@ -1897,7 +1894,8 @@ describe('U-41・U-42・U-49: 操作の段の 2 つの段（悪手・迷い）�
         jumpsRight: Math.round(jumps?.right ?? 0),
         documentHeight: document.documentElement.scrollHeight,
         windowHeight: window.innerHeight,
-        barExtra: document.querySelector('.rp')?.getAttribute('style') ?? '',
+        // 操作の段の折り返しの高さを卓の大きさの見積りに回す指定（--bar-extra）は、もう無い（卓の大きさは、置く場所の高さから決まる）
+        rpStyle: document.querySelector('.rp')?.getAttribute('style') ?? '',
       };
     });
   }
@@ -1916,7 +1914,7 @@ describe('U-41・U-42・U-49: 操作の段の 2 つの段（悪手・迷い）�
         expect(new Set(layout.groups.map((g) => g.top)).size).toBe(1);
         expect(layout.groups[1]!.right).toBeLessThanOrEqual(layout.jumpsRight);
         expect(layout.groups[0]!.right).toBeLessThanOrEqual(layout.groups[1]!.left);
-        expect(layout.barExtra).toBe('');
+        expect(layout.rpStyle).toBe('');
         expect(layout.documentHeight).toBeLessThanOrEqual(layout.windowHeight);
         expect(await page.locator('.jump[data-kind="contest"], .pin.cst').count()).toBe(0);
         expect(await page.getByRole('button', { name: /拮抗/ }).count()).toBe(0);

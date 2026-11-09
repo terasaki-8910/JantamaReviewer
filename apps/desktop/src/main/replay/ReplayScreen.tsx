@@ -32,7 +32,7 @@ import { momentAtStep, momentFor } from '../reads/moments';
 import { ReadsFeatureStatus, type ReadsWork } from '../reads/ReadsWork';
 import { ReadsToggle } from '../reads/ReadsToggle';
 import { useReadsFeature } from '../reads/useReadsFeature';
-import { BoardLeadContext, anyCalled, boardInfoOf } from '../study/Board';
+import { BoardLeadContext, InfoStripContext, anyCalled, boardInfoOf } from '../study/Board';
 import { useGameTracks } from '../study/OpenHands';
 import { latestAnswerFor } from '../study/QuizPage';
 import { useStudy } from '../study/StudyProvider';
@@ -240,62 +240,64 @@ export function ReplayScreen({ session, game, startKey }: ReplayScreenProps) {
 
   return (
     <TableAreaContext.Provider value={fit.bindArea}>
-      <div className="rp" data-compact={fit.compact ? '1' : undefined} data-reads={reads.reserved ? 'on' : undefined}>
-        <ControlBar
-          timeline={timeline}
-          g={g}
-          scenes={scenes}
-          nav={nav}
-          keys={settings.keys}
-          answered={answered}
-          currentKey={scene === null ? null : scene.key}
-          go={go}
-          onChangeKeys={(next) => settings.update({ replay_keys: next })}
-          ticks={ticks}
-          fineMissOnly={fineMissOnly}
-          onFineMissOnly={setFineMissOnly}
-          nagaUrl={session.naga?.url ?? null}
-        />
-        <BoardLeadContext.Provider value={sceneChips}>
-          {scene === null ? (
-            <BrowseWork
-              game={game}
-              openHands={openHands}
-              timeline={timeline}
-              step={step}
-              info={info}
-              anyCalled={calledSomewhere}
-              scenes={scenes}
-              answered={answered}
-              go={go}
-              reads={readsWork}
-              aiHidden={aiHidden}
-              onAiHidden={setAiHidden}
-            />
-          ) : (
-            <SceneWork
-              key={scene.key}
-              game={game}
-              openHands={openHands}
-              step={step}
-              info={info}
-              anyCalled={calledSomewhere}
-              scene={scene}
-              session={session}
-              resolved={resolved}
-              decisions={decisionRefs}
-              existing={latestAnswerFor(study.answers, session.id, scene.key, 'quiz')}
-              drafts={drafts}
-              nextLabel={nextScene === undefined ? '続きを見る' : '次の場面へ'}
-              onNext={afterReveal}
-              onRelinked={onRelinked}
-              focusMarkId={focusMark}
-              onFocusDone={onFocusDone}
-              reads={readsWork}
-            />
-          )}
-        </BoardLeadContext.Provider>
-      </div>
+      <InfoStripContext.Provider value={false}>
+        <div className="rp" data-compact={fit.compact ? '1' : undefined} data-reads={reads.reserved ? 'on' : undefined}>
+          <ControlBar
+            timeline={timeline}
+            g={g}
+            scenes={scenes}
+            nav={nav}
+            keys={settings.keys}
+            answered={answered}
+            currentKey={scene === null ? null : scene.key}
+            go={go}
+            onChangeKeys={(next) => settings.update({ replay_keys: next })}
+            ticks={ticks}
+            fineMissOnly={fineMissOnly}
+            onFineMissOnly={setFineMissOnly}
+            nagaUrl={session.naga?.url ?? null}
+          />
+          <BoardLeadContext.Provider value={sceneChips}>
+            {scene === null ? (
+              <BrowseWork
+                game={game}
+                openHands={openHands}
+                timeline={timeline}
+                step={step}
+                info={info}
+                anyCalled={calledSomewhere}
+                scenes={scenes}
+                answered={answered}
+                go={go}
+                reads={readsWork}
+                aiHidden={aiHidden}
+                onAiHidden={setAiHidden}
+              />
+            ) : (
+              <SceneWork
+                key={scene.key}
+                game={game}
+                openHands={openHands}
+                step={step}
+                info={info}
+                anyCalled={calledSomewhere}
+                scene={scene}
+                session={session}
+                resolved={resolved}
+                decisions={decisionRefs}
+                existing={latestAnswerFor(study.answers, session.id, scene.key, 'quiz')}
+                drafts={drafts}
+                nextLabel={nextScene === undefined ? '続きを見る' : '次の場面へ'}
+                onNext={afterReveal}
+                onRelinked={onRelinked}
+                focusMarkId={focusMark}
+                onFocusDone={onFocusDone}
+                reads={readsWork}
+              />
+            )}
+          </BoardLeadContext.Provider>
+        </div>
+      </InfoStripContext.Provider>
     </TableAreaContext.Provider>
   );
 }
