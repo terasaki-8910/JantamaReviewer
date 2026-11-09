@@ -1,26 +1,31 @@
 /**
- * 問題と、今日の出題・解き直しの期限（E-24、E-25、F2・F7）。
+ * 問題と、今日の出題・解き直しの期限（E-24、E-25、E-64、E-65、F2・F7・F25）。
  *
  * 問題は、取り込んだ半荘の判断のうち、次のいずれかに当たるもの（半荘の名前 `sessionId` と判断の鍵 `key` で 1 つに決まる）:
  * - 迷いの問題: 迷いマークを結びつけた判断（推定でも、ユーザーが選んだものでも。結びつけは、半荘のページと同じもの）
  * - 悪手の問題: AI が実戦の行動に付けた確率が 5% 未満の判断（E-4）
+ * - 僅差の問題: 僅差の局面（`close-call.ts`。割合は設定）で、実戦の打牌が AI の1位だったもの（上の 2 つに当たらないもの）
  * 複数に当たる判断は、迷いを優先して 1 問として数える。同じ判断に迷いマークが 2 つ結びついていても 1 問（先の迷い）。
  *
- * 今日の出題は、細かいミス、ほかの迷い、悪手の順に、1 日に出す数（既定 5）まで入れる。作った組は、その日のうちは入れ替えない
- * （保存は Rust 側。ここは並びを決めるだけ）。消した半荘の問題は、呼ぶ側が渡さない。
+ * 段は、細かいミスの迷い・ほかの迷い・悪手・僅差の順（`problemTier`）。`listProblems` は、この段の順に並べる。
+ * 今日の出題の組は、上の段から選び、同じ段の中はランダム（`chooseProblems`。乱数は日付から作る種で決まる）。
+ * 同じ局（半荘・局・本場が同じ）の問題は、ほかの局で数が足りるかぎり組に 1 問まで。並びもランダムで、同じ局の問題を隣り合わせない。
+ * 作った組は、その日のうちは入れ替えない（保存は Rust 側。ここは選び方と並びを決めるだけ）。消した半荘の問題は、呼ぶ側が渡さない。
  *
- * 解き直しは、答えた問題の最後の答えの期限が今日までのものを、期限の古い順に並べる。
+ * 解き直しは、答えた問題の最後の答えの期限が今日までのものを、期限の古い順に並べる（出す問題の絞り込みは `review-list.ts`）。
  */
+import { DEFAULT_CLOSE_CALL_RATIO, isCloseCall, isPlayedTopCloseCall } from './close-call';
 import type { Decision } from './decision';
 import { decisionKey } from './decision-ref';
 import type { ImportedGame } from './import';
 import { actualProbability, DEFAULT_DISAGREEMENT_LIMIT, DEFAULT_DISAGREEMENT_THRESHOLD } from './disagreement';
 import { isFineMiss } from './fine-miss';
+import { arrangeApart, createRng, shuffleInPlace } from './seeded-pick';
 
 /** 1 日に出す数の既定値（設定で変えられる）。 */
 export const DEFAULT_DAILY_COUNT = DEFAULT_DISAGREEMENT_LIMIT;
 
-export type ProblemKind = 'mark' | 'disagreement';
+export type ProblemKind = 'mark' | 'disagreement' | 'close';
 
 /** 問題を数える相手の半荘（結果を取り込んだもの）。 */
 export interface ProblemSource {
@@ -73,14 +78,22 @@ export function findDecisionByKey(game: ImportedGame, key: string): Decision | u
   return game.decisions.find((d) => keyOfDecision(d) === key);
 }
 
+/** `listProblems` の設定。 */
+export interface ListProblemsOptions {
+  /** 僅差の局面の割合（既定 1/4。設定「僅差の局面」）。 */
+  closeCallRatio?: number;
+}
+
 /**
- * 問題の一覧。並びは、今日の出題の並び（細かいミス、ほかの迷い、悪手）。答えたかどうかは見ない
- * （呼ぶ側が、答えた問題を除く）。
+ * 問題の一覧。並びは、段の順（細かいミス、ほかの迷い、悪手、僅差）。段の中は決まった並び（迷いの順、確率の低い順など）で、
+ * 今日の組を選ぶときに、段の中をランダムに選び直す（`chooseProblems`）。答えたかどうかは見ない（呼ぶ側が、答えた問題を除く）。
  */
-export function listProblems(sources: readonly ProblemSource[]): Problem[] {
+export function listProblems(sources: readonly ProblemSource[], options: ListProblemsOptions = {}): Problem[] {
   const threshold = DEFAULT_DISAGREEMENT_THRESHOLD;
+  const closeRatio = options.closeCallRatio ?? DEFAULT_CLOSE_CALL_RATIO;
   const marks: Problem[] = [];
   const disagreements: Problem[] = [];
+  const closeCalls: Problem[] = [];
   for (const source of sources) {
     const byKey = new Map<string, Decision>();
     for (const d of source.game.decisions) byKey.set(keyOfDecision(d), d);
@@ -104,17 +117,30 @@ export function listProblems(sources: readonly ProblemSource[]): Problem[] {
     for (const decision of source.game.decisions) {
       const probability = actualProbability(decision.entry);
       const key = keyOfDecision(decision);
-      if (probability >= threshold || marked.has(key)) continue;
-      disagreements.push({
-        sessionId: source.sessionId,
-        key,
-        kind: 'disagreement',
-        markNumber: null,
-        startedMs: source.startedMs,
-        probability,
-        fineMiss: false,
-        decision,
-      });
+      if (marked.has(key)) continue;
+      if (probability < threshold) {
+        disagreements.push({
+          sessionId: source.sessionId,
+          key,
+          kind: 'disagreement',
+          markNumber: null,
+          startedMs: source.startedMs,
+          probability,
+          fineMiss: false,
+          decision,
+        });
+      } else if (isPlayedTopCloseCall(decision, closeRatio)) {
+        closeCalls.push({
+          sessionId: source.sessionId,
+          key,
+          kind: 'close',
+          markNumber: null,
+          startedMs: source.startedMs,
+          probability,
+          fineMiss: false,
+          decision,
+        });
+      }
     }
   }
   const newerFirst = (a: Problem, b: Problem) => b.startedMs - a.startedMs;
@@ -126,21 +152,137 @@ export function listProblems(sources: readonly ProblemSource[]): Problem[] {
     (a, b) =>
       a.probability - b.probability || newerFirst(a, b) || a.decision.index - b.decision.index,
   );
-  return [...fineMarks, ...otherMarks, ...disagreements];
+  closeCalls.sort((a, b) => newerFirst(a, b) || a.decision.index - b.decision.index);
+  return [...fineMarks, ...otherMarks, ...disagreements, ...closeCalls];
 }
 
 /**
- * 今日の出題の組を作る。`problems` は `listProblems` の並びのままで、`answered` は答えた問題の `problemId`。
- * まだ答えていない問題の先頭から `count` 問（既定 5）。
+ * 試しのモード「僅差の局面だけを解く」の候補（U-63）。僅差の局面すべて（割合は設定のもの）を、実戦の打牌を問わずに集める
+ * （1位でない手を打った局面も、迷い・悪手の問題になる判断も入る）。答えた問題・解決した問題を除くのは、呼ぶ側。
+ * 並びは、新しい半荘から、半荘の中の順（選ぶときに、種つきの乱数で選び直す）。
+ */
+export function listCloseCallProblems(sources: readonly ProblemSource[], ratio: number = DEFAULT_CLOSE_CALL_RATIO): Problem[] {
+  const found: Problem[] = [];
+  for (const source of sources) {
+    for (const decision of source.game.decisions) {
+      if (!isCloseCall(decision, ratio)) continue;
+      found.push({
+        sessionId: source.sessionId,
+        key: keyOfDecision(decision),
+        kind: 'close',
+        markNumber: null,
+        startedMs: source.startedMs,
+        probability: actualProbability(decision.entry),
+        fineMiss: false,
+        decision,
+      });
+    }
+  }
+  return found.sort((a, b) => b.startedMs - a.startedMs || a.decision.index - b.decision.index);
+}
+
+/** 段の数。 */
+export const PROBLEM_TIERS = 4;
+
+/** 問題の段（0 が先）: 細かいミスの迷い・ほかの迷い・悪手・僅差。 */
+export function problemTier(problem: Pick<Problem, 'kind' | 'fineMiss'>): number {
+  if (problem.kind === 'mark') return problem.fineMiss ? 0 : 1;
+  return problem.kind === 'disagreement' ? 2 : 3;
+}
+
+/** 同じ局の鍵（半荘の名前・局の通し番号・本場）。同じ局の問題は、組に 1 問まで入れ、隣り合わせない。 */
+export function problemGroup(problem: Pick<Problem, 'sessionId' | 'decision'>): string {
+  return `${problem.sessionId}/${problem.decision.kyoku}/${problem.decision.honba}`;
+}
+
+/** 組の選び方に使う種の文字列。同じ日付・同じ目的からは同じ種になる（日付は `studyDate` の YYYY-MM-DD）。 */
+export function pickSeed(date: string, purpose: 'daily' | 'more' | 'close', count = 0): string {
+  if (purpose === 'daily') return `${date}/daily`;
+  // 「もう N 問」は日付 + 足す前の組の長さ、試しのモードは日付 + close（続きの N 問は、出した数も足す）
+  return purpose === 'close' && count === 0 ? `${date}/close` : `${date}/${purpose}/${count}`;
+}
+
+/** 選ぶ前に、問題を `problemId` の順にそろえる（入力の並びに左右されないように）。 */
+function byProblemId(a: Problem, b: Problem): number {
+  const x = problemId(a);
+  const y = problemId(b);
+  return x < y ? -1 : x > y ? 1 : 0;
+}
+
+export interface ChooseOptions {
+  /** 先頭に置かない局の鍵（足す前の最後の問題の局。`problemGroup`）。 */
+  previousGroup?: string | null;
+}
+
+/**
+ * `candidates`（答えた・解決した問題を除いたもの）から、`count` 問を選んで並べる（E-65）。
+ * - 上の段から選び、同じ段の中はランダム
+ * - 同じ局の問題は、ほかの局で数が足りるかぎり 1 問まで（足りないときだけ、2 問目、3 問目を入れる）
+ * - 並びはランダムで、同じ局の問題を隣り合わせない（そう並べられる問題の組なら必ず）。`previousGroup` の局を先頭にしない
+ * 乱数は `seed` の文字列から作る。同じ種・同じ問題からは、入力の並びが違っても、同じ組・同じ並びになる。
+ */
+export function chooseProblems(
+  candidates: readonly Problem[],
+  count: number,
+  seed: string,
+  options: ChooseOptions = {},
+): Problem[] {
+  const size = Math.max(0, Math.floor(count));
+  if (size === 0 || candidates.length === 0) return [];
+  const rng = createRng(seed);
+  const sorted = [...candidates].sort(byProblemId);
+  const ordered: Problem[] = [];
+  for (let tier = 0; tier < PROBLEM_TIERS; tier++) {
+    ordered.push(...shuffleInPlace(sorted.filter((problem) => problemTier(problem) === tier), rng));
+  }
+  // 同じ局は 1 問まで（1 周目）。数が足りなければ、2 周目で 2 問目まで、3 周目で 3 問目まで
+  const taken = new Set<Problem>();
+  const perGroup = new Map<string, number>();
+  const chosen: Problem[] = [];
+  for (let round = 0; chosen.length < size && round < ordered.length; round++) {
+    for (const problem of ordered) {
+      if (chosen.length >= size) break;
+      if (taken.has(problem)) continue;
+      const group = problemGroup(problem);
+      if ((perGroup.get(group) ?? 0) > round) continue;
+      taken.add(problem);
+      perGroup.set(group, (perGroup.get(group) ?? 0) + 1);
+      chosen.push(problem);
+    }
+  }
+  return arrangeApart(chosen, problemGroup, rng, options.previousGroup ?? null);
+}
+
+/**
+ * 今日の出題の組を作る。`problems` は `listProblems` の一覧で、`answered` は答えた問題の `problemId`。
+ * まだ答えていない・解決していない問題から、`chooseProblems` で `count` 問（既定 5）を選んで並べる。
+ * `date` は、その日の日付（`studyDate`）。乱数の種になる（同じ日付・同じ問題からは同じ組・同じ並び）。
  */
 export function buildDailySet(
   problems: readonly Problem[],
   answered: ReadonlySet<string>,
   count: number = DEFAULT_DAILY_COUNT,
   resolved: ReadonlySet<string> = new Set(),
+  date = '',
 ): Problem[] {
-  const size = Math.max(0, Math.floor(count));
-  return problems.filter((p) => !answered.has(problemId(p)) && !resolved.has(problemId(p))).slice(0, size);
+  const open = problems.filter((p) => !answered.has(problemId(p)) && !resolved.has(problemId(p)));
+  return chooseProblems(open, count, pickSeed(date, 'daily'));
+}
+
+/**
+ * 今日の組を全部答えたあとに足す問題を選ぶ（「もう N 問」。U-62）。`rest` は「残り」（答えていない・解決していない・組に入っていない問題）、
+ * `setLength` は足す前の組の長さ（乱数の種に使う）、`last` は足す前の組の最後の問題（その局を先頭にしない）。
+ */
+export function chooseMoreProblems(
+  rest: readonly Problem[],
+  count: number,
+  date: string,
+  setLength: number,
+  last: Pick<Problem, 'sessionId' | 'decision'> | null,
+): Problem[] {
+  return chooseProblems(rest, Math.min(count, rest.length), pickSeed(date, 'more', setLength), {
+    previousGroup: last === null ? null : problemGroup(last),
+  });
 }
 
 /** 今日の組に入っていない、まだ答えていない問題（「残り」。並びは問題の並びのまま）。 */

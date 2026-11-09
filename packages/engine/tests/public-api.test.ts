@@ -177,6 +177,33 @@ describe('公開 API（src/index.ts）', () => {
     expect(Object.keys(engine).filter((name) => name.toLowerCase().includes('contest'))).toEqual([]);
   });
 
+  it('E-64・E-65・E-66 僅差の局面・今日の組の選び方・解き直しの絞り込みの入口が使える', () => {
+    for (const name of [
+      'isCloseCall',
+      'isPlayedTopCloseCall',
+      'closeCallRatioOf',
+      'normalizeCloseCallRatio',
+      'chooseProblems',
+      'chooseMoreProblems',
+      'listCloseCallProblems',
+      'problemTier',
+      'problemGroup',
+      'pickSeed',
+      'createRng',
+      'arrangeApart',
+      'spreadStable',
+      'belongsInReview',
+      'isFirstTryAnswer',
+      'aheadAnswers',
+      'answeredOnDay',
+    ] as const) {
+      expect(typeof engine[name], name).toBe('function');
+    }
+    expect([...engine.CLOSE_CALL_RATIOS]).toEqual([0.25, 0.5]);
+    expect(engine.DEFAULT_CLOSE_CALL_RATIO).toBe(0.25);
+    expect(engine.CLOSE_CALL_MIN_JUNME).toBe(7);
+  });
+
   it('E-26・U-21 半荘を通して見る画面（時間軸・場面・不一致）の入口が使える', () => {
     for (const name of [
       'buildReplayTimeline',
