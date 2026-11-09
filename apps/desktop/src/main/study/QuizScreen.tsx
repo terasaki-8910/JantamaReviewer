@@ -24,6 +24,7 @@ import { QuizWork } from './QuizWork';
 import { replayStepFrames } from './steps';
 import { useStudy, type Located } from './StudyProvider';
 import { useQuizWork } from './useQuizWork';
+import { TableAreaContext, useTableFit } from './useTableFit';
 
 export interface QuizScreenProps {
   located: Located;
@@ -97,6 +98,8 @@ export function QuizScreen({
   // 読み（F23）: 答え合わせのあとにだけ作る（答える前は null）
   const { work: reads, reserved: readsReserved } = useQuizReads({ sessionId: session.id, game, decision, past, revealed: work.revealed });
   const info = useMemo(() => boardInfoOf(decision.board, steps), [decision.board, steps]);
+  // 卓の列に卓・手牌と答えの欄が横に並ぶ配置は、卓を置く場所の高さを測って、卓の列を狭くした配置にするかを決める（縦に並ぶ配置は、いつも大きい配置のまま）
+  const fit = useTableFit(info.rows, info.riichiAny);
   // 迷いマークの結びつけ（迷いのスクショの欄と、答え合わせのあとのメモが使う）。迷いマークの無い半荘では、探さない
   const resolved = useMemo(() => (session.marks.length === 0 ? [] : resolveMarks(game.report, session)), [game.report, session]);
   const decisionRefs = useMemo(() => listDecisionRefs(game.report), [game.report]);
@@ -151,13 +154,14 @@ export function QuizScreen({
       ?.focus({ preventScroll: true });
   }, [existing]);
 
-  return (
+  const screen = (
     <div
       className="qz"
       ref={rootRef}
       data-state={work.revealed ? 'revealed' : 'answering'}
       data-dora={study.highlightDora ? 'on' : 'off'}
       data-reads={readsReserved ? 'on' : undefined}
+      data-compact={fit.compact ? '1' : undefined}
     >
       <header className="head qhead">
         <div className="q-main">
@@ -234,4 +238,5 @@ export function QuizScreen({
       </p>
     </div>
   );
+  return <TableAreaContext.Provider value={fit.bindArea}>{screen}</TableAreaContext.Provider>;
 }

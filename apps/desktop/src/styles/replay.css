@@ -41,21 +41,19 @@
 /* ================= 通して見る画面 ================= */
 .rp {
   /*
-    上の操作の段（約 170px）の分、卓を小さくして、窓の高さ 900px 前後でも、手牌まで 1 画面に入れる（出題の画面は 346px）。
-    手牌の上の棒の帯（56px）と、手牌の下の印の行（46px）と、牌の下の読みの数の帯（22px。reads.css の --rd-h）は、いつも取ってある（答える前も、手を進めたときも、読みの入切でも、卓が動かない）。
-    読みの数の帯の分（22px）は、帯を取っておく画面（data-reads="on"。入切の好みが入、または、この画面で一度入にした）の、1 画面に入れる配置（主の欄が 840px 以上。下の @container）でだけ、卓の外の高さに足す
-    （好みが切の画面・縦に並べる配置は、これまでと同じ。縦に並べる配置は、もともと文書がスクロールする）。
+    縦に並べる配置（主の欄が 760px 未満）だけが使う、卓の外の高さの見積り（操作の段・卓の上の 1 行・手牌と、その上の棒の帯・下の印の行）。
+    卓の列に卓・手牌と右の欄が横に並ぶ配置は、この見積りを使わず、卓を置く場所の高さと幅から卓の牌の幅を決める（quiz.css の「卓の列の高さ」）。
+    縦に並べる配置は、もともと文書がスクロールする。読みの数の帯の分（22px）は、そちらでは足さない。
     凡例と「他家の手牌は、押すと…」の 1 行は、卓の上の説明のアイコンの中にあるので、高さを取らない。
-    1280×800 のときは、下の「窓が低いとき」で、さらに詰める。
   */
   --chrome-h: 476px;
 }
 
 @container main (width >= 760px) {
-  /* 高さは、窓から .main の上下の余白（18px + 28px）を引いたもの。文書全体がスクロールしないように（U-39） */
+  /* 高さは、窓から .main の上下の余白（18px + 28px）を引いたもの。文書全体がスクロールしないように（U-39）。上から、操作の段・作業の面 */
   .rp {
     display: grid;
-    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     height: calc(100vh - 46px);
   }
 }
@@ -64,8 +62,14 @@
   padding-top: 14px;
 }
 
+/* 局・本場・残り枚数は、操作の段の見出しに出すので、卓の上の 1 行（狭い配置で出る info-strip）は出さない（F25） */
+.rp .info-strip {
+  display: none;
+}
+
 .kyoku-btn {
-  gap: 6px;
+  gap: 4px;
+  padding-inline: 8px;
 }
 
 .kyoku-btn .stage-ic {
@@ -79,10 +83,19 @@
   border-color: var(--ink);
 }
 
-/* ---- 操作の段（局・1手・巡目・場面へ飛ぶ・位置の帯） ---- */
+/*
+  ---- 操作の段（1 段目: 見出し・局・判断・1手・場面へ飛ぶ・キー。2 段目: 位置の帯） ----
+  見え方は、操作の段の幅（コンテナ `pbar` の幅。窓の幅ではない）で 3 つ。下の規則の既定が「中くらい」の見え方:
+  - 広い（1190px 以上）: 進める・戻るのボタンはアイコンと文字、「細かいミスだけ」は文字
+  - 中くらい（960px 以上 1190px 未満。窓 1282px・サイドバー付きは 976px）: 1 段目が 1 行に収まる。前の判断・次の判断だけ文字を残し、
+    ほかのボタンはアイコンだけ（名前は title と読み上げに残る）。悪手・迷いの名前は読み上げだけ。「細かいミスだけ」は四角の印だけ（読み上げの名前は同じ）
+  - 狭い（960px 未満）: 1 段目が折り返す（見出し・局の選択・進める・戻るのあと、悪手・迷いの前後とキーの一覧が次の行）。悪手・迷いの名前と「細かいミスだけ」の文字は出す
+  どの幅でも横にはみ出さない（折り返す）。DOM の並びは、見える並びのまま（Tab の順）。
+*/
 .pbar {
+  container: pbar / inline-size;
   display: grid;
-  gap: 10px;
+  gap: 4px;
   max-width: 1240px;
   margin: 14px auto 0;
   padding: 10px 12px 4px;
@@ -99,6 +112,31 @@
   min-width: 0;
 }
 
+/* 見出し: 局と巡目は太字で 18px、その下に本場・供託・残り枚数を静かな色で（ink と muted。色は足さない） */
+.pb-title {
+  display: grid;
+  flex: none;
+  min-width: 0;
+}
+
+.pb-h {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.pb-sub {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
 .pb-steps {
   display: flex;
   flex-wrap: wrap;
@@ -108,14 +146,27 @@
 }
 
 .pb-steps .btn {
-  min-width: 36px;
-  padding: 0 10px;
-  gap: 6px;
+  min-width: 32px;
+  padding: 0 7px;
+  gap: 4px;
 }
 
 .pb-steps .btn .ic {
   width: 16px;
   height: 16px;
+}
+
+/* 中くらい・狭い: 文字を省いてアイコンだけにする（前の判断・次の判断の `.keep` は残す）。名前は aria-label と title に残る */
+.pb-steps .btn .lbl:not(.keep) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 .pb-steps .btn:disabled,
@@ -125,8 +176,9 @@
 }
 
 .pos {
-  min-width: 8.2em;
-  padding: 0 6px;
+  box-sizing: border-box;
+  min-width: 80px;
+  padding: 0 4px;
   font-family: var(--font-mono);
   font-size: 12.5px;
   color: var(--muted);
@@ -140,24 +192,31 @@
   color: var(--ink);
 }
 
+/* 狭いときだけ、ここで折り返す。広いときは何もない（高さ 0 で場所も取らない） */
+.pb-break {
+  display: none;
+}
+
 .pb-jumps {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px var(--s4);
+  gap: 6px 8px;
+  min-width: 0;
 }
 
 .jump {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
+  gap: 4px;
 }
 
 .jump-l {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
+  margin-right: 2px;
   font-size: 12.5px;
   color: var(--muted);
   white-space: nowrap;
@@ -186,12 +245,31 @@
   transform: rotate(45deg);
 }
 
+/* 悪手・迷いの名前: 広い・中くらいは読み上げだけ（印と数で足りる）。狭いときは出す */
+.jl-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.jump .btn {
+  min-width: 32px;
+  padding: 0 7px;
+  gap: 4px;
+}
+
 .jump .jc {
   display: inline-grid;
   place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
   background: var(--hover);
   border-radius: 999px;
   font-family: var(--font-mono);
@@ -203,11 +281,11 @@
   background: transparent;
 }
 
-.jump .jnext {
-  gap: 6px;
-}
-
-/* 「細かいミスだけ」（F17）: 入のときは、チェックの印と、accent の枠・文字 */
+/*
+  「細かいミスだけ」（F17）: 入のときは、チェックの印と、accent の枠・文字。
+  中くらいの幅では、文字を省いて四角の印だけにする（位置の帯の細かいミスの印と同じ四角。入のときは塗る）。名前は読み上げと title に残る。
+  読みの切り替え（reads.css・ReadsToggle）は同じ見た目を共有するが、卓の上の 1 行にあり、この規則の対象ではない（`.jump` の中だけ）
+*/
 .jump .fm-toggle,
 .reads-group .fm-toggle {
   gap: 6px;
@@ -223,6 +301,76 @@
 .reads-group .btn .ic {
   width: 16px;
   height: 16px;
+}
+
+.jump .fm-mark {
+  display: none;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid currentcolor;
+  border-radius: 2px;
+}
+
+.jump .fm-toggle[aria-pressed="true"] .fm-mark {
+  background: currentcolor;
+}
+
+@container pbar (960px <= width < 1190px) {
+  .jump .fm-toggle {
+    min-width: 32px;
+    padding: 0 7px;
+  }
+
+  .jump .fm-mark {
+    display: block;
+  }
+
+  .jump .fm-toggle .ic {
+    display: none;
+  }
+
+  .jump .fm-t {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+
+/* 広い: 進める・戻るのボタンの文字を出す */
+@container pbar (width >= 1190px) {
+  .pb-steps .btn .lbl:not(.keep) {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+  }
+}
+
+/* 狭い: 1 行目の終わりで折り返し、悪手・迷いの前後とキーの一覧を次の行にする。悪手・迷いの名前を出す */
+@container pbar (width < 960px) {
+  .pb-break {
+    display: block;
+    flex: 0 0 100%;
+    height: 0;
+  }
+
+  .jl-name {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+  }
 }
 
 /* ---- 位置の帯 ---- */
@@ -613,27 +761,15 @@
   border-color: var(--ink);
 }
 
-.naga-btn + .keyhelp {
-  margin-left: 0;
+/* 1 段目を 1 行に収めるため、アイコンのボタンは 32px（ほかのボタンは 30px） */
+.pb-row .key-btn,
+.pb-row .naga-btn {
+  width: 32px;
+  height: 32px;
 }
 
-/*
-  リンクがあるとき、主の欄が 600px 以上 840px 未満では、1 段目に、リンクの分の幅が足りなくなる（局の頭・局の終わりは、すでにアイコンだけ）。
-  そこでは、進める・戻るのボタンの文字を省いてアイコンだけにする（狭いときと同じ形。名前は title と読み上げに残る）。
-  リンクを足したせいで、操作の段が 1 行増えないようにするため
-*/
-@container main (600px <= width < 840px) {
-  .pb-row.top:has(.naga-btn) .pb-steps .btn .lbl {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-    border: 0;
-  }
+.naga-btn + .keyhelp {
+  margin-left: 0;
 }
 
 .keypanel {
@@ -785,22 +921,18 @@
 }
 
 /*
-  ---- 窓の高さが足りないとき（1280×800 など）: 操作の段・卓・手牌が 1 画面に入るようにする ----
-  卓が大きい配置のままでは入らない高さのとき（河の段の数で決まる。replayModel.ts の `compactBelowHeight`）、画面が
-  `.rp` に data-compact を付ける。そのとき、卓の列を 560px までにして、狭い窓のときと同じ配置にする（局・本場・残り・ドラ表示牌を
-  卓の上の 1 行にして、卓の中央は点数だけ。quiz.css の `@container board (width <= 579px)`）。牌の大きさは、窓の高さから決まる
-  （`--chrome-h` は、そのとき卓の外にあるもの: 見出し・操作の段・情報の 1 行・卓の上の 1 行（盤面の見方）・手牌と、その上の棒の帯・牌の下の読みの数の帯・下の印の行の高さ）。見出しと操作の段の余白も、少し詰める。
+  ---- 卓の列を狭くした配置（data-compact。1280×800 など）: 操作の段・卓・手牌が 1 画面に入るようにする ----
+  卓が大きい配置のままでは、牌の幅が 36px に足りない高さのとき、画面が `.rp`（出題の画面は `.qz`）に data-compact を付ける。
+  卓の列に卓・手牌と右の欄が横に並ぶ配置は、卓を置く場所の高さを測って決める（study/tableFit.ts・useTableFit.ts）。縦に並べる配置は、窓の高さの見積り（replayModel.ts の `compactBelowHeight`）で決める。
+  そのとき、卓の列を 560px までにして、狭い窓のときと同じ配置にする（局・本場・残り・ドラ表示牌を卓の上の 1 行にして、卓の中央は点数だけ。
+  quiz.css の `@container board (width <= 579px)`）。牌の大きさは、卓を置く場所の高さから決まる（縦に並べる配置は、下の `--chrome-h` の見積り）。操作の段の余白も、少し詰める。
 */
 .rp[data-compact="1"] {
   --chrome-h: 486px;
 }
 
-.rp[data-compact="1"] .head {
-  padding-bottom: 8px;
-}
-
 .rp[data-compact="1"] .pbar {
-  gap: 6px;
+  gap: 2px;
   margin-top: 10px;
   padding-top: 8px;
 }
@@ -809,128 +941,25 @@
   padding-top: 10px;
 }
 
-/* 卓と欄が横に並ぶとき: 見出し（操作の段）と卓の間の余白は、卓の上の 1 行（盤面の見方）が受け持つ（quiz.css の `.work`） */
+/* 卓と欄が横に並ぶとき: 操作の段と卓の間の余白は、卓の上の 1 行（盤面の見方）が受け持つ（quiz.css の `.work`） */
 @container main (width >= 760px) {
   .rp .work,
   .rp[data-compact="1"] .work {
     padding-top: 6px;
   }
-
-  /* 牌の下の読みの数の帯（22px）を取っておく画面は、その分、卓の外の高さを増やす（476 → 498、486 → 508） */
-  .rp[data-reads="on"] {
-    --chrome-h: 498px;
-  }
-
-  .rp[data-compact="1"][data-reads="on"] {
-    --chrome-h: 508px;
-  }
 }
 
-.rp[data-compact="1"] .board-col {
+.rp[data-compact="1"] .board-col,
+.qz[data-compact="1"] .board-col {
   justify-self: center;
   width: 100%;
   max-width: 560px;
 }
 
-/* ---- 狭いとき: 主の欄が 600px 未満（窓が 780px 前後までのとき。サイドバーが隠れていても、出ていても） ---- */
+/* 半荘のページの見出しの主な操作（この半荘を通して見る）は、主の欄が狭いとき、幅いっぱいにする */
 @container main (width < 600px) {
-  .pb-steps .btn .lbl {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-    border: 0;
-  }
-
-  .pb-steps {
-    width: 100%;
-  }
-
-  .pb-steps .btn {
-    flex: 1 1 36px;
-    min-width: 36px;
-    min-height: 38px;
-    padding: 0;
-  }
-
-  .pb-steps .pos {
-    flex: 1 1 100%;
-    order: -1;
-    padding: 0;
-    text-align: left;
-  }
-
-  .kyoku-btn {
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  /* 局の選択と、キーの一覧のアイコンを 1 行目に、進める・戻るを 2 行目に */
-  .pb-row.top {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 6px;
-  }
-
-  /* NAGA の結果を開くリンクがあるときは、キーの一覧のアイコンの左の列に置く */
-  .pb-row.top:has(.naga-btn) {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-  }
-
-  .pb-row.top .pb-steps {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-
-  .jump {
-    width: 100%;
-  }
-
-  .jump-l {
-    flex: 1 1 100%;
-  }
-
-  .jump .jnext {
-    flex: 1 1 auto;
-    justify-content: center;
-  }
-
-  .jump .jprev {
-    flex: 0 0 auto;
-  }
-
-  .pbar {
-    padding: 10px 10px 2px;
-  }
-
   .head-actions {
     width: 100%;
-  }
-
-  .keyhelp {
-    grid-column: 2;
-    grid-row: 1;
-    margin-left: 0;
-  }
-
-  .naga-btn {
-    grid-column: 2;
-    grid-row: 1;
-    margin-left: 0;
-  }
-
-  .naga-btn + .keyhelp {
-    grid-column: 3;
-  }
-
-  .key-btn,
-  .naga-btn {
-    width: 38px;
-    height: 38px;
   }
 }
 
@@ -952,24 +981,5 @@
 
   .kp-row:nth-child(2) {
     border-top: 1px solid var(--line);
-  }
-}
-
-/*
-  主の欄が 840px 未満（操作の段の幅が足りないとき。アプリの初めの窓 1120px も）は、局の頭・局の終わりを、アイコンだけにする
-  （名前は title と読み上げに残る）。局の名前が長い（東2局1本場）ときも、キーの一覧のアイコンが 1 行目に入る。
-*/
-@container main (width < 840px) {
-  #b-kstart .lbl,
-  #b-kend .lbl {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-    border: 0;
   }
 }

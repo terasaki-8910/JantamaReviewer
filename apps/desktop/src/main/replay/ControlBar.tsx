@@ -1,16 +1,20 @@
 /**
- * 半荘を通して見る画面の操作の段（F12）。
- * 1 段目: 局の選択（迷いと悪手の数つき）・局の頭・前の巡目・1手戻る・「手 34 / 48」・1手進む・次の巡目・局の終わり・
- *   NAGA の結果を開くリンク（URL を保存してあるときだけ。F22 段 2）・キーの一覧のアイコン
- * 2 段目: 前・次の悪手（あと何か所）・前・次の迷い（あと何か所。「細かいミスだけ」の切り替えつき）
+ * 半荘を通して見る画面の操作の段（F12、F25）。
+ * 1 段目（見出しと操作）: 見出し（局と巡目を太字で、本場・供託・残り枚数を静かな色で）・局の選択（迷いと悪手の数つき）・前の局・前の判断・1手戻る・
+ *   「手 34 / 48」・1手進む・次の判断・次の局・悪手の前後（印・数・前・次とあとの数）・迷いの前後（同じ。「細かいミスだけ」の切り替えつき）・
+ *   NAGA の結果を開くリンク（URL を保存してあるときだけ。F22 段 2）・キーの一覧のアイコン（右端）
+ * 2 段目: 位置の帯
+ * 局の頭・局の終わり・前の巡目・次の巡目のボタンは無い（キーは残る。前の巡目・次の巡目の割り当ては、前の判断・次の判断に替えた）。
+ * 局の選択・前の局・次の局・位置の帯で着く手は、その局の自分の判断の手（行き先は nav と engine の `kyokuEntryStep`・`stripLandingStep`）。
+ * 幅で 3 つの見え方になる（replay.css。操作の段の幅で決める）: 広い（ボタンはアイコンと文字）、中くらい（前の判断・次の判断だけ文字を残し、ほかのボタンはアイコンだけ。
+ * 名前は title と読み上げに残る）、狭い（1 段目が 2 行に折り返す: 見出しと操作、そのあとに悪手・迷いの前後）。
  * 解決した場面（F16）は、飛ぶ先にも、数にも入れない。
- * 3 段目: 位置の帯
- * 3 段目の位置の帯には、他家の手牌を開いているときだけ、他家が聴牌になった手の目盛りが付く（F14、R16-7 の A）。
+ * 3 段目だった位置の帯には、他家の手牌を開いているときだけ、他家が聴牌になった手の目盛りが付く（F14、R16-7 の A）。
  * 他家の手牌の開け閉めは、盤面の手牌のボタン（Board.tsx）。ここには無い（R16-7）。
  * 押したボタンが端で押せなくなったとき、キーボードの位置が消えないよう、対のボタン（それも押せなければ位置の帯）へ移す。
  */
-import type { ReplayScene, ReplayTimeline } from '@jantama/engine';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { kyokuEntryStep, type ReplayScene, type ReplayTimeline } from '@jantama/engine';
+import { useEffect, useRef } from 'react';
 
 import type { ReplayKeys } from '../../api/types';
 import { Icon } from '../Icon';
@@ -18,8 +22,8 @@ import { MenuSelect } from '../MenuSelect';
 import { NAGA_OPEN_LABEL } from '../naga';
 import { KeyHelp } from './KeyHelp';
 import { formatChord, type NavAction, type ReplayAction } from './keys';
-import { kyokuCounts, turnLabel, type ReplayNav } from './replayModel';
-import { ReplayIcon } from './ReplayIcons';
+import { barTitle, kyokuCounts, turnLabel, type ReplayNav } from './replayModel';
+import { ReplayIcon, type ReplayIconName } from './ReplayIcons';
 import { Strip, type StripTick } from './Strip';
 
 interface ControlBarProps {
@@ -52,15 +56,41 @@ const JUMP_ACTIONS = {
 const PAIR: Partial<Record<NavAction, NavAction>> = {
   step_back: 'step_forward',
   step_forward: 'step_back',
-  prev_turn: 'next_turn',
-  next_turn: 'prev_turn',
-  kyoku_start: 'kyoku_end',
-  kyoku_end: 'kyoku_start',
+  prev_kyoku: 'next_kyoku',
+  next_kyoku: 'prev_kyoku',
+  prev_decision: 'next_decision',
+  next_decision: 'prev_decision',
   prev_mismatch: 'next_mismatch',
   next_mismatch: 'prev_mismatch',
   prev_doubt: 'next_doubt',
   next_doubt: 'prev_doubt',
 };
+
+/** 1 段目の進める・戻るのボタン 1 つの決まり。 */
+interface StepDef {
+  action: NavAction;
+  /** 読み上げの名前と title（見える文字と同じ。1手戻る・1手進むは、見える文字が「1手」）。 */
+  label: string;
+  /** 見える文字。 */
+  text: string;
+  icon: ReplayIconName;
+  /** アイコンを文字の前に置くか（戻る側）、後ろに置くか（進む側）。 */
+  iconFirst: boolean;
+  id: string;
+  /** 中くらいの幅でも文字を残すか（前の判断・次の判断）。 */
+  keepText?: boolean;
+  /** title に添えるキー。ほかの操作と同じ動きのとき、先に割り当てがあるほうを出す。 */
+  keyActions: ReplayAction[];
+}
+
+const STEP_DEFS: readonly StepDef[] = [
+  { action: 'prev_kyoku', label: '前の局', text: '前の局', icon: 'kstart', iconFirst: true, id: 'b-pkyoku', keyActions: ['prev_kyoku'] },
+  { action: 'prev_decision', label: '前の判断', text: '前の判断', icon: 'pturn', iconFirst: true, id: 'b-pdec', keepText: true, keyActions: ['prev_decision', 'prev_turn'] },
+  { action: 'step_back', label: '1手戻る', text: '1手', icon: 'prev', iconFirst: true, id: 'b-prev', keyActions: ['step_back'] },
+  { action: 'step_forward', label: '1手進む', text: '1手', icon: 'next', iconFirst: false, id: 'b-next', keyActions: ['step_forward'] },
+  { action: 'next_decision', label: '次の判断', text: '次の判断', icon: 'nturn', iconFirst: false, id: 'b-ndec', keepText: true, keyActions: ['next_decision', 'next_turn'] },
+  { action: 'next_kyoku', label: '次の局', text: '次の局', icon: 'kend', iconFirst: false, id: 'b-nkyoku', keyActions: ['next_kyoku'] },
+];
 
 export function ControlBar({ timeline, g, scenes, nav, keys, answered, currentKey, go, onChangeKeys, ticks, fineMissOnly, onFineMissOnly, nagaUrl = null }: ControlBarProps) {
   const step = timeline.steps[g];
@@ -91,25 +121,42 @@ export function ControlBar({ timeline, g, scenes, nav, keys, answered, currentKe
     pressed.current = action;
     if (to !== null) go(to);
   };
-  const hint = (label: string, action: ReplayAction) => {
-    const chord = keys[action] ?? null;
+  /** title: 名前に、割り当てたキーを添える（候補の操作のうち、先に割り当てのあるもの）。 */
+  const hint = (label: string, ...actions: ReplayAction[]) => {
+    const chord = actions.map((action) => keys[action] ?? null).find((value) => value !== null) ?? null;
     return chord === null ? label : `${label}（${formatChord(chord)}）`;
   };
 
-  const stepButton = (action: NavAction, label: string, content: ReactNode, id: string) => (
-    <button
-      type="button"
-      className="btn sm"
-      id={id}
-      ref={bind(action)}
-      aria-label={label}
-      title={hint(label, action)}
-      disabled={nav[action] === null}
-      onClick={() => press(action)}
-    >
-      {content}
-    </button>
-  );
+  const stepButton = (def: StepDef) => {
+    const icon = <ReplayIcon name={def.icon} />;
+    const text = <span className={def.keepText === true ? 'lbl keep' : 'lbl'}>{def.text}</span>;
+    return (
+      <button
+        key={def.id}
+        type="button"
+        className="btn sm"
+        id={def.id}
+        ref={bind(def.action)}
+        aria-label={def.label}
+        title={hint(def.label, ...def.keyActions)}
+        disabled={nav[def.action] === null}
+        onClick={() => press(def.action)}
+      >
+        {def.iconFirst ? (
+          <>
+            {icon}
+            {text}
+          </>
+        ) : (
+          <>
+            {text}
+            {icon}
+          </>
+        )}
+      </button>
+    );
+  };
+  const stepDef = (action: NavAction) => STEP_DEFS.find((def) => def.action === action) as StepDef;
 
   const kyokuItems =
     kyoku === undefined
@@ -121,7 +168,8 @@ export function ControlBar({ timeline, g, scenes, nav, keys, answered, currentKe
             label: item.label,
             hint: counts === '' ? undefined : counts,
             checked: item.position === kyoku.position,
-            onSelect: () => go(item.first),
+            // その局の最初の自分の判断の手へ（無ければ局の頭。nav の次の局・前の局と同じ着き先）
+            onSelect: () => go(kyokuEntryStep(timeline, item.position) ?? item.first),
           };
         });
 
@@ -133,10 +181,11 @@ export function ControlBar({ timeline, g, scenes, nav, keys, answered, currentKe
     const name = { mismatch: '悪手', doubt: '自分の迷い' }[kind];
     return (
       <div className="jump" data-kind={kind} role="group" aria-label={`${name}の場面へ飛ぶ`}>
-        <span className="jump-l">
+        <span className="jump-l" title={`${name} ${total}か所`}>
           <span className="shape" aria-hidden="true" />
           <span className="jl-t">
-            {name} <b>{total}</b>か所
+            <span className="jl-name">{name}</span> <b>{total}</b>
+            <span className="sr-only">か所</span>
           </span>
         </span>
         <button
@@ -156,13 +205,13 @@ export function ControlBar({ timeline, g, scenes, nav, keys, answered, currentKe
           className="btn sm jnext"
           id={`j-${kind}-next`}
           ref={bind(next)}
+          aria-label={`次の${noun}へ（あと${ahead}か所）`}
           title={ahead > 0 ? hint(`次の${noun}へ（あと${ahead}か所）`, next) : `これ以降の${noun}はありません`}
           disabled={nav[next] === null}
           onClick={() => press(next)}
         >
-          次の{noun}へ
           <ReplayIcon name="next" />
-          <span className="jc" aria-label={`あと${ahead}か所`}>
+          <span className="jc" aria-hidden="true">
             {ahead}
           </span>
         </button>
@@ -175,17 +224,28 @@ export function ControlBar({ timeline, g, scenes, nav, keys, answered, currentKe
             title="入れると、前・次の迷いと迷いの数が、細かいミス（迷ったうえで実戦が AI の1位と違った場面）だけになります"
             onClick={() => onFineMissOnly(!fineMissOnly)}
           >
+            <span className="fm-mark" aria-hidden="true" />
             {fineMissOnly && <Icon name="check" />}
-            細かいミスだけ
+            <span className="fm-t">細かいミスだけ</span>
           </button>
         )}
       </div>
     );
   };
 
+  const title = step === undefined || kyoku === undefined ? null : barTitle(kyoku.label, step);
+
   return (
     <div className="pbar" role="region" aria-label="半荘を進める">
       <div className="pb-row top">
+        <div className="pb-title">
+          {title !== null && (
+            <>
+              <h1 className="pb-h">{title.main}</h1>
+              <p className="pb-sub">{title.sub}</p>
+            </>
+          )}
+        </div>
         {kyoku !== undefined && (
           <MenuSelect
             className="btn sm kyoku-btn"
@@ -198,24 +258,9 @@ export function ControlBar({ timeline, g, scenes, nav, keys, answered, currentKe
           </MenuSelect>
         )}
         <div className="pb-steps" role="group" aria-label="進める・戻る">
-          {stepButton('kyoku_start', '局の頭へ', (
-            <>
-              <ReplayIcon name="kstart" />
-              <span className="lbl">局の頭</span>
-            </>
-          ), 'b-kstart')}
-          {stepButton('prev_turn', '前の巡目へ', (
-            <>
-              <ReplayIcon name="pturn" />
-              <span className="lbl">前の巡目</span>
-            </>
-          ), 'b-pturn')}
-          {stepButton('step_back', '1手戻る', (
-            <>
-              <ReplayIcon name="prev" />
-              <span className="lbl">1手</span>
-            </>
-          ), 'b-prev')}
+          {stepButton(stepDef('prev_kyoku'))}
+          {stepButton(stepDef('prev_decision'))}
+          {stepButton(stepDef('step_back'))}
           <span className="pos" id="pos">
             {step !== undefined && kyoku !== undefined && (
               <>
@@ -223,24 +268,15 @@ export function ControlBar({ timeline, g, scenes, nav, keys, answered, currentKe
               </>
             )}
           </span>
-          {stepButton('step_forward', '1手進む', (
-            <>
-              <span className="lbl">1手</span>
-              <ReplayIcon name="next" />
-            </>
-          ), 'b-next')}
-          {stepButton('next_turn', '次の巡目へ', (
-            <>
-              <span className="lbl">次の巡目</span>
-              <ReplayIcon name="nturn" />
-            </>
-          ), 'b-nturn')}
-          {stepButton('kyoku_end', '局の終わりへ', (
-            <>
-              <span className="lbl">局の終わり</span>
-              <ReplayIcon name="kend" />
-            </>
-          ), 'b-kend')}
+          {stepButton(stepDef('step_forward'))}
+          {stepButton(stepDef('next_decision'))}
+          {stepButton(stepDef('next_kyoku'))}
+        </div>
+        {/* 狭いときだけ、ここで折り返す（悪手・迷いの前後は 2 行目）。DOM の並びは、見える並びのまま */}
+        <span className="pb-break" aria-hidden="true" />
+        <div className="pb-jumps">
+          {jump('mismatch')}
+          {jump('doubt')}
         </div>
         {nagaUrl !== null && (
           <a
@@ -255,10 +291,6 @@ export function ControlBar({ timeline, g, scenes, nav, keys, answered, currentKe
           </a>
         )}
         <KeyHelp keys={keys} onChange={onChangeKeys} />
-      </div>
-      <div className="pb-jumps">
-        {jump('mismatch')}
-        {jump('doubt')}
       </div>
       <div ref={trackFallback}>
         <Strip timeline={timeline} g={g} scenes={scenes} answered={answered} currentKey={currentKey} go={go} ticks={ticks} />

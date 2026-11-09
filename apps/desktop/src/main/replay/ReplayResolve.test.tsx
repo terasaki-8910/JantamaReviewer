@@ -217,7 +217,7 @@ describe('U-41 通して見る画面の「解決」', () => {
     await waitFor(() => expect(resolveButton()).toHaveAttribute('aria-pressed', 'true'));
     await user.click(screen.getByRole('button', { name: '次の場面へ' }));
     expect(pos()).toBe(posAt(stepOf('k1h1e9')));
-    expect(title()).toBe('東2局1本場 8巡目');
+    expect(title()).toBe('東2局 8巡目');
     expect(resolveButton()).toHaveAttribute('aria-pressed', 'false');
   });
 

@@ -2,11 +2,12 @@
  * 位置の帯（F12）。半荘の全体を、局ごとの区間に分けて横に並べ、いまの手の位置（縦の線）を出す。
  * 迷いの場面は帯の上の丸（細かいミスだけ四角。F17）、悪手の場面は下のひし形（色だけで区別しない）。
  * 解答済みの場面は、中を抜いた輪郭だけ。解決した場面（F16）は薄くする（押せば開ける）。
- * 帯を押す・引きずると、その手へ動く。印を押すと、その場面へ飛ぶ。帯は、スライダー（矢印で 1 手ずつ・Home・End）。
+ * 帯を押す・引きずると、押した手以後の、同じ局の最初の自分の判断の手へ動く（無ければ、その局の最後の自分の判断の手。自分の判断が無い局は、押した手。E-67）。
+ * 印を押すと、その場面へ飛ぶ。帯は、スライダー（矢印で 1 手ずつ・Home・End）。
  * 他家の手牌を開いているときだけ（R16-7 の A）、他家が聴牌になった手の目盛り（帯の下の縁の小さな三角。この局のものは accent）と、その数と、この局の分を書いた 1 行を、帯の下に出す。
  * 目盛りは押せない（押す・引きずるは、帯のまま）ので、読み上げは 1 行のほうに任せる（目盛りは aria-hidden）。
  */
-import type { ReplayScene, ReplayTimeline } from '@jantama/engine';
+import { stripLandingStep, type ReplayScene, type ReplayTimeline } from '@jantama/engine';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 
 import { KIND_NAME } from '../study/labels';
@@ -114,9 +115,10 @@ export function Strip({ timeline, g, scenes, answered, currentKey, go, ticks }: 
       if (track === null) return;
       const rect = track.getBoundingClientRect();
       if (rect.width <= 0) return;
-      go(stepAtPoint(clientX, rect.left, rect.width, total));
+      // 押した手ではなく、同じ局の自分の判断の手へ着く（手牌が出る手。押した手以後の最初の判断、無ければ最後の判断。E-67）
+      go(stripLandingStep(timeline, stepAtPoint(clientX, rect.left, rect.width, total)));
     },
-    [go, total],
+    [go, timeline, total],
   );
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
