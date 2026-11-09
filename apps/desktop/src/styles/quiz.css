@@ -210,6 +210,9 @@
   container: board / inline-size;
   min-width: 0;
   display: grid;
+
+  /* 列は 1 本で、卓の列の幅から広がらない（卓の上の 1 行の札や切り替えが長くても、列は伸びない） */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s3);
   align-content: start;
 }
@@ -311,6 +314,14 @@
   --cwy: calc(var(--cw) + var(--hk));
   --kwx: calc(var(--kw) + 2 * var(--g));
   --kwy: calc(var(--kw) + var(--g));
+
+  /*
+    px の分の、卓そのものの大きさ（正確な値）: 枠の余白 × 2 + 隙間（幅は 4 本、高さは 3 本）+ 河の段の間の線（段 − 1）× 2 + 河の幅の線 5px + 枠の線 2px。
+    --kwx・--kwy は、隙間を 2 本ぶん（--g × 2 − 2px）多く見込んでいる（縦に並ぶ配置の、窓の高さからの見積りが、そのまま使う）。
+    卓の列に卓と答えの欄が横に並ぶ配置は、置く場所をぴったり使うので、こちらを使う（下の「卓の列の高さ」）。
+  */
+  --kwhx: calc(2 * var(--pad) + 4 * var(--g) + 2 * var(--rows) * 1px + 5px);
+  --kwhy: calc(2 * var(--pad) + 3 * var(--g) + 2 * var(--rows) * 1px + 5px);
   --rw-w: calc((100cqw - var(--kwx)) / var(--cwx));
   --rw-h: calc((100vh - var(--chrome-h, 324px) - var(--kwy)) / var(--cwy));
   --rw: max(14px, min(46px, var(--rw-w), var(--rw-h)));
@@ -1383,7 +1394,8 @@
   /*
     卓の列の高さ（U-65）: 卓の列を作業の面の高さいっぱいにして、上から、卓の上の 1 行（auto）・卓を置く場所（残り全部）・手牌（auto。棒の帯・読みの帯・印の行を含む）にする。
     卓の牌の幅 --rw は、決め打ちの高さ（--chrome-h）ではなく、卓を置く場所の高さと幅から決める（--rw-h は 100cqh から。--rw-w は 100cqw から）。
-    置く場所の中では、卓が余ったら上下の真ん中に置く（auto の余白。収まらないときは上にそろえる）。式の定数（--kwx・--kwy・--cwx・--cwy・14px〜46px の挟み込み）は、これまでのまま。
+    置く場所の中では、卓が余ったら上下の真ん中に置く（auto の余白。収まらないときは上にそろえる）。式の定数（--cwx・--cwy・14px〜46px の挟み込み）は、これまでのまま。
+    px の分（--kwx・--kwy）だけは、卓そのものの正確な値（--kwhx・--kwhy）にした（これまでの値は隙間を 2 本ぶん多く見込んでいて、卓の下と右に 6〜14px の空きが出た）。
     置く場所が足りないときに卓の列を狭くした配置にする決め方は、tableFit.ts（data-compact）。
   */
   .work > .board-col {
@@ -1414,7 +1426,8 @@
   }
 
   .table-area > .table {
-    --rw-h: calc((100cqh - var(--kwy)) / var(--cwy));
+    --rw-w: calc((100cqw - var(--kwhx)) / var(--cwx));
+    --rw-h: calc((100cqh - var(--kwhy)) / var(--cwy));
 
     margin-block: auto;
   }
@@ -3021,5 +3034,17 @@ button.qrow.next {
   .work > .board-col {
     width: min(100%, 639px);
     justify-self: center;
+  }
+}
+
+/*
+  卓の列を狭くした配置（data-compact。置く場所の高さが足りないとき）で、卓の列が 580〜639px のときは、手牌の牌の幅を 36px までにする
+  （639px の列では 43px になる。9px 低くした分を卓に回す）。列が 579px 以下の規則（上）と同じ大きさの上限。手牌は 1 段のまま（U-58）。
+*/
+@container main (width >= 760px) {
+  @container board (580px <= width <= 639px) {
+    [data-compact="1"] .hand {
+      --tw: clamp(24px, calc((100cqw - 40px) / 14), 36px);
+    }
   }
 }

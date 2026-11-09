@@ -304,7 +304,7 @@ const STATES: StateDef[] = [
     run: async (page) => {
       await openReplay(page);
       await openKeyHelp(page);
-      await page.getByRole('button', { name: '次の判断のキーを変更' }).click();
+      await page.getByRole('button', { name: '次の巡目のキーを変更' }).click();
       await page.keyboard.press('ArrowRight');
       await page.getByRole('alert').filter({ hasText: 'すでに' }).waitFor();
     },
@@ -1020,7 +1020,7 @@ describe('U-21: キーの一覧と割り当ての変更（実ブラウザ）', (
     try {
       await openKeyHelp(page);
       const dialog = page.getByRole('dialog', { name: 'キーの一覧と割り当て' });
-      await page.getByRole('button', { name: '次の判断のキーを変更' }).click();
+      await page.getByRole('button', { name: '次の巡目のキーを変更' }).click();
       await page.keyboard.press('ArrowRight');
       await expect
         .poll(() => dialog.getByRole('alert').textContent())
@@ -2525,10 +2525,13 @@ describe('U-65: 卓の大きさ（通して見る画面。実ブラウザ。出�
     try {
       await ensureSidebar(page);
       await openReplay(page);
+      // 河に牌が並んだ手（局の終わり）で測る（半荘の頭は、どの河も空）。卓の大きさは、局の中では変わらない
+      await page.keyboard.press('End');
+      await page.locator('.now-res').waitFor();
       const m = await measureFit(page);
       expectFits(m, '通して見る 1282×874');
       expect(m.riverTile).not.toBeNull();
-      // 卓の列は 638px（639px 以下の狭い配置）。直す前は、決め打ちの高さ（486px）から河の牌の幅を求めていた
+      // 卓の列は 614px（639px 以下の狭い配置。操作の段の枠の幅が 978px）。直す前は、決め打ちの高さ（486px）から河の牌の幅を求めていた
       expect(m.columnWidth).toBeLessThanOrEqual(639);
       const before = baselineRiverTile(874, m.rows, m.riichi);
       // 記録（試験の出力に残す）

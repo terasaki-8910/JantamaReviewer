@@ -4,7 +4,7 @@
  *   「手 34 / 48」・1手進む・次の判断・次の局・悪手の前後（印・数・前・次とあとの数）・迷いの前後（同じ。「細かいミスだけ」の切り替えつき）・
  *   NAGA の結果を開くリンク（URL を保存してあるときだけ。F22 段 2）・キーの一覧のアイコン（右端）
  * 2 段目: 位置の帯
- * 局の頭・局の終わり・前の巡目・次の巡目のボタンは無い（キーは残る。前の巡目・次の巡目の割り当ては、前の判断・次の判断に替えた）。
+ * 局の頭・局の終わり・前の巡目・次の巡目のボタンは無い（キーは残る。前の判断・次の判断のボタンは、前の自分の判断・次の自分の判断のキー ← → と同じ行き先）。
  * 局の選択・前の局・次の局・位置の帯で着く手は、その局の自分の判断の手（行き先は nav と engine の `kyokuEntryStep`・`stripLandingStep`）。
  * 幅で 3 つの見え方になる（replay.css。操作の段の幅で決める）: 広い（ボタンはアイコンと文字）、中くらい（前の判断・次の判断だけ文字を残し、ほかのボタンはアイコンだけ。
  * 名前は title と読み上げに残る）、狭い（1 段目が 2 行に折り返す: 見出しと操作、そのあとに悪手・迷いの前後）。
@@ -79,16 +79,16 @@ interface StepDef {
   id: string;
   /** 中くらいの幅でも文字を残すか（前の判断・次の判断）。 */
   keepText?: boolean;
-  /** title に添えるキー。ほかの操作と同じ動きのとき、先に割り当てがあるほうを出す。 */
+  /** title に添えるキー（候補の操作のうち、先に割り当てがあるもの）。 */
   keyActions: ReplayAction[];
 }
 
 const STEP_DEFS: readonly StepDef[] = [
   { action: 'prev_kyoku', label: '前の局', text: '前の局', icon: 'kstart', iconFirst: true, id: 'b-pkyoku', keyActions: ['prev_kyoku'] },
-  { action: 'prev_decision', label: '前の判断', text: '前の判断', icon: 'pturn', iconFirst: true, id: 'b-pdec', keepText: true, keyActions: ['prev_decision', 'prev_turn'] },
+  { action: 'prev_decision', label: '前の判断', text: '前の判断', icon: 'pturn', iconFirst: true, id: 'b-pdec', keepText: true, keyActions: ['prev_decision'] },
   { action: 'step_back', label: '1手戻る', text: '1手', icon: 'prev', iconFirst: true, id: 'b-prev', keyActions: ['step_back'] },
   { action: 'step_forward', label: '1手進む', text: '1手', icon: 'next', iconFirst: false, id: 'b-next', keyActions: ['step_forward'] },
-  { action: 'next_decision', label: '次の判断', text: '次の判断', icon: 'nturn', iconFirst: false, id: 'b-ndec', keepText: true, keyActions: ['next_decision', 'next_turn'] },
+  { action: 'next_decision', label: '次の判断', text: '次の判断', icon: 'nturn', iconFirst: false, id: 'b-ndec', keepText: true, keyActions: ['next_decision'] },
   { action: 'next_kyoku', label: '次の局', text: '次の局', icon: 'kend', iconFirst: false, id: 'b-nkyoku', keyActions: ['next_kyoku'] },
 ];
 
@@ -121,7 +121,7 @@ export function ControlBar({ timeline, g, scenes, nav, keys, answered, currentKe
     pressed.current = action;
     if (to !== null) go(to);
   };
-  /** title: 名前に、割り当てたキーを添える（候補の操作のうち、先に割り当てのあるもの）。 */
+  /** title: 名前に、割り当てたキーを添える。 */
   const hint = (label: string, ...actions: ReplayAction[]) => {
     const chord = actions.map((action) => keys[action] ?? null).find((value) => value !== null) ?? null;
     return chord === null ? label : `${label}（${formatChord(chord)}）`;
@@ -205,15 +205,16 @@ export function ControlBar({ timeline, g, scenes, nav, keys, answered, currentKe
           className="btn sm jnext"
           id={`j-${kind}-next`}
           ref={bind(next)}
-          aria-label={`次の${noun}へ（あと${ahead}か所）`}
           title={ahead > 0 ? hint(`次の${noun}へ（あと${ahead}か所）`, next) : `これ以降の${noun}はありません`}
           disabled={nav[next] === null}
           onClick={() => press(next)}
         >
+          {/* 名前は中身から（見える数「5」が名前に入る。axe の label-content-name-mismatch）: 「次の悪手へ あと 5 か所」 */}
+          <span className="sr-only">次の{noun}へ</span>
           <ReplayIcon name="next" />
-          <span className="jc" aria-hidden="true">
-            {ahead}
-          </span>
+          <span className="sr-only">あと</span>
+          <span className="jc">{ahead}</span>
+          <span className="sr-only">か所</span>
         </button>
         {kind === 'doubt' && (
           <button
@@ -278,19 +279,22 @@ export function ControlBar({ timeline, g, scenes, nav, keys, answered, currentKe
           {jump('mismatch')}
           {jump('doubt')}
         </div>
-        {nagaUrl !== null && (
-          <a
-            className="icon-btn naga-btn"
-            href={nagaUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={NAGA_OPEN_LABEL}
-            title={NAGA_OPEN_LABEL}
-          >
-            <Icon name="external" />
-          </a>
-        )}
-        <KeyHelp keys={keys} onChange={onChangeKeys} />
+        {/* 右端: NAGA の結果を開くリンク（あるときだけ）とキーの一覧。折り返しても、2 つは離れない */}
+        <div className="pb-end">
+          {nagaUrl !== null && (
+            <a
+              className="icon-btn naga-btn"
+              href={nagaUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={NAGA_OPEN_LABEL}
+              title={NAGA_OPEN_LABEL}
+            >
+              <Icon name="external" />
+            </a>
+          )}
+          <KeyHelp keys={keys} onChange={onChangeKeys} />
+        </div>
       </div>
       <div ref={trackFallback}>
         <Strip timeline={timeline} g={g} scenes={scenes} answered={answered} currentKey={currentKey} go={go} ticks={ticks} />

@@ -9,8 +9,8 @@
  *   Shift+← →  前・次の局
  *   Home End   局の頭・局の終わり（R11-4）。手牌の牌・位置の帯・答えの選択肢にキーボードの位置があるときは、それぞれの Home・End が先
  *   R          読み（F23）の入切。出題・解き直しの答え合わせのあとにも、同じキーで切り替える（答える前は、読みを出さないので効かない）
- * 割り当てだけ（既定のキー無し）: 前の判断・次の判断（`prev_turn`・`next_turn`。F25 で、前の巡目・次の巡目から替えた。名前は変えず、
- *   保存してある割り当てを引き継ぐ。動きは `prev_decision`・`next_decision` と同じ）、AI の評価の表示の入切（`toggle_ai`。F25）。
+ * 巡目の移動（前の巡目・次の巡目）は、キーの割り当てだけ（既定のキー無し）。ボタンは無い（前の判断・次の判断のボタンは、← → と同じ `prev_decision`・`next_decision`）。
+ * AI の評価の表示の入切（`toggle_ai`。F25）も、割り当てだけ（既定のキー無し）。
  *
  * キーは、`KeyboardEvent.code` に、押していた修飾キーを `Ctrl+` `Alt+` `Shift+` の順に付けた文字（例: `Shift+ArrowUp`・`Comma`）。
  * 配列によらず、同じ位置のキーが同じ意味になる。設定ファイルの `replay_keys`（settings.rs。同じ表と同じ検査を持つ。試験が突き合わせる）に保存する。
@@ -62,9 +62,8 @@ export const REPLAY_ACTIONS: readonly ReplayActionDef[] = [
   { id: 'next_doubt', label: '次の迷い', key: 'Shift+ArrowDown' },
   { id: 'prev_kyoku', label: '前の局', key: 'Shift+ArrowLeft' },
   { id: 'next_kyoku', label: '次の局', key: 'Shift+ArrowRight' },
-  // F25: 前の巡目・次の巡目のボタンをやめ、この操作を前の判断・次の判断に替えた（名前は変えない。保存してある割り当てを引き継ぐ）
-  { id: 'prev_turn', label: '前の判断', note: '「前の自分の判断」と同じ動き', key: null },
-  { id: 'next_turn', label: '次の判断', note: '「次の自分の判断」と同じ動き', key: null },
+  { id: 'prev_turn', label: '前の巡目', key: null },
+  { id: 'next_turn', label: '次の巡目', key: null },
   { id: 'kyoku_start', label: '局の頭', key: 'Home' },
   { id: 'kyoku_end', label: '局の終わり', key: 'End' },
   { id: 'toggle_reads', label: '読みの入切', note: '手牌の下と他家の席に出す', key: 'KeyR' },

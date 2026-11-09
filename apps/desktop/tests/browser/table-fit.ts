@@ -21,7 +21,7 @@ export interface FitMeasure {
   table: { top: number; bottom: number; width: number; height: number };
   /** 卓の列の幅。 */
   columnWidth: number;
-  /** 河の牌（自分の河の 1 枚目）の幅（px）。無ければ null。 */
+  /** 河の牌（どれか 1 枚）の幅（px）。河がすべて空（半荘の頭）なら null。 */
   riverTile: number | null;
   /** 卓の段の数（--rows）とリーチ宣言牌の余白（--ri）。 */
   rows: number;
@@ -42,7 +42,8 @@ export async function measureFit(page: Page): Promise<FitMeasure> {
     const area = rect('.table-area');
     const table = rect('.table');
     const tableEl = document.querySelector('.table') as HTMLElement;
-    const riverTile = document.querySelector('.zone.bottom .rt .tile');
+    // 河の牌（どの席のでもよい。半荘の頭は、どの河も空なので、無い）
+    const riverTile = document.querySelector('.zone .rt .tile');
     return {
       documentHeight: document.documentElement.scrollHeight,
       windowHeight: window.innerHeight,
@@ -67,7 +68,7 @@ export const RIVER_TILE_CAP = 46;
 
 /**
  * 空きの検査。文書がスクロールしない。手牌の下端から作業の面の下端までの空きが 24px 以下。
- * 卓の牌が上限、または幅いっぱいのときを除き、卓が置く場所の高さをほぼ使い切る（置く場所の高さと卓の高さの差が 6px 以下）。
+ * 卓の牌が上限、または幅いっぱいのときを除き、卓が置く場所の高さをほぼ使い切る（置く場所の高さと卓の高さの差が 2px 以下）。
  */
 export function expectFits(m: FitMeasure, where: string): void {
   expect(m.sized, `${where}: 卓を置く場所が高さを持つ枠（卓の列と答えの欄が横に並ぶ配置）`).toBe(true);
@@ -77,7 +78,7 @@ export function expectFits(m: FitMeasure, where: string): void {
   const widthLimited = m.area.width - m.table.width <= 2;
   if (!capped && !widthLimited) {
     expect(gap, `${where}: 手牌の帯の下端から作業の面の下端までの空き（${gap}px）`).toBeLessThanOrEqual(24);
-    expect(m.area.height - m.table.height, `${where}: 卓が置く場所の高さを使い切る（置く場所 ${m.area.height}px・卓 ${m.table.height}px）`).toBeLessThanOrEqual(6);
+    expect(m.area.height - m.table.height, `${where}: 卓が置く場所の高さを使い切る（置く場所 ${m.area.height}px・卓 ${m.table.height}px）`).toBeLessThanOrEqual(2);
   }
   // 卓は、置く場所からはみ出さない（手牌に重ならない）。置く場所が足りないときは、狭くした配置になっているはず
   expect(m.table.bottom, `${where}: 卓が手牌の帯に重ならない`).toBeLessThanOrEqual(m.handTop + 1);

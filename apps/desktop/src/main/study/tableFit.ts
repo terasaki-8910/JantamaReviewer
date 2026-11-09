@@ -17,12 +17,12 @@ export const TABLE_TILE_MIN_PX = 36;
 
 /**
  * 卓が大きい配置（枠の余白 12px・隙間 8px）のとき、牌の幅が `TABLE_TILE_MIN_PX` になる卓の高さ（px）。
- * `rows` は河の段の数（6 枚で折り返す。最低 2）、`riichiAny` はリーチ宣言牌（横向き）の分の余白があるか（quiz.css の `--kwy`・`--cwy` と同じ式）。
+ * `rows` は河の段の数（6 枚で折り返す。最低 2）、`riichiAny` はリーチ宣言牌（横向き）の分の余白があるか（quiz.css の `--kwhy`・`--cwy` と同じ式）。
  * 卓を置く場所の高さがこれより低いと、大きい配置は収まらない。
  */
 export function tableNeedsHeight(rows: number, riichiAny: boolean): number {
-  // 高さ: --kwy = --kw + --g（手牌の帯の隙間）、--cwy = --cw + --hk（手牌の帯）
-  const kw = 2 * 12 + 4 * 8 + 2 * rows + 3 + 8;
+  // 高さ: --kwhy = 2 × 枠の余白 + 隙間 3 本 + 河の段の間の線 + 5px、--cwy = --cw + --hk（手牌の帯）
+  const kw = 2 * 12 + 3 * 8 + 2 * rows + 5;
   const cw = 6 + (rows * 8) / 3 + (riichiAny ? 1 / 3 : 0) + TABLE_HAND_BAND;
   return Math.ceil(kw + TABLE_TILE_MIN_PX * cw);
 }

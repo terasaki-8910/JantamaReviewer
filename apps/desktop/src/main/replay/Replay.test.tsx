@@ -315,7 +315,7 @@ describe('U-21 手の進み方: 1 手・巡目・局の頭と終わり・局の�
     expect(heading.textContent).toBe('東1局 配牌');
     expect(document.querySelector('.pb-sub')?.textContent).toBe('0本場・残り70枚');
     expect(document.querySelector('header.head')).toBeNull();
-    expect(row.lastElementChild).toBe(screen.getByRole('button', { name: 'キーの一覧と割り当て' }).closest('.keyhelp'));
+    expect(row.lastElementChild).toBe(screen.getByRole('button', { name: 'キーの一覧と割り当て' }).closest('.pb-end'));
     await user.click(screen.getByRole('button', { name: /^局を選ぶ/ }));
     await user.click(screen.getByRole('menuitemradio', { name: /^東2局1本場/ }));
     const g = kyokuEntryStep(timeline, 2)!;
@@ -661,14 +661,13 @@ describe('U-21 既定のキー（R10-3）', () => {
     press(PERIOD);
     press(PERIOD);
     expect(title()).toBe('東1局 1巡目');
-    press({ code: 'Home', key: 'Home' }); // 次の判断（局の頭ではない）
-    expect(pos()).toBe(posAt(nextStepIn(decisionSteps(timeline), 2)!));
-    expect(timeline.steps[nextStepIn(decisionSteps(timeline), 2)!]!.decision).not.toBeNull();
+    press({ code: 'Home', key: 'Home' }); // 次の巡目（局の頭ではない）
+    expect(title()).toBe('東1局 2巡目');
     press({ code: 'End', key: 'End' });
     expect(pos()).toBe('手 80 / 80');
   });
 
-  it('前の判断・次の判断（旧: 前の巡目・次の巡目）の割り当ては、既定では無い（そのキーを押しても動かない）。Alt+← → は取らない', async () => {
+  it('巡目の移動は、既定ではボタンも無く、キーの割り当てだけ（キーを押しても動かない）。Alt+← → は取らない', async () => {
     const { user } = setup();
     await loaded();
     await openReplay(user);
@@ -789,10 +788,11 @@ describe('U-21 キーの説明と割り当ての変更（アイコンを押す�
     expect(text('次の迷い')).toBe('Shift↓');
     expect(text('前の局')).toBe('Shift←');
     expect(text('次の局')).toBe('Shift→');
-    // 前の巡目・次の巡目は、前の判断・次の判断に替わった（F25。割り当ては引き継ぐ。既定はなし）
-    expect(text('前の判断')).toBe('なし');
-    expect(text('次の判断')).toBe('なし');
-    expect(within(dialog()).queryByText('前の巡目', { selector: '.kp-name' })).toBeNull();
+    // 前の巡目・次の巡目は、ボタンは無く、キーの割り当てだけ（既定はなし）。ほかの操作と同じ名前・同じ動き（F25 で名前を変えない）
+    expect(text('前の巡目')).toBe('なし');
+    expect(text('次の巡目')).toBe('なし');
+    expect(within(dialog()).queryByText('前の判断', { selector: '.kp-name' })).toBeNull();
+    expect(within(dialog()).queryByText('次の判断', { selector: '.kp-name' })).toBeNull();
     expect(text('局の頭')).toBe('Home');
     expect(text('局の終わり')).toBe('End');
     // 読み（F23）の入切は R。ほかの操作と同じ表に並ぶ
@@ -886,12 +886,12 @@ describe('U-21 キーの説明と割り当ての変更（アイコンを押す�
     await loaded();
     await openReplay(user);
     await user.click(screen.getByRole('button', { name: 'キーの一覧と割り当て' }));
-    await user.click(within(dialog()).getByRole('button', { name: '次の判断のキーを変更' }));
+    await user.click(within(dialog()).getByRole('button', { name: '次の巡目のキーを変更' }));
     press(arrow('Right'));
     const alert = within(dialog()).getByRole('alert');
     expect(alert).toHaveTextContent('→ は、すでに「次の自分の判断」に使っています。先に「次の自分の判断」のキーを変えてください。');
     // まだキーを待っている（別のキーを押せる）。割り当ては、どちらも元のまま
-    expect(rowOf('次の判断').querySelector('.kp-key')?.textContent).toBe('新しいキーを押してください');
+    expect(rowOf('次の巡目').querySelector('.kp-key')?.textContent).toBe('新しいキーを押してください');
     expect(rowOf('次の自分の判断').querySelector('.kp-key')?.textContent).toBe('→');
     expect(mock.count('set_settings')).toBe(0);
     expect(store.current.replay_keys).toEqual(defaultReplayKeys());
@@ -899,13 +899,13 @@ describe('U-21 キーの説明と割り当ての変更（アイコンを押す�
     press({ code: 'KeyH', key: 'h' });
     expect(within(dialog()).getByRole('alert')).toBeEmptyDOMElement();
     await waitFor(() => expect(store.current.replay_keys.next_turn).toBe('KeyH'));
-    await waitFor(() => expect(rowOf('次の判断').querySelector('.kp-key')?.textContent).toBe('H'));
+    await waitFor(() => expect(rowOf('次の巡目').querySelector('.kp-key')?.textContent).toBe('H'));
     expect(rowOf('次の自分の判断').querySelector('.kp-key')?.textContent).toBe('→');
-    // 次の判断（旧: 次の巡目）にも、キーを足せた。動きは次の自分の判断と同じ
+    // 巡目の移動にも、キーを足せた
     await user.click(within(dialog()).getByRole('button', { name: '閉じる' }));
     press({ code: 'KeyH', key: 'h' });
-    expect(title()).toBe(titleAt(decisionSteps(timeline)[0]!));
-    expect(pos()).toBe(posAt(decisionSteps(timeline)[0]!));
+    expect(title()).toBe('東1局 1巡目');
+    expect(pos()).toBe('手 2 / 80');
   });
 
   it('割り当てられないキー（Alt+←・Ctrl+K・Ctrl+Z・Tab・Enter・Space）は、理由を出して断る。Esc は、変更をやめる', async () => {
@@ -913,7 +913,7 @@ describe('U-21 キーの説明と割り当ての変更（アイコンを押す�
     await loaded();
     await openReplay(user);
     await user.click(screen.getByRole('button', { name: 'キーの一覧と割り当て' }));
-    await user.click(within(dialog()).getByRole('button', { name: '前の判断のキーを変更' }));
+    await user.click(within(dialog()).getByRole('button', { name: '前の巡目のキーを変更' }));
     for (const init of [
       { code: 'ArrowLeft', key: 'ArrowLeft', altKey: true },
       { code: 'KeyK', key: 'k', ctrlKey: true },
@@ -951,7 +951,7 @@ describe('U-21 キーの説明と割り当ての変更（アイコンを押す�
     await user.click(within(dialog()).getByRole('button', { name: '既定に戻す' }));
     await waitFor(() => expect(store.current.replay_keys).toEqual(defaultReplayKeys()));
     expect(rowOf('1手戻る').querySelector('.kp-key')?.textContent).toBe(',');
-    expect(rowOf('次の判断').querySelector('.kp-key')?.textContent).toBe('なし');
+    expect(rowOf('次の巡目').querySelector('.kp-key')?.textContent).toBe('なし');
     expect(within(dialog()).getByRole('button', { name: '既定に戻す' })).toBeDisabled();
   });
 
@@ -982,15 +982,6 @@ describe('U-21 キーの説明と割り当ての変更（アイコンを押す�
     // 前の判断・次の判断のボタンの title には、前の自分の判断・次の自分の判断のキー（既定は ← →）が出る
     expect(screen.getByRole('button', { name: '次の判断' })).toHaveAttribute('title', '次の判断（→）');
     expect(screen.getByRole('button', { name: '前の判断' })).toHaveAttribute('title', '前の判断（←）');
-  });
-
-  it('F25 前の判断・次の判断に割り当てたキー（旧: 前の巡目・次の巡目の割り当て）を、ボタンの title に出す。前の自分の判断のキーを外していれば、そちらを出す', async () => {
-    const { user } = setup({ settings: { replay_keys: { ...defaultReplayKeys(), next_decision: null, next_turn: 'KeyL' } } });
-    await loaded();
-    await openReplay(user);
-    expect(screen.getByRole('button', { name: '次の判断' })).toHaveAttribute('title', '次の判断（L）');
-    press({ code: 'KeyL', key: 'l' });
-    expect(pos()).toBe(posAt(decisionSteps(timeline)[0]!));
   });
 });
 

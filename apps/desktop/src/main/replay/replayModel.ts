@@ -7,8 +7,10 @@ import {
   decisionSteps,
   nextKyokuStep,
   nextStepIn,
+  nextTurnStep,
   prevKyokuStep,
   prevStepIn,
+  prevTurnStep,
   shantenTag,
   tileLabel,
   type Decision,
@@ -231,7 +233,6 @@ export interface ReplayNav {
   next_doubt: number | null;
   prev_kyoku: number | null;
   next_kyoku: number | null;
-  /** 前の判断・次の判断（`prev_decision`・`next_decision` と同じ行き先。保存してある前の巡目・次の巡目の割り当てを引き継ぐ）。 */
   prev_turn: number | null;
   next_turn: number | null;
   kyoku_start: number | null;
@@ -259,9 +260,8 @@ export function replayNav(timeline: ReplayTimeline, stops: ReplayStops, g: numbe
     next_doubt: nextStepIn(stops.doubts, g),
     prev_kyoku: prevKyokuStep(timeline, g),
     next_kyoku: nextKyokuStep(timeline, g),
-    // 前の判断・次の判断（F25）。前の巡目・次の巡目から替えた操作で、前の自分の判断・次の自分の判断と同じ行き先
-    prev_turn: prevStepIn(stops.decisions, g),
-    next_turn: nextStepIn(stops.decisions, g),
+    prev_turn: prevTurnStep(timeline, g),
+    next_turn: nextTurnStep(timeline, g),
     kyoku_start: kyoku === undefined || g === kyoku.first ? null : kyoku.first,
     kyoku_end: kyoku === undefined || g === kyoku.last ? null : kyoku.last,
     doubtsAhead: countAfter(stops.doubts, g),

@@ -13,10 +13,10 @@ describe('卓が大きい配置のときに必要な、卓を置く場所の高�
   });
 
   it('河の段の数とリーチ宣言牌の有無で決まる（見積りの高さを含まない: 窓の高さではなく、卓の分だけ）', () => {
-    // rows=3・リーチ宣言牌なし: --kwy = 24+32+6+3+8 = 73、--cwy = 6+8+1.0133 = 15.0133 → 73 + 36 × 15.0133 = 613.5
-    expect(tableNeedsHeight(3, false)).toBe(614);
-    expect(tableNeedsHeight(3, true)).toBe(626);
-    expect(tableNeedsHeight(2, false)).toBe(Math.ceil(71 + 36 * (6 + 16 / 3 + TABLE_HAND_BAND)));
+    // rows=3・リーチ宣言牌なし: --kwhy = 24 + 3×8 + 6 + 5 = 59、--cwy = 6+8+1.0133 = 15.0133 → 59 + 36 × 15.0133 = 599.5
+    expect(tableNeedsHeight(3, false)).toBe(600);
+    expect(tableNeedsHeight(3, true)).toBe(612);
+    expect(tableNeedsHeight(2, false)).toBe(Math.ceil(57 + 36 * (6 + 16 / 3 + TABLE_HAND_BAND)));
     expect(tableNeedsHeight(4, false)).toBeGreaterThan(tableNeedsHeight(3, false));
     expect(tableNeedsHeight(5, false)).toBeGreaterThan(tableNeedsHeight(4, false));
   });

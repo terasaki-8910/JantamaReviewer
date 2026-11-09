@@ -199,7 +199,7 @@ describe('U-64 操作の段の 1 段目', () => {
     const mismatch = within(groups[0]!);
     expect(groups[0]).toHaveTextContent('悪手 5か所');
     expect(mismatch.getByRole('button', { name: '前の悪手へ' })).toBeDisabled();
-    expect(mismatch.getByRole('button', { name: '次の悪手へ（あと5か所）' }).querySelector('.jc')?.textContent).toBe('5');
+    expect(mismatch.getByRole('button', { name: /^次の悪手へ\s*あと\s*5\s*か所$/ }).querySelector('.jc')?.textContent).toBe('5');
     expect(within(groups[1]!).getByRole('button', { name: '細かいミスだけ' })).toHaveAttribute('aria-pressed', 'false');
     // 1 段目の並び（Tab の順）: 見出し → 局の選択 → 進める・戻る → 悪手 → 迷い → キー
     const order = [...row.querySelectorAll('h1, button, a, [role="slider"]')].map((el) => el.getAttribute('aria-label') ?? el.textContent);
@@ -208,9 +208,9 @@ describe('U-64 操作の段の 1 段目', () => {
     expect(order.slice(2, 8)).toEqual(['前の局', '前の判断', '1手戻る', '1手進む', '次の判断', '次の局']);
     expect(order.slice(8, 14).map((name) => name?.replace(/\s+/g, ''))).toEqual([
       '前の悪手へ',
-      '次の悪手へ（あと5か所）',
+      '次の悪手へあと5か所',
       '前の迷いへ',
-      '次の迷いへ（あと6か所）',
+      '次の迷いへあと6か所',
       '細かいミスだけ',
       'キーの一覧と割り当て',
     ]);

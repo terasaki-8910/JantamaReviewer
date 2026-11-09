@@ -27,7 +27,7 @@ const event = (code: string, init: { ctrl?: boolean; alt?: boolean; shift?: bool
 });
 
 describe('U-21 通して見る画面のキーの既定（R10-3、R11-4）', () => {
-  it('U-21 既定のキー: , . で 1 手、← → で自分の判断、↑ ↓ で悪手、Shift+↑ ↓ で迷い、Shift+← → で局、Home・End で局の頭・局の終わり。前の判断・次の判断（旧: 前の巡目・次の巡目）と AI の評価の表示は割り当て無し', () => {
+  it('U-21 既定のキー: , . で 1 手、← → で自分の判断、↑ ↓ で悪手、Shift+↑ ↓ で迷い、Shift+← → で局、Home・End で局の頭・局の終わり。巡目の移動と AI の評価の表示は割り当て無し', () => {
     const keys = defaultReplayKeys();
     expect(keys).toEqual({
       step_back: 'Comma',
@@ -49,12 +49,12 @@ describe('U-21 通して見る画面のキーの既定（R10-3、R11-4）', () =
     });
   });
 
-  it('F25 前の巡目・次の巡目は前の判断・次の判断に替わった（名前 prev_turn・next_turn は同じ。保存してある割り当てを引き継ぐ）。AI の評価の表示の入切が加わった（既定のキー無し）', () => {
+  it('F25 前の巡目・次の巡目は、これまでの名前（prev_turn・next_turn）と名前のまま（ボタンは無く、割り当てだけ）。AI の評価の表示の入切が加わった（既定のキー無し）', () => {
     const label = (id: string) => REPLAY_ACTIONS.find((action) => action.id === id)?.label;
-    expect(label('prev_turn')).toBe('前の判断');
-    expect(label('next_turn')).toBe('次の判断');
+    expect(label('prev_turn')).toBe('前の巡目');
+    expect(label('next_turn')).toBe('次の巡目');
     expect(label('toggle_ai')).toBe('AI の評価の表示');
-    expect(REPLAY_ACTIONS.some((action) => action.label.includes('巡目'))).toBe(false);
+    expect(REPLAY_ACTIONS.some((action) => action.note?.includes('同じ動き'))).toBe(false);
     // 保存してある割り当て（prev_turn に J）は、そのまま残る。toggle_ai の無い昔の設定は、割り当て無しで補われる
     const migrated = normalizeReplayKeys({ prev_turn: 'KeyJ', next_turn: null });
     expect(migrated.prev_turn).toBe('KeyJ');

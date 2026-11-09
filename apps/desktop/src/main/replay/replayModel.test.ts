@@ -278,19 +278,22 @@ describe('行き先', () => {
     expect(nav.kyoku_start).toBe(timeline.kyokus[4]!.first);
   });
 
-  it('E-67 前の局・次の局は、その局の最初の自分の判断の手。前の判断・次の判断（旧: 前の巡目・次の巡目）は、前・次の自分の判断と同じ行き先（局をまたぐ）', () => {
+  it('E-67 前の局・次の局は、その局の最初の自分の判断の手。前の巡目・次の巡目（キーだけ）は、これまでどおり巡目の最初の手', () => {
     for (const item of timeline.steps) {
       const nav = replayNav(timeline, stops, item.index);
-      expect(nav.prev_turn, `手 ${item.index}`).toBe(nav.prev_decision);
-      expect(nav.next_turn, `手 ${item.index}`).toBe(nav.next_decision);
       if (nav.next_kyoku !== null) expect(nav.next_kyoku).toBe(kyokuEntryStep(timeline, item.kyokuPosition + 1));
       if (nav.prev_kyoku !== null) expect(nav.prev_kyoku).toBe(kyokuEntryStep(timeline, item.kyokuPosition - 1));
     }
-    // 局の最後の手から次の判断は、次の局の最初の判断（局をまたぐ）
-    const k0 = timeline.kyokus[0]!;
-    const nav = replayNav(timeline, stops, k0.last);
-    expect(nav.next_turn).toBe(kyokuEntryStep(timeline, 1));
-    expect(replayNav(timeline, stops, stops.decisions[0]!).prev_turn).toBeNull();
+    // 巡目の移動は、前の自分の判断・次の自分の判断とは別の行き先（巡目の最初の手。自分のツモの前の手など）
+    const kyoku = timeline.kyokus[2]!;
+    const turn3 = kyoku.turnFirst.get(3)!;
+    const nav = replayNav(timeline, stops, turn3 + 2);
+    expect(nav.prev_turn).toBe(turn3);
+    expect(nav.next_turn).toBe(kyoku.turnFirst.get(4));
+    // 局の最後の手から次の巡目は、次の局の頭（配牌）
+    expect(replayNav(timeline, stops, kyoku.last).next_turn).toBe(timeline.kyokus[3]!.first);
+    // 局の最後の手から次の判断は、次の局の最初の自分の判断（局をまたぐ）
+    expect(replayNav(timeline, stops, timeline.kyokus[0]!.last).next_decision).toBe(kyokuEntryStep(timeline, 1));
   });
 
   it('場面の上（迷い 2。悪手でもある）: 前後の迷い・不一致は、自分より前・後だけ。先の数は自分を含まない', () => {
