@@ -306,26 +306,13 @@
 - AI の評価を隠す（通して見る画面で、答える場面でない手）: 手牌の上の棒の帯を押すと隠れ、隠れているあいだは、帯の場所に点線と「AI の評価を出す」のボタンが出て、押すと出る。右の欄の候補の一覧も一緒に隠し、代わりに 1 行と「出す」。状態は覚える。キーの割り当て（既定なし）でも切り替えられる。答える場面と答え合わせは今までどおり。
 - 局の評価の表（F10・F14）: 行のどこを押しても、その局の結果の手が開閉する（行の中のボタン・メニューを押したときは開閉しない）。頭の矢印は開閉のボタン（キーボード用）として残す。局の名前は、通して見る画面のその局の最初の自分の判断へ飛ぶボタン。結果の手の牌が縦に伸びる不具合（Mac の WebKit）を直す。
 
-#### F25 の残りの作業（2026-11-09 22:30 時点。/clear のあとに再開するための記録）
-- 済み: クラウドのセッションの変更の取り込み（3b744f5。版は 0.2.4、タグは未作成）。決定記録・F25・受け入れ E-62〜E-67・U-61〜U-67（f6e9754）。局の評価の表（U-67。main e93c516。gate: lint 0、jsdom 1869、実ブラウザ 957。WebKit で直す前の牌 20×400 を再現し、直したあと通過）。
-- 作業中（Sonnet の作業者。はじめは Kimi に渡した）: 出題の選び方・解き直し・続けて解く・僅差の試し（E-64〜E-66、U-62・U-63）。
-  - worktree `../JantamaReviewer.worktrees/mac-release`、枝 `feature/study-flow`。指示書 `../JantamaReviewer.worktrees/_specs/spec-study-flow.md`。
-  - Kimi（api-delegate の adx、kimi-k3.1-pro）の run: `〔委託の記録のフォルダ〕/runs/20261109-215851-kimi-mac-release`、OpenCode のセッション `ses_e3f9c12d1ffe641BMQ3H0FEjsh`。Claude Code の背景のタスク `bhnttpu97`（出力は `〔一時フォルダ〕/tasks/bhnttpu97.output`）。
-  - 22:30 の時点で、run の events.jsonl は 22:00 から増えておらず、worktree にも変更が無い（止まっている疑いがある）。adx は 5400 秒（23:28 ごろ）で打ち切る。
-  - 22:35 に確かめた: opencode（PID 41544）は CPU も TCP の接続も無く固まっている。Claude からプロセスを止めるのは自動の判定で拒否された。
-  - 23:28 に adx が打ち切った（変更なし、$0.82）。原因: Kimi の作業者が下に作業者（opencode の task）を 2 つ作ろうとして、Kimi の同時 1 本の上限で失敗し、そのあと固まった。錠が外れた直後に別のプロジェクトのセッションが Kimi を使い始めたので、study-flow も 23:35 に Sonnet の作業者に渡した（main b30749a から）。
-  - 終わったら: 出力の要約を読み、diff を見て、lint・jsdom・Rust（cargo test・clippy・fmt）と実ブラウザの検査を自分で回し、main に --no-ff で取り込む。止まって何もできていなければ、`adx resume ses_e3f9c12d1ffe641BMQ3H0FEjsh <worktree>` で続けるか、同じ指示書で `adx run` をやり直す。
-- 済み（2026-11-09 23:55）: 鳴き・カン・和了とリーチの正解、リーチの出題の形（E-62・E-63・U-61）。main 50e468c（gate: lint 0、計算 922、jsdom 1887、実ブラウザ 957、Rust 通過）。作業者が作った文言と、聞かずに決めたことは、最後の確認に載せる（セッション 79c51d35 の scratchpad の final-check-notes.md）。
-- 作業中（Sonnet の作業者。2026-11-09 22:40 に起動。Kimi が止まった run に錠を取られて 1 本も動かせないため、Kimi の順番を待たずに渡した。どちらも main 6e82faf から。作業者は自分の枝にだけ途中のコミットをしてよい）:
-  2. 通して見る画面の操作の段・飛んだ先を自分の判断に・卓の大きさ・AI の評価を隠す（E-67・U-64〜U-66）。worktree `../JantamaReviewer.worktrees/mac-tests`、枝 `feature/replay-layout`。指示書 `_specs/spec-replay-layout.md`。
-  - 作業者が途中で止まったら（セッションが切れたなど）、枝のコミットと worktree の変更を見て、同じ指示書で続きを渡す。
-  - 2026-11-10 0:30 の時点: study-flow は作業を終え（1a7bf1a）、main を取り込んだ（50e7ce8）。いまは U-61〜U-63 の実ブラウザの検査を足している（どの作業者も書いていなかった）。replay-layout は、Claude が回した実ブラウザの検査で 67 件落ち（ライトだけの axe の違反・1282px で 1 段目が折り返す・卓の大きさの差・NAGA のリンク・幅 390 の横スクロールなど）、同じ作業者が直している。前の巡目・次の巡目のキーは、元の意味（巡目）に戻す（前の判断・次の判断に替えると、もとからある「前の自分の判断」と同じ行が 2 つ並ぶため。Claude が決めた）。
-  - 起動の形: `adx run <worktree> --timeout 5400 --setup "pnpm install --frozen-lockfile" --test "pnpm lint:eslint && pnpm lint:style && pnpm lint:types && pnpm --filter @jantama/engine test && pnpm --filter @jantama/desktop exec vitest run --exclude tests/browser/**" < <指示書>`。指示書はファイルで渡す（Bash の heredoc で渡すと、シェルの解釈で失敗した）。Rust に触れる作業は、--test に cargo test・clippy・fmt も足す。
-- Codex は今は使えない: このセッションでは Codex の sandbox がコマンドを起動できなかった（runner pipe への接続のタイムアウト）。週の枠も 99%（11-11 17:58 に戻る）。
-- 実ブラウザの検査は、作業者に回させず Claude が回す（`pnpm --filter @jantama/desktop exec vitest run tests/browser --maxWorkers=3`）。WebKit で見るときは `JANTAMA_BROWSER=webkit`（Playwright の WebKit を入れてある）。U-65 の卓の大きさは、直す前の main（e93c516）と比べて測る。
-- 全部入ったら: release を作って Documents の直下に写す → 最終の確認を Artifact で出す（ユーザーの指定: 方向の確認は AskUserQuestion、最終の確認だけ Artifact。Artifact で見本を見てから作る順にはしない）→ 受け入れたら main と v0.2.4 のタグを push（依頼「修正してリリース」）。gh は 11-09 に 401 を返した（`gh auth login` が要るかもしれない）。
+#### F25 の残りの作業（2026-11-10 時点。/clear のあとに再開するための記録）
+- 済み（main）: クラウドのセッションの変更（3b744f5。版は 0.2.4、タグは未作成）、局の評価の表（U-67。e93c516）、鳴き・カン・和了とリーチの正解とリーチの出題の形（E-62・E-63・U-61。50e468c）、出題の選び方・解き直し・続けて解く・僅差の局面だけを解く（E-64〜E-66・U-62・U-63。枝 feature/study-flow）、通して見る画面の操作の段・着く手・卓の大きさ・AI の評価を隠す（E-67・U-64〜U-66。枝 feature/replay-layout）。2 つの枝は integrate/f25 でまとめて関門を通した（2026-11-10。lint 0（clippy・fmt・Mac 向けの検査を含む）、計算 956、jsdom 1952、実ブラウザ 1014（負荷で時間切れの 2 件は、単独で 207/207）、Rust 1026）。
+- 取り込みで直したこと: E-24（FX-4 だけの今日の5問は、迷い 1〜6 のうち 5 つ）と U-50（卓の大きさは U-65 のとおり）を、新しい E-65・U-65 に合わせた。出題の実ブラウザの検査は、今日の組を保存済みにして n 行目の問題を決めておく（選び方がランダムになったため）。前の巡目・次の巡目のキーは元の意味のまま（上の F25 のとおり）。
+- 次: release を作って Documents の直下に写す → 最終の確認を Artifact（確認シート 17回目）で出す（ユーザーの指定: 方向の確認は AskUserQuestion、最終の確認だけ Artifact）→ 受け入れたら main と v0.2.4 のタグを push（依頼「修正してリリース」）。gh は 11-09 に 401 を返した（`gh auth login` が要るかもしれない）。
+- 最終の確認に載せること: 作業者が作った文言と、聞かずに決めたこと（前のセッション 79c51d35 の scratchpad の final-check-notes.md を写した docs/decisions.md の節）。
 - あとで決めること: 僅差の局面の設定の既定（1/4 か半分か）。ユーザーが試しのモードで質を見てから決める。
-- 終わった worktree（reads-backend＝取り込み済みの hand-table、reads-ui）は、ユーザーに消してもらう。
+- 終わった worktree（mac-release＝study-flow、mac-tests＝replay-layout、reads-backend＝hand-table、reads-ui、analysis-engine＝integrate/f25）は、ユーザーに消してもらう。
 
 ## 5. v1 で作らないもの
 
