@@ -3,7 +3,7 @@
 ユーザーが決めたことを、決めた日ごとに書き足していく記録。タスク文書（SPEC・ACCEPTANCE）や Claude のメモリより、ここに書いたことを優先する。ここに無いことは未決定として扱う。
 回答はユーザーが書いた言葉のまま写す。後の節が前の節を上書きする。
 
-確認シート: https://claude.ai/artifact/NxJBRZW5kzaXb2VG1ZiJR2
+確認シート: https://claude.ai/artifact/NxJBRZW5kzaXb2VG1ZiJR2（16回目まで）、https://claude.ai/artifact/JNtsGWVq7qT6a6rE2t5DLc（17回目から）
 （回答はシートのデータベースの `answers/round<N>` に保存される）
 
 ## 2026-10-09 チャットでの依頼（シート導入前）

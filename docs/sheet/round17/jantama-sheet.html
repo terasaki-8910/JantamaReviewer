@@ -1,0 +1,642 @@
+<title>JantamaReviewer 確認シート</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Zen+Old+Mincho:wght@700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: one reading column; option groups become side-by-side sample panels on wide screens.
+     Color: pure greys plus one accent, the green of a mahjong table's felt. Semantic red only marks "your move" against the AI. */
+  :root {
+    --bg: #F4F4F4;
+    --surface: #FFFFFF;
+    --ink: #161616;
+    --muted: #5A5A5A;
+    --line: rgba(0, 0, 0, 0.12);
+    --line-strong: rgba(0, 0, 0, 0.30);
+    --accent: #1B6A49;
+    --accent-fill: rgba(27, 106, 73, 0.10);
+    --accent-bar: #1B6A49;
+    --you: #B3261E;
+    --you-fill: rgba(179, 38, 30, 0.10);
+    --focus: #1B6A49;
+    --scrim: rgba(0, 0, 0, 0.62);
+    --font-body: 'BIZ UDPGothic', 'Yu Gothic UI', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+    --font-head: 'Zen Old Mincho', 'Yu Mincho', 'Hiragino Mincho ProN', serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121212;
+      --surface: #1C1C1C;
+      --ink: #ECECEC;
+      --muted: #A4A4A4;
+      --line: rgba(255, 255, 255, 0.12);
+      --line-strong: rgba(255, 255, 255, 0.30);
+      --accent: #6CC79A;
+      --accent-fill: rgba(108, 199, 154, 0.14);
+      --accent-bar: #4FA87C;
+      --you: #F2A49E;
+      --you-fill: rgba(242, 164, 158, 0.14);
+      --focus: #6CC79A;
+      --scrim: rgba(0, 0, 0, 0.74);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #121212;
+    --surface: #1C1C1C;
+    --ink: #ECECEC;
+    --muted: #A4A4A4;
+    --line: rgba(255, 255, 255, 0.12);
+    --line-strong: rgba(255, 255, 255, 0.30);
+    --accent: #6CC79A;
+    --accent-fill: rgba(108, 199, 154, 0.14);
+    --accent-bar: #4FA87C;
+    --you: #F2A49E;
+    --you-fill: rgba(242, 164, 158, 0.14);
+    --focus: #6CC79A;
+    --scrim: rgba(0, 0, 0, 0.74);
+    color-scheme: dark;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 15.5px;
+    line-height: 1.8;
+    padding-inline: 20px;
+    padding-block: 36px 120px;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; display: grid; gap: 52px; }
+  h1, h2, h3 { font-family: var(--font-head); font-weight: 700; text-wrap: balance; margin: 0; line-height: 1.45; }
+  h1 { font-size: clamp(26px, 4.6vw, 36px); }
+  h2 { font-size: 22px; }
+  h3 { font-size: 18px; }
+  p { margin: 0; }
+  a { color: var(--accent); }
+  a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .muted { color: var(--muted); }
+  code, .mono { font-family: var(--font-mono); font-size: 0.9em; overflow-wrap: anywhere; }
+  .eyebrow { font-family: var(--font-mono); font-size: 12.5px; letter-spacing: 0.06em; color: var(--muted); }
+
+  header { display: grid; gap: 14px; }
+  .lead { max-width: 68ch; }
+  .meta { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; font-size: 14px; }
+  .status { font-family: var(--font-mono); font-size: 12.5px; border: 1px solid var(--line-strong); border-radius: 999px; padding: 2px 12px; }
+
+  section { display: grid; gap: 20px; }
+  .sec-head { display: grid; gap: 6px; border-top: 2px solid var(--ink); padding-top: 16px; }
+
+  /* received answers */
+  .table-wrap { overflow-x: auto; max-width: 100%; position: relative; }
+  table.grid { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+  .grid th, .grid td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .grid thead th { font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: 0.04em; white-space: nowrap; }
+  .grid tbody tr:last-child th, .grid tbody tr:last-child td { border-bottom: 0; }
+  .grid .src-col { color: var(--muted); width: 38%; }
+  .grid td.num, .grid th.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+  .grid td.sym { font-size: 17px; text-align: center; width: 4.5em; }
+  .grid td.sym.strong { font-weight: 700; }
+  .grid .empty { color: var(--muted); text-align: center; }
+  .grid tr.flag td { background: var(--you-fill); }
+
+  /* questions */
+  .q { display: grid; gap: 14px; padding-top: 26px; border-top: 1px solid var(--line-strong); }
+  .q-head { display: grid; gap: 6px; }
+  .q-id { font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); letter-spacing: 0.04em; }
+  .context { max-width: 76ch; display: grid; gap: 8px; }
+  .src { font-size: 13px; color: var(--muted); }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .opts { display: grid; gap: 10px; }
+  .opts.side { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
+  .opt {
+    position: relative; display: grid; gap: 10px; align-content: start; min-width: 0;
+    background: var(--surface);
+    border: 1px solid var(--line-strong); border-radius: 8px; padding: 12px 14px;
+    transition: background-color 120ms ease, border-color 120ms ease;
+  }
+  .opt:hover { border-color: var(--ink); }
+  .opt-label { display: grid; gap: 4px; cursor: pointer; }
+  .opt input { position: absolute; opacity: 0; pointer-events: none; }
+  .opt .row { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; }
+  .dot { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--line-strong); margin-top: 4px; display: grid; place-items: center; }
+  .dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: transparent; }
+  .opt:has(input:checked) { background: var(--accent-fill); border-color: var(--accent); }
+  .opt:has(input:checked) .dot { border-color: var(--accent); }
+  .opt:has(input:checked) .dot::after { background: var(--accent); }
+  .opt:has(input[type=checkbox]) .dot, .opt:has(input[type=checkbox]) .dot::after { border-radius: 4px; }
+  .opt:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .opt .title { font-size: 15.5px; line-height: 1.6; font-weight: 700; }
+  .opt .note { font-size: 14px; color: var(--muted); line-height: 1.7; padding-left: 32px; }
+  .tag { display: inline-block; font-family: var(--font-mono); font-size: 11.5px; font-weight: 500; letter-spacing: 0.04em; border-radius: 4px; padding: 0 6px; margin-left: 8px; vertical-align: 2px; border: 1px solid currentColor; }
+  .tag.rec { color: var(--accent); }
+  .sample { border-top: 1px dashed var(--line-strong); padding-top: 10px; display: grid; gap: 10px; min-width: 0; }
+  .sample-cap { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); letter-spacing: 0.04em; }
+  .block-sample { display: grid; gap: 10px; min-width: 0; }
+  .other { display: grid; gap: 6px; }
+  .other label { font-size: 13.5px; color: var(--muted); }
+  textarea, input[type="url"] {
+    font: inherit; font-size: 15px; color: var(--ink); background: var(--surface);
+    border: 1px solid var(--line-strong); border-radius: 6px; padding: 9px 12px;
+    width: 100%; box-sizing: border-box;
+  }
+  textarea { min-height: 3.2em; resize: vertical; }
+  textarea:focus-visible, input[type="url"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+  .btn {
+    font: inherit; font-size: 14px; color: var(--ink); background: var(--surface);
+    border: 1px solid var(--line-strong); border-radius: 6px; padding: 6px 14px; cursor: pointer; justify-self: start;
+  }
+  .btn:hover { border-color: var(--ink); }
+  .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .btn.primary { background: var(--accent-fill); border-color: var(--accent); }
+  .cmd { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .cmd code { display: block; flex: 1 1 320px; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 13px; line-height: 1.6; }
+
+  /* screenshots */
+  .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  .shots.main { grid-template-columns: 1fr; }
+  .shot { display: grid; gap: 4px; margin: 0; min-width: 0; }
+  .shot button { all: unset; cursor: zoom-in; display: block; border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; background: var(--bg); }
+  .shot button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .shot img { display: block; width: 100%; height: auto; }
+  .shot figcaption { font-size: 12px; color: var(--muted); }
+  .shots.crop img { aspect-ratio: 4 / 3; object-fit: cover; object-position: top center; }
+  .shot.missing button { cursor: default; padding: 18px 10px; font-size: 12.5px; color: var(--muted); text-align: center; }
+  dialog.viewer { border: 0; padding: 0; background: transparent; max-width: min(96vw, 1400px); max-height: 94vh; }
+  dialog.viewer::backdrop { background: var(--scrim); }
+  dialog.viewer .frame { display: grid; gap: 8px; justify-items: end; }
+  dialog.viewer img { display: block; max-width: min(96vw, 1400px); max-height: 86vh; height: auto; border-radius: 6px; background: var(--surface); }
+  dialog.viewer .close { font: inherit; font-size: 14px; color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 6px; padding: 4px 12px; cursor: pointer; }
+  dialog.viewer .close:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* embedded docs */
+  details.doc { border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); }
+  details.doc > summary { cursor: pointer; padding: 10px 14px; font-weight: 700; }
+  details.doc > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  details.doc .doc-body { padding: 4px 18px 18px; display: grid; gap: 10px; max-width: 80ch; font-size: 14.5px; }
+  .doc-body h3 { font-size: 20px; }
+  .doc-body h4 { font-size: 16.5px; margin-top: 10px; }
+  .doc-body h5 { font-size: 15px; font-family: var(--font-body); }
+  .doc-body ul, .doc-body ol { margin: 0; padding-left: 1.5em; display: grid; gap: 4px; }
+  .doc-body table { border-collapse: collapse; font-size: 13.5px; }
+  .doc-body th, .doc-body td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+
+  /* decided list, send */
+  .decided { margin: 0; padding-left: 1.5em; display: grid; gap: 10px; max-width: 80ch; }
+  .decided li::marker { font-family: var(--font-mono); color: var(--muted); font-size: 13px; }
+  .send { display: grid; gap: 12px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  #copyFallback { display: none; }
+  #copyFallback.show { display: block; min-height: 12em; }
+  @media (max-width: 560px) {
+    body { padding-inline: 16px; font-size: 15px; }
+    .opt .note { padding-left: 0; }
+    .grid .src-col { width: auto; }
+    details.doc .doc-body { padding: 4px 12px 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .opt { transition: none; } }
+
+  /* round 3 additions */
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  select { font: inherit; font-size: 14px; color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 6px; padding: 3px 8px; min-width: 7.5em; }
+  select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+  .grid tr.total th, .grid tr.total td { font-weight: 700; border-top: 2px solid var(--line-strong); }
+  .steps { margin: 0; padding-left: 1.5em; display: grid; gap: 6px; font-size: 14px; max-width: 72ch; }
+  .steps li::marker { font-family: var(--font-mono); color: var(--muted); }
+  details.doc + details.doc { margin-top: -40px; }
+  .sample-slot { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+  .sample-slot input[type="url"] { font-size: 14px; }
+  /* round 5: chart */
+  .chart-fig { margin: 0; display: grid; gap: 8px; position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .chart-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); }
+  .lg-item { display: inline-flex; align-items: center; gap: 6px; }
+  .chart-box { position: relative; width: 100%; }
+  .chart-box svg { display: block; width: 100%; height: auto; }
+  .c-grid { stroke: var(--line); stroke-width: 1; }
+  .c-grid.major { stroke: var(--line-strong); }
+  .c-tick { stroke: var(--line-strong); stroke-width: 1; }
+  .c-label { fill: var(--muted); font-family: var(--font-mono); font-size: 11px; }
+  .c-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+  .c-fit { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .c-hit { fill: transparent; cursor: default; }
+  .chart-tip { position: absolute; z-index: 2; pointer-events: none; background: var(--ink); color: var(--surface); font-size: 12.5px; padding: 4px 8px; border-radius: 4px; white-space: nowrap; }
+  .grid tr.muted-row th, .grid tr.muted-row td { color: var(--muted); }
+  /* round 6 */
+  .shots.crop-none { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-items: start; }
+  .shots.crop-none .shot img { height: 220px; object-fit: contain; }
+  /* round 8 */
+  .cmd code { overflow-wrap: anywhere; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">JantamaReviewer · 確認シート 17回目 · 2026-11-10</div>
+    <h1>雀魂の検討システム 確認シート</h1>
+    <p class="lead">11月9日の依頼（局の評価の表・鳴きとリーチの正解・解き直し・出題の並び・続けて解く・卓の大きさ・選択バー）で作ったものの、最後の確認です。全部を main に入れ、本体も作り直して <code>Documents</code> の直下に置きました（11月10日 9:42）。受け入れてもらえたら、v0.2.4 として出します（push とタグはまだです）。</p>
+    <div class="meta">
+      <span>質問 9 と自由記入 1</span>
+      <span class="muted">選ぶと自動で保存されます</span>
+      <span class="status" id="status" role="status">保存の準備中…</span>
+    </div>
+  </header>
+
+  <section aria-labelledby="h-recv">
+    <div class="sec-head">
+      <h2 id="h-recv">11月9日の依頼をこう反映しました</h2>
+      <p class="muted">依頼と選択式の質問の答えの原文は、決定記録に写してあります。</p>
+    </div>
+    <div class="table-wrap">
+      <table class="grid">
+        <thead><tr><th>依頼・答え</th><th>作ったもの</th></tr></thead>
+        <tbody>
+          <tr><td class="src-col">「牌譜の局の評価で、牌譜の特定部分にジャンプできると嬉しい」「縦長になっているのを修正してほしい」</td><td>局の名前を、通して見る画面のその局の最初の自分の判断へ飛ぶボタンにし、行のほかの場所を押すと結果の手が開閉します。縦に伸びるのは Mac の WebKit の不具合として直しました（R17-1）。</td></tr>
+          <tr><td class="src-col">「鳴きに関しては最大のものを正解とするのがよさそう」「リーチしないあとは何を切るか、という問題が出ないのが修正する必要がある」</td><td>鳴き・カン・和了は確率が最大のボタンだけが正解。リーチの問題は雀魂と同じ形（手牌を押すとダマ、「リーチ」を押してから宣言牌）にしました（R17-2）。</td></tr>
+          <tr><td class="src-col">「出題はランダムに」「局ごとにバラバラに…被りがないようにランダム配置」</td><td>迷い → 悪手 → 僅差の局面の順に、それぞれランダムに選び、同じ局の問題は組に1問まで（足りないときだけ2問目）、隣り合わせない並びにしました（R17-3）。</td></tr>
+          <tr><td class="src-col">「その日のやる気によって勉強を続行できるように」（答え: 新しい問題＋解き直しの前倒し）</td><td>今日の組を全部答えると「もう N 問」と「解き直しを先に解く（N問）」が出ます（R17-3）。</td></tr>
+          <tr><td class="src-col">「正解とか実戦でも正解の打牌をしてるやつも入っちゃってる」「1/4と1/2、両方の質を見てみたい」「拮抗部分のみを出す質問モード」</td><td>解き直しには、一発正解でない答えをした問題と、僅差の局面だけを出します。設定「僅差の局面」（1/4・半分）と、試しのモード「僅差の局面だけを解く」を作りました（R17-3・R17-4）。</td></tr>
+          <tr><td class="src-col">「操作バーはウィンドウサイズによって簡略化したり、何局目の横に配置したり」「流れのバーはおいておきたい」「バーでジャンプする時は全部自分の判断部分に」</td><td>見出しと操作を1行にまとめ、位置の帯は2行目に残しました。局の移動と位置の帯で着く手は、自分の判断の手です（R17-5）。</td></tr>
+          <tr><td class="src-col">「全体的に局面の全体図が小さすぎる」「下がやっぱり空白が目立つ」</td><td>卓の大きさを、決め打ちの高さではなく、卓の列に残った高さと幅で決めるようにしました。手牌の下の空きは、まだ残っています（R17-6 で聞きます）。</td></tr>
+          <tr><td class="src-col">「選択バーのところをクリックすると自動で非表示に」（答え: 押して隠す・出す）</td><td>手牌の上の棒の帯を押すと隠れ、点線と「AI の評価を出す」が残ります。鳴き・リーチの手の右の欄の候補も一緒に隠れます（R17-7）。</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-built">
+    <div class="sec-head">
+      <h2 id="h-built">確かめたこと</h2>
+      <p class="muted">画像は、試験用の固定データ（10月9日の半荘など）を、実ブラウザで開いた本物の画面です。</p>
+    </div>
+    <div class="table-wrap"><table class="grid">
+      <thead><tr><th>もの</th><th>状態</th></tr></thead>
+      <tbody>
+        <tr><td class="src-col">関門（main に入れる前）</td><td>lint 0（Rust の clippy・fmt・Mac 向けの検査を含む）、計算の試験 956、画面の試験 1952、実ブラウザの検査 1014（負荷で時間切れになった2件は、単独で回して通過）、Rust 1026。そのあと、狭い幅の直し（下の聞かずに決めたこと 13）の検査を足しました。</td></tr>
+        <tr><td class="src-col">本体</td><td>release を作り直し、<code>Documents</code> の直下の2つ（<code>jantama-reviewer.exe</code>・<code>jantama-helper.exe</code>）を置き換えました（11月10日 9:42。狭い幅の直しは、この版にはまだ入っていません。出す版には入ります）。</td></tr>
+        <tr><td class="src-col">確かめていないこと</td><td>Mac の実機（卓の大きさ・操作の段・WebKit の牌の高さは、Playwright の WebKit では確かめました）。2台の本物の PC での同期（「もう N 問」で今日の組の行が替わる）。あなたの本物の半荘での見え方。</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section aria-labelledby="h-q">
+    <div class="sec-head">
+      <h2 id="h-q">質問</h2>
+      <p class="muted">「おすすめ」は私の判断です。違う答えでも構いません。補足欄だけ書いた場合は「その他」として扱います。画像は押すと大きく表示します。</p>
+    </div>
+    <div id="questions"></div>
+  </section>
+
+  <section aria-labelledby="h-decided">
+    <div class="sec-head">
+      <h2 id="h-decided">聞かずに決めたこと（17回目）</h2>
+      <p class="muted">違うと思うものがあれば、番号を最後の自由記入に書いてください。</p>
+    </div>
+    <ol class="decided">
+      <li>実戦でリーチしたのに、宣言牌の選択肢が1つだけで牌譜に宣言牌の局面が無いときは、一言を「実戦では宣言牌の選択肢が 1 つだけだったので、宣言牌の AI の評価はありません。」にした（仕様の一言のままだと、この場面では事実と違うため）。</li>
+      <li>リーチの判断の「実戦」の札: ダマなら「実戦：打7s」（前は「実戦：リーチしない」）、リーチなら「実戦：リーチ（打8m）」か「実戦：リーチ」。</li>
+      <li>通して見る画面の、答える場面でないリーチの手は、前の棒（リーチする・しない）のまま。</li>
+      <li>細かいミス（迷ったうえで AI の1位と違った）は、リーチの判断では今までどおりリーチするかどうかだけで比べる。</li>
+      <li>待ちと打点・守備のタブで、リーチの判断には「自分」の印を付けない。宣言牌の候補に無い牌は、鳴かれた牌と同じ薄さで押せない。</li>
+      <li>前に答えた記録の正誤は付け直さない（新しい正解の決まりは、これから答える分から）。</li>
+      <li>設定「僅差の局面」は、1日に出す数と同じく記録の書き出しと同期に入れる。前の書き出しを読み込むと 1/4。既定は、あなたが試しのモードで決めるまで 1/4。</li>
+      <li>試しのモードの一覧は、その日・その割合のあいだ、アプリの中だけに持つ（保存しない）。答えは出題の答えとして記録する。</li>
+      <li>10月9日の半荘だけのとき、悪手と僅差の局面がみな迷いと同じ4つの局にあるので、今日の5問目は同じ局の2問目の迷いになる（「ほかの局で数が足りるかぎり1局1問」に当たらない）。受け入れ基準 E-24 をこれに合わせて直した。</li>
+      <li>前の巡目・次の巡目のキーは、元の意味（巡目）のまま、既定のキーなしで残す（ボタンは無くした）。前の判断・次の判断は、もとからある「前の自分の判断」「次の自分の判断」のキー（← →）と同じ操作。</li>
+      <li>操作の段の1行目が詰まる幅では、悪手・迷いの段の名前と「細かいミスだけ」の文字を外し、印（◆・●）と数とアイコンだけにする（名前はマウスを乗せると出る）。幅が900px 未満で2行に折り返すときは、名前を出す。</li>
+      <li>卓の上にあった「東1局 0本場 残り69枚」の行は、通して見る画面では見出しに入れたのでやめた。向聴数・実戦・迷い・悪手の札は、卓の上の道具の行の左端へ移した。出題の画面の卓の上の行は、そのまま。</li>
+      <li>とても狭い幅（操作の段が 560px 未満。サイドバーを開いた幅 700px の窓や、幅 390px）では、前の判断・次の判断もアイコンだけにして、進める・戻るの7つを1行に収めた（作ったあとの写真で、次の局のボタンだけが次の行に残るのを見つけて直した）。</li>
+      <li>卓は、余った高さがあると、置く場所の上下の真ん中に置く。卓が置く場所に入らないときの詰めた配置への切り替えは、測った高さで決める（出題の画面も同じ）。</li>
+      <li>受け入れ基準 U-50 の「河の牌の幅が前の版と ±0.5px 以内」は、卓を大きくする U-65 と食い違うので、U-65 のとおりに直した。</li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="h-next">
+    <div class="sec-head"><h2 id="h-next">このあと</h2></div>
+    <p class="lead">答えをもらったら、決定記録に写します。直すところが無ければ、R17-8 の答えのとおりに v0.2.4 を出します。直すところがあれば直してから出します（大きな直しは、出す前にチャットで見せます）。僅差の局面の既定は、R17-4 の答えのとおりにします。仕様書と受け入れ基準は、リポジトリの <code>SPEC.md</code>（F25）と <code>ACCEPTANCE.md</code>（E-62〜E-67・U-61〜U-67）にあります。</p>
+  </section>
+
+  <section class="send" aria-labelledby="h-send">
+    <div class="sec-head"><h2 id="h-send">送り方</h2></div>
+    <p>選んだ内容はこのシートに自動で保存され、私が直接読みます。答え終わったら、チャットで「回答した」とだけ送ってください。</p>
+    <p class="muted">上の表示が「保存できません」のときは、「回答をコピー」で文章にしてチャットに貼ってください。</p>
+    <div class="actions">
+      <button type="button" class="btn primary" id="copyBtn">回答をコピー</button>
+      <span class="muted" id="copyMsg" role="status"></span>
+    </div>
+    <textarea id="copyFallback" readonly aria-label="回答の文章"></textarea>
+  </section>
+</div>
+
+<dialog class="viewer" id="viewer" aria-label="画像の拡大表示">
+  <div class="frame">
+    <button type="button" class="close" id="viewerClose">閉じる</button>
+    <img id="viewerImg" alt="">
+  </div>
+</dialog>
+
+<script>
+(function () {
+  'use strict';
+  var ROUND = 'round17';
+
+  function shotsHTML(list) {
+    return '<div class="sample"><div class="shots crop-none">' + list.map(function (s) {
+      var src = s[0].indexOf('/') >= 0 ? s[0] : 'samples/round17/' + s[0];
+      return '<figure class="shot"><button type="button" data-zoom="' + src + '" aria-label="' + s[1] + 'を拡大"><img src="' + src + '" alt="' + s[1] + '" loading="lazy"></button><figcaption>' + s[1] + '</figcaption></figure>';
+    }).join('') + '</div></div>';
+  }
+
+  var Q = [
+    { id: 'r1', no: 'R17-1', title: '局の評価の表の受け入れ（行の開閉・局の名前から通して見る画面へ・牌の高さ）',
+      blockSample: function () {
+        return shotsHTML([['hc-table-1280-light.png', '半荘のページの局の評価の表（東3局の行を開いた。幅1280・ライト）'], ['hc-table-1280-dark.png', 'ダーク'], ['hc-table-390-light.png', '幅390px']]);
+      },
+      context: '<p>行のどこを押しても、その局の結果の手が開閉します（〇△✕・MAKA・迷いの札・局の名前を押したときは開閉しません）。頭の矢印は、キーボードで開閉するボタンとして残しました。局の名前（緑の文字）を押すと、通して見る画面のその局の最初の自分の判断の手が開きます。</p><p>結果の手の牌が縦に伸びるのは、Mac の WebKit だけで起きる不具合でした。Playwright の WebKit で直す前の形（牌が 20×400px）を再現し、直したあとは牌の高さが幅の 4/3 になることを確かめました。</p>',
+      opts: [
+        { v: 'ok', t: 'この形でよい', rec: true },
+        { v: 'fix', t: '直すところがある（補足に書く）' }
+      ] },
+    { id: 'r2', no: 'R17-2', title: '鳴き・カン・和了とリーチの正解、リーチの出題の形の受け入れ',
+      blockSample: function () {
+        return shotsHTML([
+          ['sf1-0-1280-light.png', 'リーチの問題（答える前）。手牌を押すとダマで切る答え'],
+          ['sf1-1-1280-light.png', '「リーチ」を押した。宣言牌の候補に無い牌は薄く、押せない'],
+          ['sf1-2-1280-light.png', 'ダマで答えた答え合わせ'],
+          ['sf1-3-1280-light.png', 'リーチ（宣言牌 八萬）で答えた答え合わせ。リーチとダマの確率、宣言牌の候補'],
+          ['sf1-4-1280-light.png', '宣言牌の局面が牌譜に無い問題。答え合わせに一言'],
+          ['sf1-5-1280-light.png', '前の形（リーチする・しない）で保存した答えを開いたところ'],
+          ['sf1-1-1280-dark.png', '宣言牌を選ぶ段（ダーク）'],
+          ['sf1-3-1280-dark.png', 'リーチの答え合わせ（ダーク）'],
+          ['sf1-1-390-light.png', '宣言牌を選ぶ段（幅390px）']
+        ]);
+      },
+      context: '<p>鳴き・カン・和了の判断は、確率が最大のボタンだけが正解です（同じ確率なら両方）。リーチの判断は、リーチかダマかを確率で比べて大きいほうが正解で、そのうえで切る牌が、その候補の1位の半分以上なら正解です。宣言牌の局面が牌譜に無いリーチは、リーチかどうかだけで決めます。</p><p>作業の中で作った文言（直したいものがあれば補足に）:</p><ul><li>答えの段の説明「切る牌を選ぶか、「リーチ」を押すと押せます」「宣言牌を選ぶと押せます」、選んだ牌の行「切る牌を選ぶか、「リーチ」を押してください」「宣言牌を選んでください」</li><li>答え合わせの見出し「リーチしたときの宣言牌の候補」「ダマの打牌の候補」（前の盤面のときだけ）</li><li>正誤の説明（鳴き）「AI の1位の手です（確率が最大のボタンだけが正解）」「AI の1位（…）と同じ確率なので正解です（確率が最大のボタンは、どれも正解）」「正解は、確率が最大のボタン（…）だけです」</li><li>正誤の説明（リーチ）「AI の1位の手です（リーチかダマかと、切る牌が、どちらも1位）」「正解は、リーチかダマかが確率の大きいほう（リーチ x%・ダマ y%）で、切る牌がその候補の1位の半分以上の手」</li></ul>',
+      opts: [
+        { v: 'ok', t: 'この形と文言でよい', rec: true },
+        { v: 'words', t: '動きはよいが、文言を直す（補足に書く）' },
+        { v: 'fix', t: '動きに直すところがある（補足に書く）' }
+      ] },
+    { id: 'r3', no: 'R17-3', title: '出題の選び方・続けて解く・解き直しに出す問題の受け入れ',
+      blockSample: function () {
+        return shotsHTML([
+          ['sf2-0-1280-light.png', '今日の組を全部答えた。「もう 5問」と「解き直しを先に解く（3問）」'],
+          ['sf2-1-1280-light.png', '「もう 5問」を押したあと（10問。続きから）'],
+          ['sf2-2-1280-light.png', '「解き直しを先に解く」で開いた問題（答える前）'],
+          ['sf2-0-1280-dark.png', '全部答えた今日の出題（ダーク）'],
+          ['sf2-0-390-light.png', '幅390px']
+        ]);
+      },
+      context: '<p>今日の組は、細かいミスの迷い → ほかの迷い → 悪手 → 僅差の局面（実戦が AI の1位のもの）の段の上から、同じ段の中はランダムに選びます。同じ局の問題は、ほかの局で数が足りるかぎり組に1問までで、並びは同じ局が隣り合わないようにします。乱数は日付で決まるので、その日のうちは同じ組です。</p><p>今日の組を全部答えると、「もう N 問」（同じ選び方で N 問を組の後ろに足す。N は1日に出す数）と、「解き直しを先に解く（N問）」（期限が明日以降の解き直しを、期限の近い順に）が出ます。数が0のボタンは出ません。今日答えた問題は、まちがえた問題の「もう一度」のほかは、その日は出ません。</p><p>解き直しには、一度でも一発正解でない答え（不正解・選び直した正解・1位でない正解）をした問題と、僅差の局面の問題だけを出します。答えがすべて一発正解の問題は、期限が来ても出しません（記録は消しません）。</p><p>説明の文は依頼のときの案のまま「迷いを先に、次に悪手、最後に僅差の局面を、それぞれランダムに選んでいます。同じ局の問題は続けて出しません。1日に出す数は設定で変えられます。」です。</p>',
+      opts: [
+        { v: 'ok', t: 'この形でよい', rec: true },
+        { v: 'fix', t: '直すところがある（補足に書く）' }
+      ] },
+    { id: 'r4', no: 'R17-4', title: '試しのモード「僅差の局面だけを解く」と、設定「僅差の局面」の受け入れ・既定',
+      blockSample: function () {
+        return shotsHTML([
+          ['sf3-1-1280-light.png', '試しのモードの一覧（今日の出題の一覧の下の「僅差の局面だけを解く（試し）」から）'],
+          ['sf3-2-1280-light.png', '答え合わせの一行「僅差の局面: 2位は1位の 0.45 倍」'],
+          ['sf-settings-1280-light.png', '設定「僅差の局面」（1日に出す数の下）'],
+          ['sf3-1-1280-dark.png', '一覧（ダーク）'],
+          ['sf3-2-1280-dark.png', '答え合わせ（ダーク）'],
+          ['sf-settings-1280-dark.png', '設定（ダーク）'],
+          ['sf3-1-390-light.png', '一覧（幅390px）']
+        ]);
+      },
+      context: '<p>試しのモードは、7巡目以降の自分の打牌で、2位の確率が1位の「設定の割合」以上の局面を、実戦の打牌を問わず（1位でない手を打った局面も）出します。まだ答えていない・解決していないものから、今日の組と同じ選び方で1日に出す数ずつ出し、「もう N 問」で続けられます。答えは出題の答えとして記録します。どの答え合わせでも、僅差の局面なら「2位は1位の 0.xx 倍」の1行が出ます。</p><p>試験用の7半荘では、1/4 で 76 局面（実戦が1位のもの 39）、半分以上で 43（同 18）でした。既定は、あなたが試しのモードで質を見てから決める約束なので、いまは 1/4 です。決めるのをあとにするなら、使ってみてからチャットで知らせてください。</p>',
+      opts: [
+        { v: 'later', t: '形はこれでよい。既定はあとで決める（1/4 のまま出す）', rec: true },
+        { v: 'quarter', t: '形はこれでよい。既定は 1/4 に決める' },
+        { v: 'half', t: '形はこれでよい。既定は半分以上に決める' },
+        { v: 'fix', t: '直すところがある（補足に書く）' }
+      ] },
+    { id: 'r5', no: 'R17-5', title: '通して見る画面の操作の段と、飛んだ先の受け入れ',
+      blockSample: function () {
+        return shotsHTML([
+          ['rl-1282-dec-light.png', '新しい形（幅1282×874・サイドバーあり）。1行目に見出しと操作、2行目に位置の帯'],
+          ['old-rl-1282-dec-light.png', '前の形（同じ窓）'],
+          ['rl-w1600.png', '幅1600: ボタンにアイコンと文字'],
+          ['rl-w1100.png', '幅1100: 操作の段は2行'],
+          ['rl-w900.png', '幅900: 卓の下に右の欄'],
+          ['rl-fix-w700.png', '幅700（サイドバーあり）: アイコンだけで1行'],
+          ['rl-fix-w390.png', '幅390px'],
+          ['old-rl-w390.png', '前の形（幅390px）'],
+          ['rl-1282-dec-dark.png', 'ダーク']
+        ]);
+      },
+      context: '<p>1行目は、見出し（局と巡目を太字で、その下に本場・残り枚数）、局の選択、前の局・前の判断・1手戻る・「手 n / m」・1手進む・次の判断・次の局、悪手の前後（◆）、迷いの前後（●）と「細かいミスだけ」、キーの一覧です。2行目は今までどおりの位置の帯です。「局の頭」「局の終わり」「前の巡目」「次の巡目」のボタンは無くしました（Home・End のキーは今までどおり）。</p><p>幅が広いとボタンに文字が付き、狭くなると文字を外してアイコンだけ（名前はマウスを乗せると出ます）、さらに狭いと折り返します。局の選択・前の局・次の局で着く手は、その局の最初の自分の判断です。位置の帯を押すと、押した手から後ろで同じ局の最初の自分の判断に着きます（無ければその局の最後の自分の判断）。</p>',
+      opts: [
+        { v: 'ok', t: 'この形でよい', rec: true },
+        { v: 'fix', t: '直すところがある（補足に書く）' }
+      ] },
+    { id: 'r6', no: 'R17-6', title: '卓の大きさの受け入れと、手牌の下に残る空き',
+      blockSample: function () {
+        return shotsHTML([
+          ['rl-1282-end-light.png', '新しい形: 通して見る画面（1282×874・サイドバーあり）。卓の幅 532px'],
+          ['old-rl-1282-end-light.png', '前の形: 同じ窓。卓の幅 408px'],
+          ['rl-w1600.png', '新しい形: 1600×900。卓の幅 560px'],
+          ['old-rl-w1600.png', '前の形: 1600×900。卓の幅 436px'],
+          ['qz-1366-before.png', '新しい形: 出題（1366×768）。手牌まで窓に収まる'],
+          ['old-qz-1366-before.png', '前の形: 出題（1366×768）。卓が大きすぎて、手牌が窓の下にはみ出す'],
+          ['qz-1282-after.png', '新しい形: 出題（1282×874）の答え合わせ。幅で決まるので、卓は前とほぼ同じ'],
+          ['old-qz-1282-after.png', '前の形: 同じ窓']
+        ]);
+      },
+      context: '<p>卓の大きさを、決め打ちの高さではなく、卓の列に残った高さと幅で決めるようにしました。通して見る画面は、操作の段が1行になったぶんも合わせて、卓が 1.25〜1.3 倍になりました。出題の画面は、高さの足りない窓（1366×768 など）で手牌がはみ出さなくなりました。</p><p>まだ残っているのは、手牌の下の約 54px の空きです（1440×900 で、手牌の下端から窓の下端まで約 80px）。ここは、答え合わせのあとに牌の下に出る「自分・実戦・AI」の印（同じ牌に重なると3行）の場所で、答える前と答えたあとで卓が動かないように、いつも空けています。通して見る画面の、答える場面でない手では、印は出ません。</p>',
+      opts: [
+        { v: 'sample', t: '卓の大きさはこれでよい。手牌の下の空きを詰める案（印の出し方を変える）の見本を作って、あとで見せる（このリリースはこのまま）', rec: true, note: '印を1行に収める形（例: 同じ牌の印を横に並べる・短くする）を2〜3案作り、選択式の質問で見せます。' },
+        { v: 'replay', t: 'このリリースで、通して見る画面の答える場面でない手だけ、印の場所を空けない', note: 'その手では卓が約 10% 大きくなる。迷い・悪手の場面に入ると、卓が少し縮む（動く）。出題の画面は今のまま。' },
+        { v: 'keep', t: '卓の大きさはこれでよい。空きもこのまま' },
+        { v: 'fix', t: '卓の大きさに直すところがある（補足に書く）' }
+      ] },
+    { id: 'r7', no: 'R17-7', title: 'AI の評価を隠す（選択バーを隠す）の受け入れ',
+      blockSample: function () {
+        return shotsHTML([
+          ['rl-hide-discard-light.png', '棒の帯を押して隠した打牌の手。点線と「AI の評価を出す」'],
+          ['rl-hide-call-light.png', '隠したまま鳴きの判断の手へ。右の欄は「AI の評価を隠しています。」と「出す」'],
+          ['rl-hide-discard-dark.png', '打牌の手（ダーク）'],
+          ['rl-hide-call-dark.png', '鳴きの判断の手（ダーク）']
+        ]);
+      },
+      context: '<p>通して見る画面の、答える場面でない手で、手牌の上の棒の帯（ボタン「AI の評価を隠す」）を押すと棒が消え、帯の場所に点線と「AI の評価を出す」が残ります。鳴き・リーチの手では、右の欄の候補の一覧も一緒に隠れます。隠した状態は、手を進めても、画面を開き直しても残ります。キーの割り当て「AI の評価の表示」（既定は無し）でも切り替えられます。答える場面と答え合わせは今までどおりです。</p>',
+      opts: [
+        { v: 'ok', t: 'この形でよい', rec: true },
+        { v: 'fix', t: '直すところがある（補足に書く）' }
+      ] },
+    { id: 'r8', no: 'R17-8', title: 'v0.2.4 を出すか',
+      context: '<p>依頼は「修正してリリース」でした。受け入れてもらえたら、main を push し、v0.2.4 のタグを付けます（GitHub Actions が Windows と Mac のインストーラーと更新のファイルを作り、入れているアプリには更新の知らせが出ます）。</p>',
+      opts: [
+        { v: 'release', t: '直すところが無ければ、そのまま出す。直すところがあれば、直して試験が通ったら出す', rec: true },
+        { v: 'show', t: '直すところがあるときは、直したものを見てから出す' },
+        { v: 'try', t: '出す前に、Documents の本体を自分で試す（試したらチャットで知らせる）' }
+      ] },
+    { id: 'r9', no: 'R17-9', title: 'ほかに気になることがあれば', free: true,
+      context: '<p>「聞かずに決めたこと」で違うと思うものの番号、使ってみて気になったこと、何でも。</p>' }
+  ];
+
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+  function renderQuestions() {
+    var host = document.getElementById('questions');
+    var html = '';
+    Q.forEach(function (q) {
+      html += '<div class="q" id="q-' + q.id + '"><div class="q-head"><div class="q-id">' + q.no + '</div><h3>' + q.title + '</h3>' +
+        (q.context ? '<div class="context">' + q.context + '</div>' : '') + '</div>';
+      if (q.blockSample) html += q.blockSample();
+      if (!q.free) {
+        html += '<fieldset><legend>' + q.no + ' の答え' + (q.multi ? '（いくつでも）' : '') + '</legend><div class="opts' + (q.side ? ' side' : '') + '">';
+        q.opts.forEach(function (o) {
+          var iid = q.id + '-' + o.v;
+          html += '<div class="opt"><label class="opt-label" for="' + iid + '">' +
+            '<input type="' + (q.multi ? 'checkbox' : 'radio') + '" name="' + q.id + '" value="' + o.v + '" id="' + iid + '">' +
+            '<span class="row"><span class="dot" aria-hidden="true"></span><span class="title">' + esc(o.t) + (o.rec ? '<span class="tag rec">おすすめ</span>' : '') + '</span></span>' +
+            (o.note ? '<span class="note">' + esc(o.note) + '</span>' : '') + '</label>' +
+            (o.sample ? o.sample() : '') + '</div>';
+        });
+        html += '</div></fieldset>';
+      }
+      html += '<div class="other"><label for="' + q.id + '-note">' + (q.free ? '自由記入' : 'その他・補足') + '</label><textarea id="' + q.id + '-note"' + (q.free ? ' rows="5"' : '') + '></textarea></div></div>';
+    });
+    host.innerHTML = html;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-doc]'), function (e) {
+      var t = document.getElementById(e.getAttribute('data-doc'));
+      if (t) e.appendChild(t.content.cloneNode(true));
+    });
+  }
+
+  var viewer = document.getElementById('viewer');
+  var viewerImg = document.getElementById('viewerImg');
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-zoom]');
+    if (!b) return;
+    viewerImg.src = b.getAttribute('data-zoom');
+    viewerImg.alt = b.querySelector('img') ? b.querySelector('img').alt : '';
+    if (typeof viewer.showModal === 'function') viewer.showModal();
+  });
+  viewer.addEventListener('click', function (e) { if (e.target === viewer) viewer.close(); });
+  document.getElementById('viewerClose').addEventListener('click', function () { viewer.close(); });
+
+  /* ---------- answers: autosave to db answers/round12, restore, copy ---------- */
+  var statusEl = document.getElementById('status');
+  var state = {};
+  var docRef = null;
+  var pending = null;
+  var writing = Promise.resolve();
+  var dirty = false;
+  function setStatus(t) { statusEl.textContent = t; }
+
+  function readForm() {
+    Q.forEach(function (q) {
+      var note = document.getElementById(q.id + '-note').value;
+      var choice = null;
+      if (!q.free) {
+        if (q.multi) {
+          var cs = Array.prototype.map.call(document.querySelectorAll('input[name="' + q.id + '"]:checked'), function (x) { return x.value; });
+          choice = cs.length ? cs : null;
+        } else {
+          var c = document.querySelector('input[name="' + q.id + '"]:checked');
+          choice = c ? c.value : null;
+        }
+      }
+      if (!choice && note.trim()) choice = 'other';
+      state[q.id] = { choice: choice, note: note };
+    });
+  }
+
+  function applyState(saved) {
+    Q.forEach(function (q) {
+      var s = saved && saved[q.id];
+      if (!s) return;
+      if (s.choice && s.choice !== 'other') {
+        (Array.isArray(s.choice) ? s.choice : [s.choice]).forEach(function (v) {
+          var input = document.getElementById(q.id + '-' + v);
+          if (input) input.checked = true;
+        });
+      }
+      if (typeof s.note === 'string') document.getElementById(q.id + '-note').value = s.note;
+    });
+    readForm();
+  }
+
+  function answerText() {
+    readForm();
+    var lines = ['【確認シートの回答（JantamaReviewer・17回目）】'];
+    Q.forEach(function (q) {
+      var s = state[q.id];
+      var c;
+      if (q.free) c = s.note.trim() ? '' : '（なし）';
+      else if (s.choice === 'other') c = 'その他';
+      else if (!s.choice) c = '未回答';
+      else if (Array.isArray(s.choice)) c = s.choice.map(function (v) { var o = q.opts.filter(function (x) { return x.v === v; })[0]; return o ? o.t : v; }).join('・');
+      else { var o = q.opts.filter(function (x) { return x.v === s.choice; })[0]; c = o ? o.t : s.choice; }
+      lines.push(q.no + ' ' + q.title + '：' + c);
+      if (s.note.trim()) lines.push('　補足：' + s.note.trim().replace(/\n/g, ' / '));
+    });
+    return lines.join('\n');
+  }
+
+  function schedule() {
+    dirty = true;
+    if (!docRef) return;
+    if (pending) clearTimeout(pending);
+    setStatus('保存中…');
+    pending = setTimeout(flush, 700);
+  }
+
+  function flush() {
+    pending = null;
+    if (!docRef || !dirty) return;
+    dirty = false;
+    readForm();
+    var body = JSON.parse(JSON.stringify(state));
+    body.updatedAt = new Date().toISOString();
+    writing = writing.then(function () {
+      return docRef.set(body).then(function () {
+        var t = new Date();
+        setStatus('保存しました ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'));
+      }, function (e) {
+        if (e && e.code === 'unavailable') {
+          dirty = true;
+          setTimeout(flush, 1500 + Math.random() * 1000);
+          return;
+        }
+        setStatus('保存できません。「回答をコピー」を使ってください');
+      });
+    });
+  }
+
+  renderQuestions();
+  var questionsEl = document.getElementById('questions');
+  questionsEl.addEventListener('input', schedule);
+  questionsEl.addEventListener('change', schedule);
+
+  var api = window.claude && typeof window.claude.use === 'function' ? window.claude.use('db') : Promise.resolve(null);
+  Promise.resolve(api).then(function (db) {
+    if (!db) { setStatus('保存できません。「回答をコピー」を使ってください'); return; }
+    docRef = db.doc('answers/' + ROUND);
+    return docRef.get().then(function (snap) {
+      if (snap.exists) { applyState(snap.data()); setStatus('前回の回答を読み込みました'); }
+      else setStatus('選ぶと自動で保存します');
+      if (dirty) schedule();
+    });
+  }).catch(function () {
+    setStatus('保存できません。「回答をコピー」を使ってください');
+  });
+
+  var copyBtn = document.getElementById('copyBtn');
+  var copyMsg = document.getElementById('copyMsg');
+  var fallback = document.getElementById('copyFallback');
+  copyBtn.addEventListener('click', function () {
+    var text = answerText();
+    function showFallback() {
+      fallback.value = text;
+      fallback.classList.add('show');
+      fallback.focus();
+      fallback.select();
+      copyMsg.textContent = 'コピーできなかったので、下の文章を選択しました';
+    }
+    try {
+      navigator.clipboard.writeText(text).then(function () { copyMsg.textContent = 'コピーしました'; }, showFallback);
+    } catch (e) { showFallback(); }
+  });
+})();
+</script>
