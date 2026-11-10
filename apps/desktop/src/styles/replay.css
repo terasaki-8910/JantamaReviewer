@@ -377,6 +377,24 @@
   }
 }
 
+/*
+ * とても狭い: 前の判断・次の判断も、アイコンだけにする（進める・戻るの 7 つが 1 行に収まり、次の局のボタンだけが次の行に残らないように）。
+ * 名前は aria-label と title に残る
+ */
+@container pbar (width < 560px) {
+  .pb-steps .btn .lbl.keep {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+
 /* ---- 位置の帯 ---- */
 .tl {
   --pin: 24px;
