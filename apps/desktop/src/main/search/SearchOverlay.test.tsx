@@ -39,14 +39,16 @@ function studyValue(fixture: SearchFixture, options: Options): StudyValue {
     studyDay: '2026-10-09',
     threshold: 0.05,
     dailyCount: 5,
+    closeCallRatio: 0.25,
     highlightDora: false,
     resolvedIds: new Set(),
     doubtOnly: false,
     answers: options.answers ?? [],
     model: {
       problems: fixture.problems,
-      today: { items: [], answered: 0, unanswered: 0, resolvedOnly: 0, rest: [], undecidedMarks: 0, sessionCount: 0 },
+      today: { items: [], answered: 0, unanswered: 0, resolvedOnly: 0, rest: [], undecidedMarks: 0, sessionCount: 0, moreCount: 0 },
       due: [],
+      ahead: [],
       nextDue: null,
     },
     todayUnanswered: 0,
@@ -58,6 +60,8 @@ function studyValue(fixture: SearchFixture, options: Options): StudyValue {
     setResolved: () => Promise.resolve(),
     recordAnswer: () => Promise.reject(new Error('使わない')),
     updateNotes: () => Promise.reject(new Error('使わない')),
+    appendMore: () => Promise.resolve(null),
+    closeCalls: { items: [], answered: 0, unanswered: 0, remaining: 0, moreCount: 0, start: () => undefined, showMore: () => undefined },
     retryQueue: [],
     addRetry: () => undefined,
     settleRetry: () => undefined,
@@ -190,9 +194,10 @@ describe('U-22: 開いた状態', () => {
     expect(g1.querySelector('.grade')).toHaveAttribute('data-grade', 'S');
     // メモが無い半荘は、要約。昨日の行には（昨日）
     const g3 = rows[2] as HTMLElement;
-    expect(optionText(g3)).toBe('半荘 21:40 S 91.9 10月8日（昨日） · 玉の間・南 16局 · 南4局2本場で終了 問題 15 · 未解答 15');
+    const own = (id: string) => fixture.problems.filter((p) => p.sessionId === id).length;
+    expect(optionText(g3)).toBe(`半荘 21:40 S 91.9 10月8日（昨日） · 玉の間・南 16局 · 南4局2本場で終了 問題 ${own('g3')} · 未解答 ${own('g3')}`);
     // 日付が今日・昨日でない行は、（）が付かない
-    expect(optionText(rows[4] as HTMLElement)).toBe('半荘 22:10 S 90.2 10月7日 · 玉の間・南 13局 · 南4局で終了 迷い2 問題 18 · 未解答 18');
+    expect(optionText(rows[4] as HTMLElement)).toBe(`半荘 22:10 S 90.2 10月7日 · 玉の間・南 13局 · 南4局で終了 迷い2 問題 ${own('g5')} · 未解答 ${own('g5')}`);
   });
 
   it('取り込み前の半荘の行: 段階の代わりに「取り込み前」と、迷いの数（問題は出さない）', () => {
@@ -206,9 +211,11 @@ describe('U-22: 開いた状態', () => {
     });
   });
 
-  it('問題の行: 局と巡目・種類・向聴数・どの半荘か・解答の状態。迷いの問題には迷いの番号', () => {
+  it('問題の行: 局と巡目・種類・向聴数・どの半荘か・解答の状態。迷いの問題には迷いの番号', async () => {
     setup();
-    const problemRows = options().slice(GAME_LIMIT);
+    // 確率の低い順で畳むと、先頭の 6 問は悪手と僅差だけになることがある。迷いの問題も見るために、すべて表示する
+    await userEvent.setup().click(within(dialog()).getByRole('button', { name: /^すべて表示/ }));
+    const problemRows = options().filter((row) => /^問題 /.test(optionText(row)));
     // 新しい順の先頭は、いちばん新しい半荘（g1）の問題。確率の低い順
     const first = problemRows[0] as HTMLElement;
     expect(optionText(first)).toMatch(

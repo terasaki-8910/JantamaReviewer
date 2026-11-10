@@ -1,0 +1,11 @@
+/*
+  study-flow.css: 続けて解く・試しのモード（F25、U-62、U-63）。新しい色・部品は足さない。
+  今日の出題の一覧の下に置く、小さな補助のボタンの行だけ（一覧 .qlist・行 .qrow・進み具合 .q-prog は quiz.css のものをそのまま使う）。
+*/
+.q-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s4);
+}

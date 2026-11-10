@@ -563,6 +563,27 @@ mod tests {
     }
 
     #[test]
+    fn e64_the_close_call_ratio_is_validated_saved_and_kept_after_a_restart() {
+        let mut f = fixture();
+        assert_eq!(f.core.settings().close_call_ratio, 0.25);
+        let mut next = f.core.settings().clone();
+        next.close_call_ratio = 0.5;
+        f.core.apply_settings(next).unwrap();
+        let reloaded = Core::load(f.config_dir(), FakeCapturer::ok(&[1]), CountingSound::new());
+        assert_eq!(reloaded.settings().close_call_ratio, 0.5);
+        // 使えない割合は、何も変えずにエラー
+        for bad in [0.3, 0.0, 1.0] {
+            let mut rejected = f.core.settings().clone();
+            rejected.close_call_ratio = bad;
+            rejected.sound = false;
+            let error = f.core.apply_settings(rejected).unwrap_err();
+            assert!(error.contains("僅差の局面"), "{error}");
+            assert_eq!(f.core.settings().close_call_ratio, 0.5);
+            assert!(f.core.settings().sound);
+        }
+    }
+
+    #[test]
     fn u21_replay_settings_are_validated_saved_and_kept_after_a_restart() {
         let mut f = fixture();
         let mut next = f.core.settings().clone();

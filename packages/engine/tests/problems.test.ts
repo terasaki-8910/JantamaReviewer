@@ -4,12 +4,15 @@ import { listDisagreements } from '../src/disagreement';
 import { isFineMiss } from '../src/fine-miss';
 import { type ImportedGame, importReportText } from '../src/import';
 import {
+  type Problem,
   type ProblemSource,
   buildDailySet,
   findDecisionByKey,
   keyOfDecision,
   listProblems,
+  problemGroup,
   problemId,
+  problemTier,
   restOfProblems,
 } from '../src/problems';
 import { FX4_ID, loadReportText } from './helpers/fixtures';
@@ -34,18 +37,29 @@ const source = (sessionId: string, startedMs: number, game: ImportedGame, markKe
   markKeys,
 });
 
+/** 僅差の段（E-64）を除いた問題（E-24・E-49 の昔の数え方のまま確かめるため）。 */
+const withoutClose = (problems: readonly Problem[]): Problem[] => problems.filter((problem) => problem.kind !== 'close');
+
 describe('E-24・E-49 今日の出題: 細かいミス、ほかの迷い、悪手の順に、1日に出す数まで', () => {
-  it('E-24 FX-4 だけを取り込んだ状態では、今日の 5 問は迷い 1〜5 の局面になる（迷い 6 は残り）', () => {
+  it('E-24・E-65 FX-4 だけを取り込んだ状態では、今日の 5 問は迷いの局面になる（細かいミスの迷い 2 は必ず入る。迷い 6 のどれかが残り）', () => {
     const problems = listProblems([source('s4', 1000, fx4, FX4_MARKS)]);
-    const daily = buildDailySet(problems, new Set(), 5);
-    expect(daily.map((p) => p.key)).toEqual(['k1h0e12', 'k0h0e4', 'k1h1e7', 'k1h1e10', 'k2h1e6']);
+    const daily = buildDailySet(problems, new Set(), 5, new Set(), '2026-11-09');
+    // FX-4 の迷いは 4 つの局（東1局・東2局・東2局1本場・東3局1本場）にあるので、1 局 1 問では 4 問。5 問目は 2 問目を入れる（迷いが先）
+    expect(daily).toHaveLength(5);
     expect(daily.every((p) => p.kind === 'mark')).toBe(true);
-    expect(daily.map((p) => p.markNumber)).toEqual([2, 1, 3, 4, 5]);
+    expect(daily.map((p) => p.key)).toContain('k1h0e12');
+    expect(daily.map((p) => p.key)).toContain('k0h0e4');
+    // 局ごとの数: 4 局に 1 問ずつ + どれか 1 局に 2 問目
+    const perGroup = new Map<string, number>();
+    for (const p of daily) perGroup.set(problemGroup(p), (perGroup.get(problemGroup(p)) ?? 0) + 1);
+    expect(perGroup.size).toBe(4);
+    expect([...perGroup.values()].sort()).toEqual([1, 1, 1, 2]);
     const rest = restOfProblems(problems, new Set(), daily);
-    // 迷い 6 が先に来て、そのあとに悪手（迷い 2 は迷いの問題として数えるので、不一致は 5 − 1 = 4 問）
-    expect(rest[0]?.key).toBe('k2h1e14');
-    expect(rest.slice(1).every((p) => p.kind === 'disagreement')).toBe(true);
-    expect(rest).toHaveLength(1 + 4);
+    // 残りは、問題の一覧の並び（迷い → 悪手 → 僅差）のまま
+    const order = ['mark', 'disagreement', 'close'];
+    expect(rest.map((p) => order.indexOf(p.kind))).toEqual([...rest.map((p) => order.indexOf(p.kind))].sort((a, b) => a - b));
+    expect(rest.filter((p) => p.kind === 'mark')).toHaveLength(1);
+    expect(rest).toHaveLength(problems.length - 5);
   });
 
   it('E-24 迷いと悪手の両方に当たる判断は、1 問（迷いの問題）として数える', () => {
@@ -54,7 +68,7 @@ describe('E-24・E-49 今日の出題: 細かいミス、ほかの迷い、悪�
     expect(listDisagreements(fx4.decisions).total).toBe(5);
     expect(problems.filter((p) => p.key === 'k1h0e12')).toHaveLength(1);
     expect(problems.find((p) => p.key === 'k1h0e12')?.kind).toBe('mark');
-    expect(problems).toHaveLength(6 + 4);
+    expect(withoutClose(problems)).toHaveLength(6 + 4);
     expect(new Set(problems.map(problemId)).size).toBe(problems.length);
   });
 
@@ -85,11 +99,13 @@ describe('E-24・E-49 今日の出題: 細かいミス、ほかの迷い、悪�
         if (previous.startedMs === current.startedMs) expect((previous.markNumber ?? 0) < (current.markNumber ?? 0)).toBe(true);
       }
     }
-    // 迷いの問題がすべて先で、悪手が後ろ
+    // 迷いの問題がすべて先で、悪手が後ろ、僅差が最後
     const firstDisagreement = problems.findIndex((p) => p.kind === 'disagreement');
     expect(problems.slice(0, firstDisagreement).every((p) => p.kind === 'mark')).toBe(true);
-    expect(problems.slice(firstDisagreement).every((p) => p.kind === 'disagreement')).toBe(true);
-    const disagreements = problems.slice(firstDisagreement);
+    const firstClose = problems.findIndex((p) => p.kind === 'close');
+    expect(problems.slice(firstDisagreement, firstClose).every((p) => p.kind === 'disagreement')).toBe(true);
+    expect(problems.slice(firstClose).every((p) => p.kind === 'close')).toBe(true);
+    const disagreements = problems.slice(firstDisagreement, firstClose);
     for (let i = 1; i < disagreements.length; i++) {
       const a = disagreements[i - 1];
       const b = disagreements[i];
@@ -104,7 +120,7 @@ describe('E-24・E-49 今日の出題: 細かいミス、ほかの迷い、悪�
   });
 
   it('E-24 迷いの無い半荘では、悪手が確率の低い順に並び、先頭は 東4局13巡目 の打3m（E-4）', () => {
-    const problems = listProblems([source('f', 1000, f9da, [])]);
+    const problems = withoutClose(listProblems([source('f', 1000, f9da, [])]));
     expect(problems).toHaveLength(19);
     const first = problems[0];
     expect(first?.decision.kyokuLabel).toBe('東4局');
@@ -115,9 +131,11 @@ describe('E-24・E-49 今日の出題: 細かいミス、ほかの迷い、悪�
   it('E-24 答えた問題は入らない。1日に出す数（既定 5）まで入り、足りなければ、あるだけ', () => {
     const problems = listProblems([source('s4', 1000, fx4, FX4_MARKS)]);
     const answered = new Set(['k0h0e4', 'k1h0e12'].map((key) => problemId({ sessionId: 's4', key })));
-    expect(buildDailySet(problems, answered, 5).map((p) => p.key)).toEqual(['k1h1e7', 'k1h1e10', 'k2h1e6', 'k2h1e14', expect.any(String)]);
-    expect(buildDailySet(problems, new Set(), 3)).toHaveLength(3);
-    expect(buildDailySet(problems, new Set(), 100)).toHaveLength(problems.length);
+    const set = buildDailySet(problems, answered, 5, new Set(), '2026-11-09');
+    expect(set).toHaveLength(5);
+    expect(set.some((p) => answered.has(problemId(p)))).toBe(false);
+    expect(buildDailySet(problems, new Set(), 3, new Set(), '2026-11-09')).toHaveLength(3);
+    expect(buildDailySet(problems, new Set(), 100, new Set(), '2026-11-09')).toHaveLength(problems.length);
     expect(buildDailySet(problems, new Set(), 0)).toEqual([]);
     expect(buildDailySet([], new Set(), 5)).toEqual([]);
   });
@@ -153,18 +171,17 @@ describe('E-24・E-49 今日の出題: 細かいミス、ほかの迷い、悪�
       source('s4', 1000, fx4, FX4_MARKS),
       source('f9da', 2000, f9da, []),
     ]);
-    const rank = (problem: (typeof problems)[number]): number => (problem.kind === 'mark' ? (problem.fineMiss ? 0 : 1) : 2);
     expect(new Set(problems.map(problemId)).size).toBe(problems.length);
-    expect(problems.map(rank)).toEqual([...problems.map(rank)].sort((a, b) => a - b));
-    expect(new Set(problems.map((problem) => problem.kind))).toEqual(new Set(['mark', 'disagreement']));
-    expect(problems.filter((problem) => problem.sessionId === 's4')).toHaveLength(10);
-    expect(problems.filter((problem) => problem.sessionId === 'f9da')).toHaveLength(19);
+    expect(problems.map(problemTier)).toEqual([...problems.map(problemTier)].sort((a, b) => a - b));
+    expect(new Set(problems.map((problem) => problem.kind))).toEqual(new Set(['mark', 'disagreement', 'close']));
+    expect(withoutClose(problems).filter((problem) => problem.sessionId === 's4')).toHaveLength(10);
+    expect(withoutClose(problems).filter((problem) => problem.sessionId === 'f9da')).toHaveLength(19);
   });
 
   it('E-45 今日の出題と残りから、解決した問題を除く', () => {
     const problems = listProblems([source('s4', 1000, fx4, FX4_MARKS)]);
     const resolved = new Set([problemId(problems[0]!), problemId(problems[5]!)]);
-    expect(buildDailySet(problems, new Set(), 100, resolved)).not.toContain(problems[0]);
+    expect(buildDailySet(problems, new Set(), 100, resolved, '2026-11-09')).not.toContain(problems[0]);
     expect(restOfProblems(problems, new Set(), [], resolved)).not.toContain(problems[5]);
   });
 
@@ -173,19 +190,19 @@ describe('E-24・E-49 今日の出題: 細かいミス、ほかの迷い、悪�
     const without = listProblems([source('older', 1000, fx4, FX4_MARKS)]);
     expect(both.some((p) => p.sessionId === 'newer')).toBe(true);
     expect(without.some((p) => p.sessionId === 'newer')).toBe(false);
-    expect(buildDailySet(without, new Set(), 5).map((p) => p.sessionId)).toEqual(['older', 'older', 'older', 'older', 'older']);
+    expect(buildDailySet(without, new Set(), 5, new Set(), '2026-11-09').map((p) => p.sessionId)).toEqual(['older', 'older', 'older', 'older', 'older']);
   });
 
   it('E-24 その日の組が決まったあとに取り込んだ半荘の問題は、その日は「残り」に入る（組は変わらない）', () => {
     const before = listProblems([source('older', 1000, fx4, FX4_MARKS)]);
-    const daily = buildDailySet(before, new Set(), 5);
+    const daily = buildDailySet(before, new Set(), 5, new Set(), '2026-11-09');
     const after = listProblems([source('older', 1000, fx4, FX4_MARKS), source('newer', 2000, f9da, [keyOfDecision(f9da.decisions[0] as never)])]);
     // 組は保存してあるものを使うので、あとからの再計算では変えない。新しい半荘の問題は、組に入っていないので、残りに出る
     const rest = restOfProblems(after, new Set(), daily);
     expect(rest.some((p) => p.sessionId === 'newer')).toBe(true);
     expect(rest.every((p) => !daily.some((d) => problemId(d) === problemId(p)))).toBe(true);
-    // 細かいミスは、半荘の新しさより先に並ぶ
-    expect(buildDailySet(after, new Set(), 5)[0]?.sessionId).toBe('older');
+    // 細かいミスの段は、半荘の新しさより先に選ばれる（新しい半荘の迷いが別の段でも、古い半荘の細かいミスは必ず入る）
+    expect(buildDailySet(after, new Set(), 5, new Set(), '2026-11-09').map((p) => p.key)).toContain('k1h0e12');
   });
 
   it('E-24 判断の鍵から判断を引ける。鍵は、局の通し番号・本場・局の中の番号', () => {

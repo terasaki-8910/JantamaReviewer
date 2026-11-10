@@ -140,6 +140,8 @@ function scenario(overrides: Partial<Scenario> & { dora?: boolean; due?: boolean
     reports: { [FX4_ID]: REPORT_TEXTS.fx4, [FX1A_ID]: REPORT_TEXTS.fx1a },
     thumb: TINY_PNG,
     answers: dueKeys !== undefined ? dueAnswers(dueKeys, dueSession) : due ? dueAnswers() : [],
+    // 今日の組は保存済みにする（選び方はランダム（E-65）なので、n 行目の問題を決めておく。選び方の試験は study-flow と engine）
+    dailySets: { '2026-10-09': DAILY_KEYS.map((decision_key) => ({ session_id: FX4_ID, decision_key })) },
     ...rest,
   };
 }

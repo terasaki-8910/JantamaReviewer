@@ -14,7 +14,22 @@ import {
 
 describe('N-5: 画面の解決（メモリの中の状態だけで持つ）', () => {
   it('いま在る画面は、そのまま画面になる', () => {
-    expect(VIEW_KINDS).toEqual(['none', 'session', 'import', 'settings', 'today', 'quiz', 'review', 'retry', 'log', 'week', 'stats', 'replay']);
+    expect(VIEW_KINDS).toEqual([
+      'none',
+      'session',
+      'import',
+      'settings',
+      'today',
+      'quiz',
+      'review',
+      'reviewAhead',
+      'closeCalls',
+      'retry',
+      'log',
+      'week',
+      'stats',
+      'replay',
+    ]);
     const views: View[] = [
       { kind: 'none' },
       sessionView('20261009-161200'),
@@ -22,12 +37,15 @@ describe('N-5: 画面の解決（メモリの中の状態だけで持つ）', ()
       { kind: 'settings' },
       { kind: 'today' },
       { kind: 'review' },
+      { kind: 'reviewAhead' },
+      { kind: 'closeCalls' },
       { kind: 'retry' },
       { kind: 'log' },
       { kind: 'week' },
       { kind: 'stats' },
       quizView('20261009-161200', 'k2h1e14'),
       quizView('20261009-161200', 'k2h1e14', 'review'),
+      quizView('20261009-161200', 'k2h1e14', 'quiz', 'close'),
       replayView('20261009-161200'),
       replayView('20261009-161200', 'k2h1e14'),
     ];
@@ -103,6 +121,14 @@ describe('N-5: 画面の解決（メモリの中の状態だけで持つ）', ()
     expect(sameView(quizView('a', 'k1h0e1'), quizView('a', 'k1h0e2'))).toBe(false);
     expect(sameView(quizView('a', 'k1h0e1'), quizView('a', 'k1h0e1', 'review'))).toBe(false);
     expect(sameView(quizView('a', 'k1h0e1'), sessionView('a'))).toBe(false);
+    // 試しのモードの一覧から開いた出題は、ふつうの出題とは別の画面
+    expect(sameView(quizView('a', 'k1h0e1', 'quiz', 'close'), quizView('a', 'k1h0e1', 'quiz', 'close'))).toBe(true);
+    expect(sameView(quizView('a', 'k1h0e1', 'quiz', 'close'), quizView('a', 'k1h0e1'))).toBe(false);
+    expect(sameView({ kind: 'closeCalls' }, { kind: 'closeCalls' })).toBe(true);
+    expect(sameView({ kind: 'reviewAhead' }, { kind: 'review' })).toBe(false);
+    expect(sameView({ kind: 'reviewAhead' }, { kind: 'reviewAhead' })).toBe(true);
+    // 知らない値の from は、無いものとして読む
+    expect(resolveView({ kind: 'quiz', sessionId: 'a', key: 'k1h0e1', mode: 'quiz', from: 'elsewhere' })).toEqual(quizView('a', 'k1h0e1'));
     // 通して見る画面は、半荘の名前と開く判断の鍵まで同じとき
     expect(sameView(replayView('a'), replayView('a'))).toBe(true);
     expect(sameView(replayView('a', 'k1h0e1'), replayView('a', 'k1h0e1'))).toBe(true);

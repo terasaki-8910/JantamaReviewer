@@ -138,6 +138,19 @@ export class FakeStudyStore {
         if (!this.daily.has(date)) this.daily.set(date, items);
         return (this.daily.get(date) ?? []).map((item) => ({ ...item }));
       },
+      append_daily_set: (args) => {
+        const { date, items } = args as { date: string; items: StoredProblemRef[] };
+        const current = this.daily.get(date) ?? [];
+        const known = new Set(current.map((item) => `${item.session_id}/${item.decision_key}`));
+        const added = items.filter((item) => {
+          const id = `${item.session_id}/${item.decision_key}`;
+          if (known.has(id)) return false;
+          known.add(id);
+          return true;
+        });
+        this.daily.set(date, [...current, ...added]);
+        return (this.daily.get(date) ?? []).map((item) => ({ ...item }));
+      },
       list_weeks: () =>
         [...this.weeks.values()].sort((a, b) => (a.week < b.week ? -1 : 1)).map((w) => structuredClone(w)),
       set_week: (args) => {

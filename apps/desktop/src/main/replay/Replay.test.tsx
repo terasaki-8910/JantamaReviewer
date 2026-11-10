@@ -74,6 +74,11 @@ const USER_LINKS: Links = {
   marks: { '1': 'k0h0e4', '2': 'k1h0e12', '3': 'k1h1e7', '4': 'k1h1e10', '5': 'k2h1e6', '6': 'k2h1e14' },
 };
 
+/** その日の保存してある組: FX-4 の迷い 1〜5（細かいミスの迷い 2 が先頭）。組は作ったらその日のうちは入れ替えないので、並びを決めて渡す（E-24）。 */
+const SAVED_DAILY = {
+  '2026-10-09': ['k1h0e12', 'k0h0e4', 'k1h1e7', 'k1h1e10', 'k2h1e6'].map((decision_key) => ({ session_id: FX4_ID, decision_key })),
+};
+
 /** FX-4（読み取りの写しつき）と、f9da。 */
 function seeds(links?: Links) {
   const fx4 = {
@@ -122,7 +127,7 @@ function setup(options: SetupOptions = {}) {
   const sessions = new FakeSessionStore(
     options.unimported === true ? [seedSession(local(2026, 10, 9, 19, 9), { marks: 2 })] : seeds(options.links),
   );
-  const study = options.study ?? new FakeStudyStore();
+  const study = options.study ?? new FakeStudyStore([], SAVED_DAILY);
   const store = settingsStore({ ...baseSettings, ...options.settings });
   const mock = installTauriMock({ handlers: { ...sessions.handlers, ...study.handlers, ...store.handlers } });
   const user = userEvent.setup();
@@ -1333,7 +1338,8 @@ describe('E-26・R10-4 「AI の1位と違う判断も、飛び先に入れる�
     await loaded('5');
     await user.click(sideButton(/^今日の出題/));
     await screen.findByRole('heading', { level: 1, name: '今日の出題' });
-    expect(within(document.querySelector('details.qrest') as HTMLElement).getByText('残り23問')).toBeInTheDocument();
+    // 残りは、組の 5 問を除いた全部（悪手 23 問と僅差の局面の問題）。この設定で数は変わらない
+    expect(within(document.querySelector('details.qrest') as HTMLElement).getByText(/^残り(?:[3-9]\d|\d{3,})問$/)).toBeInTheDocument();
   });
 });
 

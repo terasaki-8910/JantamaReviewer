@@ -3,7 +3,9 @@
  *
  * - 半荘ごとの再生した結果（`GameStore`）・答えの記録（`study.sqlite`）・設定（1日に出す数・ドラ）を読む
  * - 今日（午前 4 時までは前の日）の組を、まだ無ければ作って保存する（作ったら、その日のうちは入れ替えない。E-24）。
- *   組は、すべての半荘の結果を読み終えてから作る（読み込み中に作ると、一部の半荘だけの組になる）
+ *   組は、すべての半荘の結果を読み終えてから作る（読み込み中に作ると、一部の半荘だけの組になる）。
+ *   組を全部答えたあとの「もう N 問」は、同じ選び方で選んだ問題を、保存した組の後ろに足す（`appendMore`。U-62）
+ * - 僅差の局面だけを解く（試しのモード。U-63）で出した問題は、メモリの中に、その日・その割合の間だけ持つ（`closeCalls`）
  * - サイドバーの数（今日のまだ答えていない数・解き直しの期限の数）と、各ページが使う `StudyModel` を作る
  * - 答えの記録・答え合わせのあとに直す欄の保存。保存したら、画面のデータも更新する
  * - 解決した局面（F16）: 消していない半荘の `resolved.json` から、問題の識別（`problemId`）の集まりを作り、今日の出題・残り・解き直しに渡す。
@@ -11,8 +13,11 @@
  */
 import {
   STUDY_DAY_START_HOUR,
+  chooseMoreProblems,
+  DEFAULT_CLOSE_CALL_RATIO,
   DEFAULT_DISAGREEMENT_THRESHOLD,
   findDecisionByKey,
+  normalizeCloseCallRatio,
   problemId,
   studyDate,
   type Decision,
@@ -35,7 +40,17 @@ import type { AnswerMode, AnswerNotes, AnswerRow, NewAnswer, SessionRecord, Sett
 import { useUndo } from '../undo/UndoProvider';
 import { GameStore, type GameState } from './gameStore';
 import { resolveCommand } from './resolveEdits';
-import { buildStudyModel, collectProblems, plannedSet, type StudyModel } from './studyModel';
+import {
+  answeredIds,
+  buildStudyModel,
+  collectProblems,
+  nextCloseCalls,
+  plannedSet,
+  quizAnswerMap,
+  toStoredRef,
+  type StudyModel,
+  type TodayItem,
+} from './studyModel';
 
 /** 次に「今日」が替わる（午前 4 時になる）までの、ミリ秒。 */
 export function msUntilNextStudyDay(now: Date): number {
@@ -91,6 +106,23 @@ export interface RetryEntry {
   mode: AnswerMode;
 }
 
+/** 試しのモード「僅差の局面だけを解く」（U-63）の、これまでに出した問題と、続きの出し方。 */
+export interface CloseCallsValue {
+  /** これまでに出した問題（出した順。答えた・解決したものも残る）。 */
+  items: TodayItem[];
+  answered: number;
+  /** 出した問題のうち、まだ答えていない問題の数（解決したものは数えない）。 */
+  unanswered: number;
+  /** まだ出していない候補の数（答えていない・解決していない問題）。 */
+  remaining: number;
+  /** 「もう N 問」の N（1 日に出す数と、まだ出していない候補の数の小さいほう。0 ならボタンを出さない）。 */
+  moreCount: number;
+  /** 最初の 1 日に出す数を出す（その日・その割合で、もう出していれば何もしない）。 */
+  start: () => void;
+  /** 続きの N 問を出す。 */
+  showMore: () => void;
+}
+
 export interface StudyValue {
   /** 設定・答え・すべての半荘の結果を読み終えた（数と組を出してよい）。 */
   ready: boolean;
@@ -101,6 +133,8 @@ export interface StudyValue {
   /** 悪手の基準と正解の下限（5% 固定）。 */
   threshold: number;
   dailyCount: number;
+  /** 設定の「僅差の局面」の割合（0.25 か 0.5。F25）。 */
+  closeCallRatio: number;
   /** 設定の「ドラを目立たせる」。 */
   highlightDora: boolean;
   /** 解決した問題の識別（`problemId`。消した半荘は入れない。F16）。 */
@@ -132,6 +166,13 @@ export interface StudyValue {
    * 保存のコマンドは、状態の変化も知らせるので、一覧はそれでも読み直される。これは、保存が済んだ直後に、確かに反映するため。
    */
   reloadSessions: () => Promise<void>;
+  /**
+   * 「もう N 問」（U-62）: 今日の組の後ろに、同じ選び方の問題を足して保存する。足せたら null、失敗したら理由の文を返す。
+   * 組を全部答えていない・足せる問題が無いときは何もしない（null）。
+   */
+  appendMore: () => Promise<string | null>;
+  /** 試しのモード「僅差の局面だけを解く」（U-63）。 */
+  closeCalls: CloseCallsValue;
   /** 今日のもう一度解く問題（前から順に出す）。解決した問題・消した半荘の問題は入らない。アプリを閉じる・日が替わると消える。 */
   retryQueue: readonly RetryEntry[];
   /** 不正解だった問題を、もう一度の後ろに足す（もう入っていれば、何もしない）。 */
@@ -142,10 +183,13 @@ export interface StudyValue {
 
 const EMPTY_MODEL: StudyModel = {
   problems: [],
-  today: { items: [], answered: 0, unanswered: 0, resolvedOnly: 0, rest: [], undecidedMarks: 0, sessionCount: 0 },
+  today: { items: [], answered: 0, unanswered: 0, resolvedOnly: 0, rest: [], undecidedMarks: 0, sessionCount: 0, moreCount: 0 },
   due: [],
+  ahead: [],
   nextDue: null,
 };
+
+const NO_ITEMS: TodayItem[] = [];
 
 const StudyContext = createContext<StudyValue | null>(null);
 
@@ -170,6 +214,13 @@ export function useStudy(): StudyValue {
   const value = useContext(StudyContext);
   if (value === null) throw new Error('StudyProvider の中で使ってください');
   return value;
+}
+
+/**
+ * 設定の「僅差の局面」の割合（F25）。答え合わせの一言「2位は1位の 0.42 倍」が使う。`StudyProvider` の外では既定の 1/4。
+ */
+export function useCloseCallRatio(): number {
+  return useContext(StudyContext)?.closeCallRatio ?? DEFAULT_CLOSE_CALL_RATIO;
 }
 
 /**
@@ -221,6 +272,7 @@ export function useStudyData(sessions: readonly SessionRecord[] | null, reloadSe
 
   const threshold = DEFAULT_DISAGREEMENT_THRESHOLD;
   const dailyCount = settings?.daily_count ?? 5;
+  const closeCallRatio = normalizeCloseCallRatio(settings?.close_call_ratio);
 
   const settled =
     sessions !== null &&
@@ -230,15 +282,15 @@ export function useStudyData(sessions: readonly SessionRecord[] | null, reloadSe
   const sessionList = useMemo(() => sessions ?? NO_SESSIONS, [sessions]);
   const resolvedIds = useMemo(() => resolvedIdsOf(sessionList), [sessionList]);
   const collected = useMemo(
-    () => (ready ? collectProblems(sessionList, games) : null),
-    [ready, sessionList, games],
+    () => (ready ? collectProblems(sessionList, games, closeCallRatio) : null),
+    [ready, sessionList, games, closeCallRatio],
   );
 
   // 今日の組を、まだ無ければ作って保存する（作ったら入れ替えない。保存先の側でも、その日の組があれば入れ替えない）
   const needsSet = ready && (daily === null || daily.date !== studyDay || daily.items === null);
   const planned = useMemo(
-    () => (needsSet && collected !== null ? plannedSet(collected.problems, answers ?? [], dailyCount, resolvedIds) : []),
-    [needsSet, collected, answers, dailyCount, resolvedIds],
+    () => (needsSet && collected !== null ? plannedSet(collected.problems, answers ?? [], dailyCount, resolvedIds, studyDay) : []),
+    [needsSet, collected, answers, dailyCount, resolvedIds, studyDay],
   );
   useEffect(() => {
     if (!needsSet) return undefined;
@@ -277,10 +329,79 @@ export function useStudyData(sessions: readonly SessionRecord[] | null, reloadSe
         daily: daily !== null && daily.date === studyDay ? daily.items : null,
         today: studyDay,
         resolved: resolvedIds,
+        dailyCount,
+        closeCallRatio,
       },
       collected,
     );
-  }, [ready, collected, sessionList, games, answers, threshold, daily, studyDay, resolvedIds]);
+  }, [ready, collected, sessionList, games, answers, threshold, daily, studyDay, resolvedIds, dailyCount, closeCallRatio]);
+
+  // 「もう N 問」: 今日の組を全部答えたあと、同じ選び方で選んだ問題を、保存した組の後ろに足す（U-62）
+  const appending = useRef(false);
+  const appendMore = useCallback(async (): Promise<string | null> => {
+    const { items, rest, moreCount } = model.today;
+    const stored = daily !== null && daily.date === studyDay ? daily.items : null;
+    if (appending.current || stored === null || moreCount === 0) return null;
+    const last = items[items.length - 1]?.problem ?? null;
+    const chosen = chooseMoreProblems(rest, moreCount, studyDay, stored.length, last);
+    if (chosen.length === 0) return null;
+    appending.current = true;
+    try {
+      const saved = await api.appendDailySet(studyDay, chosen.map(toStoredRef));
+      setDaily({ date: studyDay, items: saved });
+      return null;
+    } catch (failure) {
+      return errorMessage(failure);
+    } finally {
+      appending.current = false;
+    }
+  }, [model, daily, studyDay]);
+
+  // 試しのモード: 出した問題の鍵を、その日・その割合の間だけ、メモリに持つ（変えたら、最初から）
+  const [closeShown, setCloseShown] = useState<{ key: string; refs: StoredProblemRef[] } | null>(null);
+  const closeKey = `${studyDay}|${closeCallRatio}`;
+  const shownRefs = closeShown !== null && closeShown.key === closeKey ? closeShown.refs : null;
+  const closeCalls = useMemo<CloseCallsValue>(() => {
+    const candidates = collected?.closeCalls ?? [];
+    const answered = answeredIds(answers ?? []);
+    const byId = new Map(candidates.map((problem) => [problemId(problem), problem] as const));
+    const quiz = quizAnswerMap(answers ?? []);
+    const refs = shownRefs ?? [];
+    const items: TodayItem[] = ready
+      ? refs.flatMap((ref) => {
+          const id = problemId({ sessionId: ref.session_id, key: ref.decision_key });
+          const problem = byId.get(id);
+          return problem === undefined ? [] : [{ problem, answer: quiz.get(id) ?? null, resolved: resolvedIds.has(id) }];
+        })
+      : NO_ITEMS;
+    const answeredCount = items.filter((item) => item.answer !== null).length;
+    const resolvedOnly = items.filter((item) => item.answer === null && item.resolved).length;
+    const shownIds = new Set(refs.map((ref) => problemId({ sessionId: ref.session_id, key: ref.decision_key })));
+    const remaining = candidates.filter(
+      (problem) => !answered.has(problemId(problem)) && !resolvedIds.has(problemId(problem)) && !shownIds.has(problemId(problem)),
+    ).length;
+    const pick = (): TodayItem['problem'][] => {
+      const last = items[items.length - 1]?.problem ?? null;
+      return nextCloseCalls(candidates, answered, resolvedIds, refs.map((ref) => ({ sessionId: ref.session_id, key: ref.decision_key })), dailyCount, studyDay, last);
+    };
+    return {
+      items,
+      answered: answeredCount,
+      unanswered: items.length - answeredCount - resolvedOnly,
+      remaining,
+      moreCount: Math.min(dailyCount, remaining),
+      start: () => {
+        if (!ready || (shownRefs !== null && shownRefs.length > 0)) return;
+        const first = pick();
+        if (first.length > 0) setCloseShown({ key: closeKey, refs: first.map(toStoredRef) });
+      },
+      showMore: () => {
+        if (!ready) return;
+        const more = pick();
+        if (more.length > 0) setCloseShown({ key: closeKey, refs: [...refs, ...more.map(toStoredRef)] });
+      },
+    };
+  }, [ready, collected, answers, resolvedIds, shownRefs, dailyCount, studyDay, closeKey]);
 
   const recordAnswer = useCallback(async (answer: NewAnswer): Promise<AnswerRow> => {
     const row = await api.recordAnswer(answer);
@@ -369,6 +490,7 @@ export function useStudyData(sessions: readonly SessionRecord[] | null, reloadSe
       studyDay,
       threshold,
       dailyCount,
+      closeCallRatio,
       highlightDora,
       resolvedIds,
       doubtOnly,
@@ -383,6 +505,8 @@ export function useStudyData(sessions: readonly SessionRecord[] | null, reloadSe
       updateNotes,
       setResolved,
       reloadSessions,
+      appendMore,
+      closeCalls,
       retryQueue,
       addRetry,
       settleRetry,
@@ -393,6 +517,7 @@ export function useStudyData(sessions: readonly SessionRecord[] | null, reloadSe
       studyDay,
       threshold,
       dailyCount,
+      closeCallRatio,
       highlightDora,
       resolvedIds,
       doubtOnly,
@@ -405,6 +530,8 @@ export function useStudyData(sessions: readonly SessionRecord[] | null, reloadSe
       updateNotes,
       setResolved,
       reloadSessions,
+      appendMore,
+      closeCalls,
       retryQueue,
       addRetry,
       settleRetry,

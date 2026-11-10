@@ -1,3 +1,4 @@
+import { CLOSE_CALL_RATIOS, normalizeCloseCallRatio } from '@jantama/engine';
 import { open } from '@tauri-apps/plugin-dialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -40,6 +41,17 @@ export function dailyCountChoices(current: number): number[] {
   const choices: number[] = [...DAILY_COUNT_CHOICES];
   if (!choices.includes(current)) choices.push(current);
   return choices.sort((a, b) => a - b);
+}
+
+/** 僅差の局面（F25）の割合の選択肢。押して選ぶ（手で打つ欄は無い）。値は settings.rs の CLOSE_CALL_RATIOS と同じ 2 つ。 */
+export const CLOSE_CALL_CHOICES: ReadonlyArray<{ value: (typeof CLOSE_CALL_RATIOS)[number]; label: string }> = [
+  { value: 0.25, label: '2位が1位の 1/4 以上' },
+  { value: 0.5, label: '2位が1位の半分以上' },
+];
+
+/** 保存してある僅差の局面の割合。無い・使えない値（古い設定・作りかけの設定）のときは、既定の 1/4。 */
+export function closeCallRatioChoice(value: unknown): number {
+  return normalizeCloseCallRatio(value);
 }
 
 const PROBE_IDLE = 'ボタンを押すと、ここに表示されます。迷いマークは記録しません';
@@ -435,6 +447,27 @@ export function SettingsPage({ onRecordsModal, onRecordsReplaced, recordsNotice 
             </div>
             <p className="quiet" id="daily-count-help">
               今日の出題に入れる問題の数です（既定は5）。
+            </p>
+          </fieldset>
+
+          <fieldset className="setting pills-set" aria-describedby="close-call-help">
+            <legend className="lbl">僅差の局面</legend>
+            <div className="pills">
+              {CLOSE_CALL_CHOICES.map((choice) => (
+                <label className="pill" key={choice.value}>
+                  <input
+                    type="radio"
+                    name="close-call-ratio"
+                    value={choice.value}
+                    checked={closeCallRatioChoice(settings.close_call_ratio) === choice.value}
+                    onChange={() => void update({ close_call_ratio: choice.value })}
+                  />
+                  <span>{choice.label}</span>
+                </label>
+              ))}
+            </div>
+            <p className="quiet" id="close-call-help">
+              7巡目以降の打牌で、2位の確率が1位の確率のこの割合以上の局面を、僅差の局面として出題と解き直しに入れます（既定は 1/4）。
             </p>
           </fieldset>
 

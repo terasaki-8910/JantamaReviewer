@@ -20,8 +20,9 @@ import { seedSession, type ReportKey } from './fake-sessions';
 
 const EMPTY_MODEL: StudyModel = {
   problems: [],
-  today: { items: [], answered: 0, unanswered: 0, resolvedOnly: 0, rest: [], undecidedMarks: 0, sessionCount: 0 },
+  today: { items: [], answered: 0, unanswered: 0, resolvedOnly: 0, rest: [], undecidedMarks: 0, sessionCount: 0, moreCount: 0 },
   due: [],
+  ahead: [],
   nextDue: null,
 };
 
@@ -50,6 +51,8 @@ export interface QuizOptions {
   resolved?: readonly string[];
   /** 細かいミスの問題として開く（見出しに札が出る。F17）。 */
   fineMiss?: boolean;
+  /** 設定の「僅差の局面」の割合（F25）。既定は 0.25。 */
+  closeCallRatio?: number;
   /** 設定の「解析のモデル」を開く関数（読みの案内の「設定を開く」。F23）。シェルの外では無い（既定は無し）。 */
   openModelSettings?: () => void;
 }
@@ -112,6 +115,7 @@ function HarnessInner({ decision, imported, probe, ...options }: HarnessProps) {
     studyDay: '2026-10-09',
     threshold: 0.05,
     dailyCount: 5,
+    closeCallRatio: options.closeCallRatio ?? 0.25,
     highlightDora: options.highlightDora ?? false,
     resolvedIds: new Set(resolvedKeys.map((key) => problemId({ sessionId, key }))),
     doubtOnly: options.doubtOnly ?? false,
@@ -123,6 +127,8 @@ function HarnessInner({ decision, imported, probe, ...options }: HarnessProps) {
     gameState: () => undefined,
     session: () => undefined,
     reloadSessions: async () => undefined,
+    appendMore: async () => null,
+    closeCalls: { items: [], answered: 0, unanswered: 0, remaining: 0, moreCount: 0, start: () => undefined, showMore: () => undefined },
     retryQueue: [],
     addRetry: () => undefined,
     settleRetry: () => undefined,

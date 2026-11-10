@@ -12,7 +12,7 @@ import {
 } from '../../tests/tauri-mock';
 import type { HelperStatus, InputStatus, PageKeyEvent, Settings } from '../api/types';
 import { formatClock } from './format';
-import { DAILY_COUNT_CHOICES, SettingsPage, dailyCountChoices, dailyCountOf } from './SettingsPage';
+import { CLOSE_CALL_CHOICES, DAILY_COUNT_CHOICES, SettingsPage, closeCallRatioChoice, dailyCountChoices, dailyCountOf } from './SettingsPage';
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn(),
@@ -311,6 +311,66 @@ describe('設定ページ: 出題の設定（D-3・U-19）', () => {
     expect(savedSettings(mock)[0]?.daily_count).toBe(15);
     await waitFor(() => expect(dailyChoices()).toEqual(['3', '5', '10', '15', '20']));
     expect(dailyCountChoices(50)).toEqual([3, 5, 10, 15, 20, 50]);
+  });
+
+  describe('僅差の局面の割合（E-64・U-63）', () => {
+    const closeGroup = () => screen.getByRole('group', { name: '僅差の局面' });
+    const closeLabels = () => within(closeGroup()).getAllByRole('radio').map((radio) => (radio as HTMLInputElement).labels?.[0]?.textContent);
+    const closeChecked = () => (within(closeGroup()).getAllByRole('radio') as HTMLInputElement[]).find((radio) => radio.checked)?.value;
+
+    it('1日に出す数の隣に、2 つの選択肢を押して選ぶ形で出す（手で打つ欄は無い）。既定は「2位が1位の 1/4 以上」', async () => {
+      await renderPage();
+      expect(closeLabels()).toEqual(['2位が1位の 1/4 以上', '2位が1位の半分以上']);
+      expect(CLOSE_CALL_CHOICES.map((choice) => choice.value)).toEqual([0.25, 0.5]);
+      expect(closeChecked()).toBe('0.25');
+      expect(within(closeGroup()).queryByRole('spinbutton')).toBeNull();
+      // 1日に出す数の次に並ぶ
+      const groups = screen.getAllByRole('group').map((group) => group.querySelector('legend')?.textContent);
+      expect(groups.indexOf('僅差の局面')).toBe(groups.indexOf('1日に出す数') + 1);
+      expect(closeGroup()).toHaveAccessibleDescription(
+        '7巡目以降の打牌で、2位の確率が1位の確率のこの割合以上の局面を、僅差の局面として出題と解き直しに入れます（既定は 1/4）。',
+      );
+    });
+
+    it('押すと、その場で保存する（ほかの設定は変えない）。選んでいる側をもう一度押しても、保存しない', async () => {
+      const user = userEvent.setup();
+      const mock = await renderPage();
+      await user.click(within(closeGroup()).getByRole('radio', { name: '2位が1位の半分以上' }));
+      await waitFor(() => expect(savedSettings(mock)).toHaveLength(1));
+      expect(savedSettings(mock)[0]).toMatchObject({ close_call_ratio: 0.5, daily_count: 5, highlight_dora: false });
+      expect(await screen.findByText('保存しました')).toBeInTheDocument();
+      expect(closeChecked()).toBe('0.5');
+      await user.click(within(closeGroup()).getByRole('radio', { name: '2位が1位の半分以上' }));
+      expect(savedSettings(mock)).toHaveLength(1);
+      await user.click(within(closeGroup()).getByRole('radio', { name: '2位が1位の 1/4 以上' }));
+      await waitFor(() => expect(savedSettings(mock)).toHaveLength(2));
+      expect(savedSettings(mock)[1]?.close_call_ratio).toBe(0.25);
+    });
+
+    it('キーボードでも選べる（矢印キーで隣へ動き、その場で保存する）', async () => {
+      const user = userEvent.setup();
+      const mock = await renderPage();
+      within(closeGroup()).getByRole('radio', { name: '2位が1位の 1/4 以上' }).focus();
+      await user.keyboard('{ArrowRight}');
+      await waitFor(() => expect(savedSettings(mock)).toHaveLength(1));
+      expect(savedSettings(mock)[0]?.close_call_ratio).toBe(0.5);
+      expect(within(closeGroup()).getByRole('radio', { name: '2位が1位の半分以上' })).toHaveFocus();
+    });
+
+    it('保存してある値が無い・使えない値（古い設定・作りかけの設定）のときは、既定の 1/4 を選んだ形で出す', async () => {
+      const { close_call_ratio: _omitted, ...partial } = baseSettings;
+      await renderPage({ settings: partial as Settings });
+      expect(closeChecked()).toBe('0.25');
+      expect([closeCallRatioChoice(undefined), closeCallRatioChoice('0.5'), closeCallRatioChoice(0.3), closeCallRatioChoice(0.5)]).toEqual([0.25, 0.25, 0.25, 0.5]);
+    });
+
+    it('別の窓の変更（settings-changed）も反映する', async () => {
+      const mock = await renderPage();
+      act(() => {
+        mock.emit('settings-changed', { ...baseSettings, close_call_ratio: 0.5 } satisfies Settings);
+      });
+      await waitFor(() => expect(closeChecked()).toBe('0.5'));
+    });
   });
 
   it('ドラを目立たせる: チェックで、その場で保存する（入れたあと、切ることもできる）', async () => {

@@ -22,6 +22,10 @@
  *   答えのボタンと AI の候補への当てはめ `answerOptions` / `choiceProbability`（打牌以外の答えは、雀魂と同じ並びのボタン）
  *   正解の決まり `isCorrectChoice`（打牌は1位か1位の半分以上〔E-59〕、鳴き・カン・和了は確率が最大のボタンだけ〔E-62〕、リーチはリーチかダマかが確率の大きいほうで、
  *   切る牌がその側の候補の1位の半分以上〔E-63。ダマの打牌の答え `dahai` かリーチの宣言 `riichi`。宣言牌の局面は `Decision.declaration`〕）
+ * - 僅差の局面（F25、E-64）: `isCloseCall`・`closeCallRatioOf`（2位が1位の何倍か）・`isPlayedTopCloseCall`（実戦が1位だったもの。出題の段になる）、
+ *   割合は `CLOSE_CALL_RATIOS`（1/4 と 1/2。既定 1/4）。出題の組の選び方（E-65）は `chooseProblems`（上の段から、同じ段の中はランダム、同じ局は組に1問まで、
+ *   並びは同じ局を隣り合わせない。乱数は日付から作る種 `pickSeed` / `createRng`）、足す問題は `chooseMoreProblems`、試しのモードの候補は `listCloseCallProblems`。
+ *   解き直しに出す問題の絞り込み（E-66）は `belongsInReview`、先に解く一覧は `aheadAnswers`、同じ局を隣り合わせない並べ替えは `spreadStable`
  * - 半荘を通して見る画面（F12）: 時間軸 `buildReplayTimeline`（局ごとの手の列。手のあとの盤面は `replayFrames` の盤面そのもの。
  *   自分の判断は、ちょうど 1 つの手に属する。局の結果 `kyokuEndOf`。行き先は `nextTurnStep` / `prevTurnStep` / `nextKyokuStep` /
  *   `prevKyokuStep` / `decisionSteps` と `nextStepIn` / `prevStepIn`）、場面 `listReplayScenes`（迷いと不一致。E-26 の
@@ -96,6 +100,7 @@ export const ENGINE_PACKAGE = '@jantama/engine' as const;
 export * from './actions';
 export * from './ai-metrics';
 export * from './center-text';
+export * from './close-call';
 export * from './danger';
 export * from './decision';
 export * from './decision-ref';
@@ -132,7 +137,9 @@ export * from './replay-timeline';
 export * from './report';
 export * from './report-types';
 export * from './result';
+export * from './review-list';
 export * from './scene-shanten';
+export * from './seeded-pick';
 export * from './session-match';
 export * from './shanten';
 export * from './srs';

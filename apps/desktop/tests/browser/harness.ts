@@ -249,8 +249,18 @@ export interface Scenario {
   answers?: unknown[];
   /** 保存してある週の成績と重点（`list_weeks` が返す。`set_week` で替わる。study.sqlite の weeks 表の偽物。U-30）。 */
   weeks?: unknown[];
-  /** 日付（YYYY-MM-DD）→ 保存してある今日の組（`get_daily_set`。`save_daily_set` は、その日の組が無いときだけ保存する）。 */
+  /** 日付（YYYY-MM-DD）→ 保存してある今日の組（`get_daily_set`。`save_daily_set` は、その日の組が無いときだけ保存する。`append_daily_set` は後ろに足す）。 */
   dailySets?: Record<string, unknown[]>;
+  /**
+   * true なら、答え・今日の組・週の記録を、画面を読み直しても残す（Rust 側の study.sqlite が残るのと同じ。このタブの sessionStorage に写す）。
+   * 無ければ、読み直すと、最初に渡した値に戻る。
+   */
+  persistStudy?: boolean;
+  /**
+   * true なら、`set_settings` で保存した設定を、次の `get_settings` で返し、`settings-changed` を知らせる（Rust 側と同じ。出題の側が設定の変更を受ける試験用）。
+   * 無ければ、保存しても、最初に渡した設定のまま。
+   */
+  settingsLive?: boolean;
   /** 記録の書き出し・読み込み（D-2）への答え。無ければ、ダイアログはやめた扱い。 */
   records?: RecordsScenario;
   /** 同期（F15）への答え。無ければ、同期は未設定。 */
@@ -311,10 +321,23 @@ export function tauriMockScript(scenario: Scenario): string {
   }
   // 答えの記録（study.sqlite）の偽物。Rust 側と同じ決まり: 答えには番号が付き、今日の組は、その日に 1 回だけ保存される
   var answers = JSON.parse(JSON.stringify(scenario.answers || []));
-  var nextAnswerId = answers.reduce(function (max, a) { return Math.max(max, a.id); }, 0) + 1;
   var dailySets = JSON.parse(JSON.stringify(scenario.dailySets || {}));
   // 週の成績と重点（weeks 表）の偽物。Rust 側と同じ決まり: 重点は空の行を除く。成績も重点も空なら、記録ごと消して null
   var weeks = JSON.parse(JSON.stringify(scenario.weeks || []));
+  // 画面を読み直しても残す（persistStudy のとき）。study.sqlite は、アプリを開き直しても残るため。写しは、このタブの sessionStorage
+  var studyKey = '__jrStudy:' + scenario.label;
+  function saveStudy() {
+    if (!scenario.persistStudy) return;
+    try { sessionStorage.setItem(studyKey, JSON.stringify({ answers: answers, dailySets: dailySets, weeks: weeks })); } catch (e) { /* 残せなくても、試験は続ける */ }
+  }
+  if (scenario.persistStudy) {
+    try {
+      var kept = JSON.parse(sessionStorage.getItem(studyKey) || 'null');
+      if (kept) { answers = kept.answers; dailySets = kept.dailySets; weeks = kept.weeks; }
+    } catch (e) { /* 読めなければ、最初の値のまま */ }
+  }
+  var nextAnswerId = answers.reduce(function (max, a) { return Math.max(max, a.id); }, 0) + 1;
+  var currentSettings = scenario.settings;
   window.__jrCalls = [];
   function sortedSessions() {
     return sessions.slice().sort(function (a, b) {
@@ -400,6 +423,7 @@ export function tauriMockScript(scenario: Scenario): string {
       case 'record_answer': {
         var made = Object.assign({ causes: [], principle: '', maka_move: null }, args.answer, { id: nextAnswerId++ });
         answers.push(made);
+        saveStudy();
         return JSON.parse(JSON.stringify(made));
       }
       case 'update_answer_notes': {
@@ -408,12 +432,29 @@ export function tauriMockScript(scenario: Scenario): string {
         target.causes = args.notes.causes;
         target.principle = args.notes.principle;
         target.maka_move = args.notes.maka_move;
+        saveStudy();
         return JSON.parse(JSON.stringify(target));
       }
       case 'get_daily_set': return dailySets[args.date] === undefined ? null : JSON.parse(JSON.stringify(dailySets[args.date]));
       case 'save_daily_set':
         if (dailySets[args.date] === undefined) dailySets[args.date] = args.items;
+        saveStudy();
         return JSON.parse(JSON.stringify(dailySets[args.date]));
+      case 'append_daily_set': {
+        // その日の組の後ろに足す（すでにある問題は足さない）。study.sqlite の daily_sets の偽物。この文字列（テンプレート）の中なので、古い書き方で書く
+        var current = dailySets[args.date] || [];
+        var known = {};
+        current.forEach(function (item) { known[item.session_id + '/' + item.decision_key] = true; });
+        var added = args.items.filter(function (item) {
+          var id = item.session_id + '/' + item.decision_key;
+          if (known[id]) return false;
+          known[id] = true;
+          return true;
+        });
+        dailySets[args.date] = current.concat(added);
+        saveStudy();
+        return JSON.parse(JSON.stringify(dailySets[args.date]));
+      }
       case 'list_weeks':
         return JSON.parse(JSON.stringify(weeks.slice().sort(function (a, b) { return a.week < b.week ? -1 : 1; })));
       case 'set_week': {
@@ -421,8 +462,9 @@ export function tauriMockScript(scenario: Scenario): string {
         // 改行の文字は、この文字列（テンプレート）の中では書けないので、文字コードで作る。trim が、行末の CR を取る
         rec.focus = String(rec.focus || '').split(String.fromCharCode(10)).map(function (l) { return l.trim(); }).filter(function (l) { return l !== ''; }).join(String.fromCharCode(10));
         weeks = weeks.filter(function (w) { return w.week !== rec.week; });
-        if (Object.keys(rec.stats || {}).length === 0 && rec.focus === '') return null;
+        if (Object.keys(rec.stats || {}).length === 0 && rec.focus === '') { saveStudy(); return null; }
         weeks.push(rec);
+        saveStudy();
         return JSON.parse(JSON.stringify(rec));
       }
       case 'count_solved':
@@ -491,8 +533,16 @@ export function tauriMockScript(scenario: Scenario): string {
         });
       case 'save_report': return args.sessionId === null ? '20261010-120000' : args.sessionId;
       case 'get_state': case 'add_mark': case 'add_rating': case 'undo': case 'new_session': return scenario.state;
-      case 'get_settings': return scenario.settings;
-      case 'set_settings': return args.settings;
+      case 'get_settings': return currentSettings;
+      case 'set_settings': {
+        if (scenario.settingsLive) {
+          // Rust 側と同じ: 保存した設定を以後の get_settings で返し、ほかの部品に settings-changed を知らせる
+          currentSettings = JSON.parse(JSON.stringify(args.settings));
+          var changed = JSON.parse(JSON.stringify(args.settings));
+          setTimeout(function () { window.__jrEmit('settings-changed', changed); }, 0);
+        }
+        return args.settings;
+      }
       case 'set_orientation': return Object.assign({}, scenario.settings, { orientation: args.orientation });
       case 'get_input_status': return scenario.inputStatus === undefined ? null : scenario.inputStatus;
       case 'get_platform_info': return scenario.platform === undefined ? null : scenario.platform;

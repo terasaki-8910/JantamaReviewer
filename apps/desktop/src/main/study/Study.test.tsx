@@ -47,6 +47,14 @@ function seeds(only: 'both' | 'fx4' = 'both') {
   return only === 'fx4' ? [fx4] : [fx4, seedSession(local(2026, 10, 9, 17, 12), { id: FX1A_ID, report: 'fx1a' })];
 }
 
+/**
+ * その日の保存してある組: FX-4 の迷い 1〜5（細かいミスの迷い 2 が先頭）。組は、作ったらその日のうちは入れ替えない（E-24）ので、
+ * 画面の試験は、並びを決めた組を保存してあるものとして渡す（組の選び方そのものは、エンジンの試験 E-65 と下の「組を新しく作る」の試験）。
+ */
+const SAVED_DAILY = {
+  '2026-10-09': ['k1h0e12', 'k0h0e4', 'k1h1e7', 'k1h1e10', 'k2h1e6'].map((decision_key) => ({ session_id: FX4_ID, decision_key })),
+};
+
 interface SetupOptions {
   study?: FakeStudyStore;
   settings?: Partial<Settings>;
@@ -56,7 +64,7 @@ interface SetupOptions {
 
 function setup(options: SetupOptions = {}) {
   const sessions = new FakeSessionStore(seeds(options.only));
-  const study = options.study ?? new FakeStudyStore();
+  const study = options.study ?? new FakeStudyStore([], SAVED_DAILY);
   const mock = installTauriMock({
     settings: { ...baseSettings, ...options.settings },
     handlers: { ...sessions.handlers, ...study.handlers },
@@ -194,12 +202,22 @@ describe('U-15 サイドバーの今日の出題・解き直し', () => {
     expect(sideButton(/^週の集計/).querySelector('.count')).toBeNull();
   });
 
-  it('今日の組は、読み込みが終わったとき、その日のうちに 1 回だけ保存する（開き直しても同じ）', async () => {
-    const { study } = setup();
+  it('今日の組は、読み込みが終わったとき、その日のうちに 1 回だけ保存する（開き直しても同じ）。迷いが先で、同じ局は 1 問まで（E-65）', async () => {
+    const { study } = setup({ study: new FakeStudyStore() });
     await loaded();
     await waitFor(() => expect(study.daily.get('2026-10-09')).toHaveLength(5), LOAD);
-    const saved = study.daily.get('2026-10-09');
-    expect(saved?.every((item) => item.session_id === FX4_ID)).toBe(true);
+    const saved = study.daily.get('2026-10-09') ?? [];
+    // FX-4 の迷い（推定の 5 つ）は 4 つの局にある: 迷いが 4 問（細かいミスの迷い 2 を含む）、5 問目は f9da の悪手
+    const fx4 = saved.filter((item) => item.session_id === FX4_ID).map((item) => item.decision_key);
+    expect(fx4).toHaveLength(4);
+    expect(fx4).toContain('k1h0e12');
+    expect(saved.filter((item) => item.session_id === FX1A_ID)).toHaveLength(1);
+    // 一覧は、保存した並びのまま
+    const { user } = { user: userEvent.setup() };
+    await user.click(sideButton(/^今日の出題/));
+    await screen.findByRole('heading', { level: 1, name: '今日の出題' });
+    expect(todayRows()).toHaveLength(5);
+    expect(study.daily.get('2026-10-09')).toEqual(saved);
   });
 
   it('保存してある組は、そのまま使う（問題の一覧が替わっても、入れ替えない）', async () => {
@@ -234,9 +252,9 @@ describe('U-15 今日の出題の一覧', () => {
     ]);
     // 解答済みの印も、次の印も、まだ無い
     expect(rows.some((row) => row.className.includes('done') || row.className.includes('next'))).toBe(false);
-    // 組の説明の 1 行
+    // 組の説明の 1 行（僅差の局面の問題もあるので、最後に僅差の局面にも触れる）
     expect(document.querySelector('.q-rule')?.textContent).toBe(
-      '10月9日の半荘から5問。細かいミス（迷ったうえで実戦が AI の1位と違った局面）を先に、次にほかの迷い、最後に悪手を実戦の確率が低い順で入れています。1日に出す数は設定で変えられます。',
+      '迷いを先に、次に悪手、最後に僅差の局面を、それぞれランダムに選んでいます。同じ局の問題は続けて出しません。1日に出す数は設定で変えられます。',
     );
   });
 
@@ -254,13 +272,15 @@ describe('U-15 今日の出題の一覧', () => {
     await loaded();
     await openToday(user);
     const rest = document.querySelector('details.qrest') as HTMLDetailsElement;
-    // FX-4 の不一致 4 件と、f9da の不一致 19 件
-    expect(within(rest).getByText('残り23問')).toBeInTheDocument();
+    // FX-4 の不一致 4 件と、f9da の不一致 19 件と、僅差の局面の問題
+    const summary = within(rest).getByText(/^残り\d+問$/);
+    const count = Number(/\d+/.exec(summary.textContent ?? '')?.[0]);
+    expect(count).toBeGreaterThan(23);
     expect(rest.open).toBe(false);
-    await user.click(within(rest).getByText('残り23問'));
+    await user.click(summary);
     expect(rest.open).toBe(true);
     const items = within(screen.getByRole('list', { name: '残りの出題' })).getAllByRole('button');
-    expect(items).toHaveLength(23);
+    expect(items).toHaveLength(count);
     expect(items[0]?.textContent).toMatch(/^6/);
     // 残りの行に、迷いの印は無い（迷いの問題は、先に今日の組に入る）
     expect(rest.querySelector('.q-tag')).toBeNull();
@@ -375,7 +395,9 @@ describe('U-16 出題と答え合わせ（今日の出題を順に解く）', ()
     const { user, study } = setup();
     await loaded();
     await openToday(user);
-    await user.click(within(document.querySelector('details.qrest') as HTMLElement).getByText('残り23問'));
+    const summary = within(document.querySelector('details.qrest') as HTMLElement).getByText(/^残り\d+問$/);
+    const restCount = Number(/\d+/.exec(summary.textContent ?? '')?.[0]);
+    await user.click(summary);
     const extra = within(screen.getByRole('list', { name: '残りの出題' })).getAllByRole('button')[0] as HTMLElement;
     await user.click(extra);
     await screen.findByLabelText('理由（1行）');
@@ -390,7 +412,7 @@ describe('U-16 出題と答え合わせ（今日の出題を順に解く）', ()
     await user.click(sideButton(/^今日の出題/));
     await screen.findByRole('heading', { level: 1, name: '今日の出題' });
     expect(document.querySelector('.nums')?.textContent).toBe('0 / 5 問を解きました');
-    expect(screen.getByText('残り22問')).toBeInTheDocument();
+    expect(screen.getByText(`残り${restCount - 1}問`)).toBeInTheDocument();
     // 今日の出題の数は、組の分のまま
     expect(sideCount(/^今日の出題/)).toBe('5');
   });

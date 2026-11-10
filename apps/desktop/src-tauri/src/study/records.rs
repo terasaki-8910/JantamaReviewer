@@ -47,7 +47,7 @@ const OLD_SUFFIX: &str = ".import-old";
 
 /// 設定のうち、書き出す値（この PC だけで意味を持つデータの保存先・ウィジェットの窓の位置は入れない）。
 /// 読み込むときは、これをいまの設定に重ねる（保存先と窓の位置は、いまのまま）。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PortableSettings {
     pub trigger: Trigger,
     pub orientation: Orientation,
@@ -57,10 +57,18 @@ pub struct PortableSettings {
     pub doubt_only: bool,
     pub capture_keywords: Vec<String>,
     pub daily_count: u32,
+    /// 僅差の局面の割合（F25、E-64）。この項目が無い昔の書き出しは、既定の 1/4 として読む。
+    #[serde(default = "default_close_call_ratio")]
+    pub close_call_ratio: f64,
     pub highlight_dora: bool,
     pub show_all_mismatches: bool,
     pub replay_keys: ReplayKeys,
     pub replay_keys_revision: u32,
+}
+
+/// 僅差の局面の割合の既定（1/4）。この項目が無い昔の書き出しを読むときに使う。
+fn default_close_call_ratio() -> f64 {
+    Settings::default().close_call_ratio
 }
 
 /// 迷いだけの既定（入）。この項目が無い昔の書き出しを読むときに使う。
@@ -78,6 +86,7 @@ impl PortableSettings {
             doubt_only: settings.doubt_only,
             capture_keywords: settings.capture_keywords.clone(),
             daily_count: settings.daily_count,
+            close_call_ratio: settings.close_call_ratio,
             highlight_dora: settings.highlight_dora,
             show_all_mismatches: settings.show_all_mismatches,
             replay_keys: settings.replay_keys.clone(),
@@ -97,6 +106,7 @@ impl PortableSettings {
             capture_keywords: self.capture_keywords.clone(),
             data_dir: current.data_dir.clone(),
             daily_count: self.daily_count,
+            close_call_ratio: self.close_call_ratio,
             highlight_dora: self.highlight_dora,
             show_all_mismatches: self.show_all_mismatches,
             replay_keys: self.replay_keys.clone(),
@@ -732,6 +742,7 @@ mod tests {
             ],
             data_dir: data.to_path_buf(),
             daily_count: 9,
+            close_call_ratio: 0.5,
             highlight_dora: true,
             show_all_mismatches: true,
             replay_keys: replay,
@@ -1141,6 +1152,7 @@ mod tests {
             keys_of(&value["settings"]),
             [
                 "capture_keywords",
+                "close_call_ratio",
                 "daily_count",
                 "doubt_only",
                 "highlight_dora",
@@ -1624,6 +1636,32 @@ mod tests {
         ] {
             assert!(next.get(removed).is_none(), "{removed}");
         }
+    }
+
+    #[test]
+    fn e64_the_close_call_ratio_is_exported_and_an_old_export_without_it_reads_as_a_quarter() {
+        let fx = fixture();
+        let base = fx.export();
+        // 書き出しには、設定の割合が入る（見本の設定は 0.5）。読み込むと、同じ値に戻る
+        let value = serde_json::to_value(&base).unwrap();
+        assert_eq!(value["settings"]["close_call_ratio"], json!(0.5));
+        assert_eq!(
+            base.settings
+                .applied_to(&Settings::default())
+                .close_call_ratio,
+            0.5
+        );
+        // この項目が無い昔の書き出しは、既定の 1/4
+        let old = edited(&base, |v| {
+            v["settings"]
+                .as_object_mut()
+                .unwrap()
+                .remove("close_call_ratio");
+        });
+        let file = parse_records(old.as_bytes()).unwrap();
+        let restored = file.settings.applied_to(&Settings::default());
+        assert_eq!(restored.close_call_ratio, 0.25);
+        assert_eq!(restored.validate(), Ok(()));
     }
 
     #[test]

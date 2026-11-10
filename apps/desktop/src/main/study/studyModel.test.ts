@@ -39,15 +39,25 @@ describe('E-24 問題と今日の組（画面が使う組み立て）', () => {
     expect(collected.problems.filter((problem) => problem.kind === 'disagreement')).toHaveLength(4 + 19);
   });
 
-  it('今日の組: 迷いの問題を先に（細かいミス、ほかの迷いの順）。1 日に出す数まで', () => {
-    const planned = plannedSet(collected.problems, [], 5);
+  it('今日の組: 迷いの問題を先に（細かいミス、ほかの迷いの順）、同じ局は 1 問まで。1 日に出す数まで（E-65）', () => {
+    const planned = plannedSet(collected.problems, [], 5, undefined, '2026-10-09');
     expect(planned).toHaveLength(5);
-    expect(planned.every((ref) => ref.session_id === FX4_ID)).toBe(true);
-    const marked = collected.problems.filter((problem) => problem.kind === 'mark');
-    expect(planned.map((ref) => ref.decision_key)).toEqual(marked.map((problem) => problem.key));
-    // 数を替えると、その数だけ
-    expect(plannedSet(collected.problems, [], 3)).toHaveLength(3);
-    expect(plannedSet(collected.problems, [], 12)).toHaveLength(12);
+    // FX-4 の迷い（推定の 5 つ）は 4 つの局にある: 細かいミス（迷い 2）と、ほかの 3 つの局から 1 問ずつ。5 問目は迷いの局が尽きたので、悪手の段
+    const fromFx4 = planned.filter((ref) => ref.session_id === FX4_ID).map((ref) => ref.decision_key);
+    const marks = collected.problems.filter((problem) => problem.kind === 'mark');
+    expect(fromFx4.filter((key) => marks.some((mark) => mark.key === key))).toHaveLength(4);
+    expect(fromFx4).toContain('k1h0e12');
+    expect(fromFx4).toContain('k0h0e4');
+    expect(fromFx4).toContain('k2h1e6');
+    expect(fromFx4.filter((key) => key === 'k1h1e7' || key === 'k1h1e10')).toHaveLength(1);
+    const byKey = new Map(collected.problems.map((problem) => [`${problem.sessionId}/${problem.key}`, problem] as const));
+    const kinds = planned.map((ref) => byKey.get(`${ref.session_id}/${ref.decision_key}`)?.kind);
+    expect(kinds.filter((kind) => kind === 'mark')).toHaveLength(4);
+    expect(kinds.filter((kind) => kind === 'disagreement')).toHaveLength(1);
+    // 同じ日付なら同じ組・同じ並び。数を替えると、その数だけ
+    expect(plannedSet(collected.problems, [], 5, undefined, '2026-10-09')).toEqual(planned);
+    expect(plannedSet(collected.problems, [], 3, undefined, '2026-10-09')).toHaveLength(3);
+    expect(plannedSet(collected.problems, [], 12, undefined, '2026-10-09')).toHaveLength(12);
   });
 
   it('組は、まだ答えていない問題だけから作る（答えた問題は入れない）', () => {
@@ -71,10 +81,11 @@ describe('U-15 今日の出題の画面のデータ', () => {
     expect(model.today.items.every((item) => item.answer === null)).toBe(true);
     expect(model.today.answered).toBe(0);
     expect(model.today.unanswered).toBe(5);
-    expect(model.today.sessionCount).toBe(1);
+    // 4 問は FX-4 の迷い、1 問は f9da の悪手
+    expect(model.today.sessionCount).toBe(2);
     expect(model.today.undecidedMarks).toBe(1);
-    // 残りは、組に入っていない問題（FX-4 の不一致 4 件と f9da の 19 件）
-    expect(model.today.rest).toHaveLength(4 + 19);
+    // 残りは、組に入っていない問題すべて
+    expect(model.today.rest).toHaveLength(collected.problems.length - 5);
     expect(model.due).toEqual([]);
     expect(model.nextDue).toBeNull();
   });
@@ -87,7 +98,9 @@ describe('U-15 今日の出題の画面のデータ', () => {
 
   it('出題で答えた問題は「解答済み」になり、数が減る。残りから答えた問題（追加で解いた分）は、残りから消える', () => {
     const [first] = daily;
-    const extra = collected.problems.find((problem) => problem.kind === 'disagreement');
+    const extra = collected.problems.find(
+      (problem) => problem.kind === 'disagreement' && !daily.some((ref) => ref.session_id === problem.sessionId && ref.decision_key === problem.key),
+    );
     if (first === undefined || extra === undefined) throw new Error('問題が無い');
     const answers = [
       answerRow({ id: 1, session_id: first.session_id, decision_key: first.decision_key, mode: 'quiz' }),
@@ -98,7 +111,7 @@ describe('U-15 今日の出題の画面のデータ', () => {
     expect(model.today.unanswered).toBe(4);
     expect(model.today.items[0]?.answer?.id).toBe(1);
     expect(model.today.rest.map((problem) => problem.key)).not.toContain(extra.key);
-    expect(model.today.rest).toHaveLength(4 + 19 - 1);
+    expect(model.today.rest).toHaveLength(collected.problems.length - 5 - 1);
   });
 
   it('消した半荘（一覧に無い半荘）の問題は、組にも残りにも解き直しにも出ない', () => {
@@ -112,7 +125,9 @@ describe('U-15 今日の出題の画面のデータ', () => {
       },
       collectProblems(kept, games([FX1A_ID])),
     );
-    expect(model.today.items).toEqual([]);
+    // 保存してある組のうち、消した半荘（FX-4）の問題は出ない。残った半荘（f9da）の問題だけ
+    expect(model.today.items.length).toBeGreaterThan(0);
+    expect(model.today.items.every((item) => item.problem.sessionId === FX1A_ID)).toBe(true);
     expect(model.today.rest.every((problem) => problem.sessionId === FX1A_ID)).toBe(true);
     expect(model.due).toEqual([]);
     expect(model.nextDue).toBeNull();
@@ -204,23 +219,25 @@ describe('E-24 問題の数え方（局だけ分かった迷い・崩れた読�
 
 describe('E-45 解決した問題（F16）', () => {
   const collected = collectProblems(sessions(), games());
-  const daily = plannedSet(collected.problems, [], 5);
+  const daily = plannedSet(collected.problems, [], 5, undefined, '2026-10-09');
   const base = { sessions: sessions(), games: games(), answers: [] as AnswerRow[], threshold: 0.05, daily, today: '2026-10-09' };
-  const idOf = (key: string) => problemId({ sessionId: FX4_ID, key });
+  const idOf = (ref: { session_id: string; decision_key: string }) => problemId({ sessionId: ref.session_id, key: ref.decision_key });
 
   it('組を新しく作るときは、解決した問題を入れない（足りない分は、次の問題で埋める）', () => {
     const first = daily[0];
     if (first === undefined) throw new Error('組が無い');
-    const planned = plannedSet(collected.problems, [], 5, new Set([idOf(first.decision_key)]));
+    const planned = plannedSet(collected.problems, [], 5, new Set([idOf(first)]), '2026-10-09');
     expect(planned).toHaveLength(5);
-    expect(planned.map((ref) => ref.decision_key)).not.toContain(first.decision_key);
-    // 迷いの 4 つが先、そのあとに悪手が 1 つ
-    expect(planned.slice(0, 4).map((ref) => ref.decision_key)).toEqual(daily.slice(1).map((ref) => ref.decision_key));
+    expect(planned.map(idOf)).not.toContain(idOf(first));
+    // 解決した問題の代わりに、別の問題が入る（組は 5 問のまま）
+    expect(new Set(planned.map(idOf)).size).toBe(5);
   });
 
   it('保存してある組は変えず、解決した問題に印を付ける。解いていない数・解決しただけの数・残りは、解決を除く', () => {
-    const resolved = new Set([idOf(daily[0]?.decision_key ?? ''), idOf(daily[2]?.decision_key ?? '')]);
-    const restProblem = collected.problems.find((problem) => problem.kind === 'disagreement');
+    const resolved = new Set([idOf(daily[0] as { session_id: string; decision_key: string }), idOf(daily[2] as { session_id: string; decision_key: string })]);
+    const restProblem = collected.problems.find(
+      (problem) => problem.kind === 'disagreement' && !daily.some((ref) => ref.session_id === problem.sessionId && ref.decision_key === problem.key),
+    );
     if (restProblem === undefined) throw new Error('問題が無い');
     resolved.add(problemId(restProblem));
     const model = buildStudyModel({ ...base, resolved }, collected);
@@ -231,7 +248,7 @@ describe('E-45 解決した問題（F16）', () => {
     expect(model.today.answered).toBe(0);
     // 残りにも出さない
     expect(model.today.rest.map((problem) => problem.key)).not.toContain(restProblem.key);
-    expect(model.today.rest).toHaveLength(4 + 19 - 1);
+    expect(model.today.rest).toHaveLength(collected.problems.length - 5 - 1);
     // 解決が無ければ、どれも印は無い
     const none = buildStudyModel(base, collected);
     expect(none.today.items.some((item) => item.resolved)).toBe(false);
@@ -242,7 +259,7 @@ describe('E-45 解決した問題（F16）', () => {
     const first = daily[0];
     if (first === undefined) throw new Error('組が無い');
     const answers = [answerRow({ id: 1, session_id: first.session_id, decision_key: first.decision_key, mode: 'quiz' })];
-    const model = buildStudyModel({ ...base, answers, resolved: new Set([idOf(first.decision_key)]) }, collected);
+    const model = buildStudyModel({ ...base, answers, resolved: new Set([idOf(first)]) }, collected);
     expect(model.today.items[0]).toMatchObject({ resolved: true });
     expect(model.today.items[0]?.answer?.id).toBe(1);
     expect(model.today.answered).toBe(1);
@@ -288,11 +305,13 @@ describe('E-46・E-49 細かいミスと悪手の問題', () => {
     expect(collected.problems.filter((problem) => problem.kind !== 'mark').every((problem) => !problem.fineMiss)).toBe(true);
   });
 
-  it('今日の出題は、細かいミス → ほかの迷い → 悪手の順', () => {
+  it('問題の一覧は、細かいミス → ほかの迷い → 悪手 → 僅差の順（E-65）', () => {
+    const order = ['fine-miss', 'doubt', 'bad-move', 'close'];
     const kinds = collectProblems(sessions(), games()).problems.map((problem) =>
-      problem.kind === 'disagreement' ? 'bad-move' : problem.fineMiss ? 'fine-miss' : 'doubt',
+      problem.kind === 'close' ? 'close' : problem.kind === 'disagreement' ? 'bad-move' : problem.fineMiss ? 'fine-miss' : 'doubt',
     );
-    expect(kinds).toEqual([...kinds].sort((a, b) => ['fine-miss', 'doubt', 'bad-move'].indexOf(a) - ['fine-miss', 'doubt', 'bad-move'].indexOf(b)));
+    expect(kinds).toEqual([...kinds].sort((a, b) => order.indexOf(a) - order.indexOf(b)));
+    expect(new Set(kinds)).toEqual(new Set(order));
   });
 });
 
