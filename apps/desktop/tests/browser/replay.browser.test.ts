@@ -2429,6 +2429,38 @@ describe('U-64: 操作の段の 1 段目（見出しと操作）と、幅によ�
       await context.close();
     }
   });
+
+  it('幅 700px（サイドバーあり）・390px: 進める・戻るの 7 つ（前の局〜次の局と「手 n / m」）は 1 行に収まり、1 つだけが次の行に残らない。とても狭いと、前の判断・次の判断もアイコンだけ（名前は残る）', { timeout: 90_000 }, async () => {
+    for (const [width, height] of [
+      [700, 800],
+      [390, 844],
+    ] as const) {
+      const { context, page } = await open({ width, height });
+      try {
+        if (width >= 640) await ensureSidebar(page);
+        await openReplay(page);
+        await nextDecision(page);
+        const steps = await page.locator('.pb-steps').evaluate((group) =>
+          Array.from(group.children)
+            .filter((el) => (el as HTMLElement).checkVisibility())
+            .map((el) => {
+              const b = el.getBoundingClientRect();
+              return { right: b.right, centerY: (b.top + b.bottom) / 2 };
+            }),
+        );
+        expect(steps.length, `@${width} 進める・戻るの数`).toBe(7);
+        const centers = steps.map((step) => step.centerY);
+        expect(Math.max(...centers) - Math.min(...centers), `@${width} 進める・戻るは 1 行`).toBeLessThanOrEqual(2);
+        const m = await rowControls(page);
+        expect(m.scroll[0], `@${width} 横スクロール`).toBeLessThanOrEqual(m.scroll[1] as number);
+        expect(Math.max(...steps.map((step) => step.right)), `@${width} 1 段目の中`).toBeLessThanOrEqual(m.row.right + 0.5);
+        expect(m.keepLabels.every((w) => w <= 1), `@${width} 前の判断・次の判断の文字の幅 ${m.keepLabels}`).toBe(true);
+        for (const name of ['前の判断', '次の判断']) expect(await page.getByRole('button', { name }).getAttribute('title'), name).toContain(name);
+      } finally {
+        await context.close();
+      }
+    }
+  });
 });
 
 describe('E-67: 位置の帯・局の移動で着いた手は、自分の判断の手（実ブラウザ）', () => {
