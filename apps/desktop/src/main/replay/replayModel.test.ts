@@ -1,13 +1,14 @@
 /**
  * 半荘を通して見る画面の文言・局の選択の数・行き先（replayModel.ts）の試験。FX-4（実際の半荘）の時間軸で確かめる。
  */
-import { buildReplayTimeline, listReplayScenes, type KyokuEnd, type Seat } from '@jantama/engine';
+import { buildReplayTimeline, kyokuEntryStep, listReplayScenes, type KyokuEnd, type Seat } from '@jantama/engine';
 import { describe, expect, it } from 'vitest';
 
 import { gameOf } from '../../../tests/fake-study';
 import {
   TABLE_CHROME_PX,
   READS_BAND_PX,
+  barTitle,
   compactBelowHeight,
   deltaItems,
   formatSigned,
@@ -172,7 +173,7 @@ describe('局の選択の数', () => {
   });
 });
 
-describe('卓の大きさの切り替えの高さ', () => {
+describe('縦に並べる配置の、卓の大きさの切り替えの高さ', () => {
   it('河の段の数と、リーチ宣言牌の有無と、他家の手牌の帯（対面の上の 1 段。R16-7）で決まる（式は quiz.css の --kwy・--cwy と同じ）', () => {
     expect(compactBelowHeight(2, false)).toBe(1016);
     expect(compactBelowHeight(2, true)).toBe(1028);
@@ -184,15 +185,9 @@ describe('卓の大きさの切り替えの高さ', () => {
 
   it('読みの数の帯を取っておく画面は、その帯の分（22px）だけ、高い窓が要る。取っておかなければ、変わらない（F23）', () => {
     expect(READS_BAND_PX).toBe(22);
-    expect(compactBelowHeight(3, false, 0, READS_BAND_PX)).toBe(compactBelowHeight(3, false) + 22);
-    expect(compactBelowHeight(2, true, 36, READS_BAND_PX)).toBe(compactBelowHeight(2, true) + 36 + 22);
-    expect(compactBelowHeight(3, false, 0, 0)).toBe(compactBelowHeight(3, false));
-  });
-
-  it('操作の段が折り返して増えた高さ（barExtra）の分だけ、高い窓が要る。足さなければ、変わらない（F17）', () => {
+    expect(compactBelowHeight(3, false, READS_BAND_PX)).toBe(compactBelowHeight(3, false) + 22);
+    expect(compactBelowHeight(2, true, READS_BAND_PX)).toBe(compactBelowHeight(2, true) + 22);
     expect(compactBelowHeight(3, false, 0)).toBe(compactBelowHeight(3, false));
-    expect(compactBelowHeight(3, false, 36)).toBe(compactBelowHeight(3, false) + 36);
-    expect(compactBelowHeight(2, true, 72)).toBe(compactBelowHeight(2, true) + 72);
   });
 
   it('段が増えるほど高く、卓の外の高さより必ず高い', () => {
@@ -204,6 +199,34 @@ describe('卓の大きさの切り替えの高さ', () => {
         expect(height).toBeGreaterThan(previous);
         previous = height;
       }
+    }
+  });
+});
+
+describe('F25 操作の段の見出し', () => {
+  const step = (junme: number, honba: number, kyotaku: number, tilesLeft: number) =>
+    ({ junme, board: { honba, kyotaku, tilesLeft } }) as Parameters<typeof barTitle>[1];
+
+  it('局の名前と巡目は太字の側（本場は付けない）、本場・残り枚数は静かな側', () => {
+    expect(barTitle('東4局', step(18, 0, 0, 1))).toEqual({ main: '東4局 18巡目', sub: '0本場・残り1枚' });
+    expect(barTitle('東2局1本場', step(6, 1, 0, 59))).toEqual({ main: '東2局 6巡目', sub: '1本場・残り59枚' });
+    expect(barTitle('南4局12本場', step(1, 12, 0, 70))).toEqual({ main: '南4局 1巡目', sub: '12本場・残り70枚' });
+  });
+
+  it('配牌は「配牌」。供託があれば、本場のあとに出す', () => {
+    expect(barTitle('東1局', step(0, 0, 0, 70))).toEqual({ main: '東1局 配牌', sub: '0本場・残り70枚' });
+    expect(barTitle('東3局2本場', step(9, 2, 2, 30))).toEqual({ main: '東3局 9巡目', sub: '2本場・供託2・残り30枚' });
+  });
+
+  it('FX-4 の実際の半荘: すべての手で、見出しの局の名前は「局」で終わり、局の名前の本場の数は盤面の本場と同じ', () => {
+    for (const item of timeline.steps) {
+      const label = timeline.kyokus[item.kyokuPosition]!.label;
+      const { main, sub } = barTitle(label, item);
+      expect(main).toMatch(/^[東南西北][1-4]局 (配牌|\d+巡目)$/);
+      expect(sub.startsWith(`${item.board.honba}本場`)).toBe(true);
+      expect(sub.endsWith(`残り${item.board.tilesLeft}枚`)).toBe(true);
+      const honba = /(\d+)本場$/.exec(label);
+      expect(honba === null ? 0 : Number(honba[1])).toBe(item.board.honba);
     }
   });
 });
@@ -231,7 +254,9 @@ describe('行き先', () => {
     expect(nav.prev_turn).toBeNull();
     expect(nav.kyoku_start).toBeNull();
     expect(nav.kyoku_end).toBe(timeline.kyokus[0]!.last);
-    expect(nav.next_kyoku).toBe(timeline.kyokus[1]!.first);
+    // 次の局は、次の局の最初の自分の判断の手（E-67）
+    expect(nav.next_kyoku).toBe(kyokuEntryStep(timeline, 1));
+    expect(timeline.steps[nav.next_kyoku!]!.decision).not.toBeNull();
     expect(nav.next_doubt).toBe(stops.doubts[0]);
     expect(nav.next_mismatch).toBe(stops.mismatches[0]);
     expect(nav.doubtsAhead).toBe(6);
@@ -251,6 +276,24 @@ describe('行き先', () => {
     expect(nav.doubtsAhead).toBe(0);
     expect(nav.mismatchesAhead).toBe(0);
     expect(nav.kyoku_start).toBe(timeline.kyokus[4]!.first);
+  });
+
+  it('E-67 前の局・次の局は、その局の最初の自分の判断の手。前の巡目・次の巡目（キーだけ）は、これまでどおり巡目の最初の手', () => {
+    for (const item of timeline.steps) {
+      const nav = replayNav(timeline, stops, item.index);
+      if (nav.next_kyoku !== null) expect(nav.next_kyoku).toBe(kyokuEntryStep(timeline, item.kyokuPosition + 1));
+      if (nav.prev_kyoku !== null) expect(nav.prev_kyoku).toBe(kyokuEntryStep(timeline, item.kyokuPosition - 1));
+    }
+    // 巡目の移動は、前の自分の判断・次の自分の判断とは別の行き先（巡目の最初の手。自分のツモの前の手など）
+    const kyoku = timeline.kyokus[2]!;
+    const turn3 = kyoku.turnFirst.get(3)!;
+    const nav = replayNav(timeline, stops, turn3 + 2);
+    expect(nav.prev_turn).toBe(turn3);
+    expect(nav.next_turn).toBe(kyoku.turnFirst.get(4));
+    // 局の最後の手から次の巡目は、次の局の頭（配牌）
+    expect(replayNav(timeline, stops, kyoku.last).next_turn).toBe(timeline.kyokus[3]!.first);
+    // 局の最後の手から次の判断は、次の局の最初の自分の判断（局をまたぐ）
+    expect(replayNav(timeline, stops, timeline.kyokus[0]!.last).next_decision).toBe(kyokuEntryStep(timeline, 1));
   });
 
   it('場面の上（迷い 2。悪手でもある）: 前後の迷い・不一致は、自分より前・後だけ。先の数は自分を含まない', () => {

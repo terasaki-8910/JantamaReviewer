@@ -1,5 +1,5 @@
 import { tileLabel, type BoardState, type OpenSeat, type RiverTile, type Seat, type Tile as TileCode, type Wind } from '@jantama/engine';
-import { useId, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useContext, useId, type CSSProperties, type ReactNode } from 'react';
 
 import { InfoTip } from '../InfoTip';
 import { TenpaiChip } from '../reads/TenpaiChip';
@@ -8,6 +8,13 @@ import { layoutMeld, MELD_NAME } from './meldLayout';
 import { BackTile, Tile } from './Tile';
 import { tableExtent } from './steps';
 import { tileName } from './tiles';
+import { TableAreaContext } from './useTableFit';
+
+/**
+ * 狭い配置で、卓の上に局・本場・残りの 1 行（`.info-strip`）を作るか。既定は作る。
+ * 通して見る画面は、同じ情報を操作の段の見出しに出す（F25）ので、false にして、この行を作らない。
+ */
+export const InfoStripContext = createContext(true);
 
 /** 盤面の外側の決まり（巡目を行き来しても変わらないもの）。 */
 export interface BoardInfo {
@@ -307,6 +314,8 @@ function DoraRow({ markers }: { markers: readonly TileCode[] }) {
 
 /** 卓の配置（雀魂と同じ並び。河を四方に置く。副露は持ち主の右手側の角。他家の手牌は、他家の河の外側）。 */
 export function Board({ info, step, dora, target = null, latest = null, hands, tenpai, reads = null }: BoardProps) {
+  const bindArea = useContext(TableAreaContext);
+  const infoStrip = useContext(InfoStripContext);
   const me = info.me;
   const seatAt: Record<Position, Seat> = {
     bottom: me,
@@ -377,43 +386,48 @@ export function Board({ info, step, dora, target = null, latest = null, hands, t
 
   return (
     <div className="table-wrap">
-      {/* 狭いときは、局・本場・残りを、中央の箱の外（卓の上）の 1 行にまとめる。ドラ表示牌は、どの幅でも中央の箱に出す */}
-      <div className="info-strip">
-        <span className="is-round">{info.round}</span>
-        <span>{honba}</span>
-        <span>
-          残り<b>{step.tilesLeft}</b>枚
-        </span>
-      </div>
-      <div className="table" role="group" aria-label="卓（4人の河・副露・点数）" style={tableStyle}>
-        {corner('top', 'tl')}
-        {zone('top')}
-        {corner('right', 'tr')}
-        {zone('left')}
-        <div className="center">
-          {score('top')}
-          {score('left')}
-          <div className="info">
-            <span className="round">{info.round}</span>
-            <span className="honba">{honba}</span>
-            <span className="rest">
-              残り<b>{step.tilesLeft}</b>枚
-            </span>
-          </div>
-          <span className="round-s" aria-hidden="true">
-            {info.round}
+      {/* 狭いときは、局・本場・残りを、中央の箱の外（卓の上）の 1 行にまとめる。ドラ表示牌は、どの幅でも中央の箱に出す。通して見る画面は、操作の段の見出しに出すので、この行は作らない */}
+      {infoStrip && (
+        <div className="info-strip">
+          <span className="is-round">{info.round}</span>
+          <span>{honba}</span>
+          <span>
+            残り<b>{step.tilesLeft}</b>枚
           </span>
-          <DoraRow markers={step.doraMarkers} />
-          {score('right')}
-          {score('bottom')}
         </div>
-        {zone('right')}
-        {corner('left', 'bl')}
-        {zone('bottom')}
-        {corner('bottom', 'br')}
-        <OpponentHand position="right" seat={seatAt.right} step={step} dora={dora} hands={hands} />
-        <OpponentHand position="top" seat={seatAt.top} step={step} dora={dora} hands={hands} />
-        <OpponentHand position="left" seat={seatAt.left} step={step} dora={dora} hands={hands} />
+      )}
+      {/* 卓を置く場所。卓の列に卓・手牌と右の欄が横に並ぶ配置では、卓の列の残りの高さいっぱいの枠になり、卓の牌の幅は、この枠の高さと幅から決まる（quiz.css） */}
+      <div className="table-area" ref={bindArea}>
+        <div className="table" role="group" aria-label="卓（4人の河・副露・点数）" style={tableStyle}>
+          {corner('top', 'tl')}
+          {zone('top')}
+          {corner('right', 'tr')}
+          {zone('left')}
+          <div className="center">
+            {score('top')}
+            {score('left')}
+            <div className="info">
+              <span className="round">{info.round}</span>
+              <span className="honba">{honba}</span>
+              <span className="rest">
+                残り<b>{step.tilesLeft}</b>枚
+              </span>
+            </div>
+            <span className="round-s" aria-hidden="true">
+              {info.round}
+            </span>
+            <DoraRow markers={step.doraMarkers} />
+            {score('right')}
+            {score('bottom')}
+          </div>
+          {zone('right')}
+          {corner('left', 'bl')}
+          {zone('bottom')}
+          {corner('bottom', 'br')}
+          <OpponentHand position="right" seat={seatAt.right} step={step} dora={dora} hands={hands} />
+          <OpponentHand position="top" seat={seatAt.top} step={step} dora={dora} hands={hands} />
+          <OpponentHand position="left" seat={seatAt.left} step={step} dora={dora} hands={hands} />
+        </div>
       </div>
     </div>
   );
@@ -486,13 +500,21 @@ export function Legend({ riichi, called, call, latest = false, tenpai = false, d
 }
 
 /**
+ * 卓のすぐ上の 1 行の左端に出す物。通して見る画面が、場面の札（向聴数・実戦の行動・迷い・悪手）を渡す（見出しをやめたので、ここに置く）。
+ * 札は 1 行に収める（行の高さを変えない）ので、場面の有る無しで卓が動かない。出題の画面は渡さない。
+ */
+export const BoardLeadContext = createContext<ReactNode>(null);
+
+/**
  * 卓のすぐ上の右端の 1 行: 過去の盤面を見ているときの旗（文字のまま。説明の外）と、盤面の見方（凡例と、他家の手牌の一言）を出す説明のアイコン。
  * 凡例を卓の下に並べていたぶんの高さを、手牌の上の棒の帯（`--band`）に回すため、アイコンの中に入れた。
  * 出題・解き直しの答え合わせのあとは、「読み」の切り替え（F23。`reads`）が、アイコンの左に並ぶ（行の高さは変えない）。
  */
 export function BoardTools({ pastView, reads, ...legend }: LegendProps & { pastView: boolean; reads?: ReactNode }) {
+  const lead = useContext(BoardLeadContext);
   return (
     <div className="board-tools">
+      {lead}
       {pastView && <span className="past-flag">過去の盤面</span>}
       {reads}
       <InfoTip label="盤面の見方" popClassName="legend-pop">

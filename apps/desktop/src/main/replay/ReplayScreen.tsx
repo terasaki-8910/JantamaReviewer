@@ -7,6 +7,8 @@
  * - 答えは、出題と同じに記録する（mode は quiz。1 日後の解き直しの予定が入り、今日の出題でも「答えた」になる）。
  *   答えた場面は、答え合わせのあとの形で開く。「次の迷いへ」「次の悪手へ」は、答えた場面も通る
  * - キー（既定は、, . で 1 手、← → で自分の判断、↑ ↓ で悪手、Shift+↑ ↓ で迷い、Shift+← → で局。割り当ては変えられる）
+ * - 見出し（局・巡目・本場・残り枚数）は操作の段の 1 段目にある（`ControlBar`）。場面の札（向聴数・実戦の行動・迷い・悪手）は、卓の上の行の左に出す（`BoardLeadContext`）
+ * - AI の評価を隠す（F25）: 答える場面でない手の、手牌の上の棒の帯と右の欄の候補の一覧。状態は覚える（`useAiHidden`）。答える場面・答え合わせは、今までどおり
  * - 半荘を通して見る間、答えの下書き（選んだ答え・理由）は、場面を離れても残す（戻ると、続きから。答えるまでの時間は、最初に見たときから）
  * - 読み（F23）: 卓の上の「読み」を入にすると、自分のツモ・チー・ポンの手で、手牌の下に牌ごとの待たれる確率、他家の席に聴牌の確率が出る。
  *   盤面を見ているだけの手と、答えたあとの場面にだけある（答える前の場面には、切り替えも数も無く、読みのコマンドも呼ばない。U-1）。キーでも切り替える
@@ -21,7 +23,7 @@ import {
   type DecisionRef,
   type ImportedGame,
 } from '@jantama/engine';
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 
 import type { SessionRecord } from '../../api/types';
 import { resolveMarks, type ResolvedMark } from '../markCards';
@@ -30,17 +32,19 @@ import { momentAtStep, momentFor } from '../reads/moments';
 import { ReadsFeatureStatus, type ReadsWork } from '../reads/ReadsWork';
 import { ReadsToggle } from '../reads/ReadsToggle';
 import { useReadsFeature } from '../reads/useReadsFeature';
-import { anyCalled, boardInfoOf } from '../study/Board';
+import { BoardLeadContext, InfoStripContext, anyCalled, boardInfoOf } from '../study/Board';
 import { useGameTracks } from '../study/OpenHands';
 import { latestAnswerFor } from '../study/QuizPage';
 import { useStudy } from '../study/StudyProvider';
 import { relationName } from '../study/labels';
+import { TableAreaContext, useTableFit } from '../study/useTableFit';
 import { ControlBar } from './ControlBar';
 import { REPLAY_ACTIONS } from './keys';
-import { READS_BAND_PX, compactBelowHeight, replayNav, replayStops, sceneTags, turnLabel } from './replayModel';
+import { READS_BAND_PX, compactBelowHeight, replayNav, replayStops, sceneTags } from './replayModel';
 import { BrowseWork, SceneWork, type SceneDrafts } from './ReplayWork';
 import type { StripTick } from './Strip';
 import { useReplayKeys, type ReplayHandlers } from './useReplayKeys';
+import { useAiHidden } from './useAiHidden';
 import { useFineMissOnly } from './useFineMissOnly';
 import { useReplaySettings } from './useReplaySettings';
 
@@ -52,31 +56,6 @@ function subscribeResize(onChange: () => void): () => void {
 /** 窓の高さ。 */
 function useWindowHeight(): number {
   return useSyncExternalStore(subscribeResize, () => window.innerHeight);
-}
-
-/**
- * 操作の段の「飛ぶ」段（悪手・迷い）が、窓の幅で折り返して増えた高さ（px。1 行のときは 0）。
- * 3 つの段が 1 行に収まる広さなら 0、収まらなければ 1 行ぶん（36px）ずつ。卓の外の高さ（`--chrome-h`）はそのまま、この分だけ卓を小さくする
- * （`.rp` の `--bar-extra`。文書全体をスクロールさせない。U-39）。レイアウトのない環境（試験の jsdom）では、いつも 0。
- */
-function useBarExtra(rootRef: RefObject<HTMLElement | null>): number {
-  const [extra, setExtra] = useState(0);
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    const jumps = root?.querySelector<HTMLElement>('.pb-jumps') ?? null;
-    if (jumps === null) return undefined;
-    const measure = () => {
-      const groups = [...jumps.querySelectorAll<HTMLElement>('.jump')];
-      const oneRow = groups.length === 0 ? 0 : Math.min(...groups.map((group) => group.offsetHeight));
-      setExtra(Math.max(0, jumps.offsetHeight - oneRow));
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(measure);
-    observer.observe(jumps);
-    return () => observer.disconnect();
-  }, [rootRef]);
-  return extra;
 }
 
 export interface ReplayScreenProps {
@@ -109,6 +88,8 @@ export function ReplayScreen({ session, game, startKey }: ReplayScreenProps) {
   );
   // 「細かいミスだけ」（F17）。入れると、前・次の迷いと迷いの数が、細かいミスだけになる
   const [fineMissOnly, setFineMissOnly] = useFineMissOnly();
+  // AI の評価を隠す（F25）。答える場面でない手の、棒の帯と右の欄の候補の一覧
+  const [aiHidden, setAiHidden] = useAiHidden();
   const stops = useMemo(() => replayStops(timeline, scenes, { fineMissOnly }), [timeline, scenes, fineMissOnly]);
 
   const [g, setG] = useState(() => {
@@ -136,10 +117,7 @@ export function ReplayScreen({ session, game, startKey }: ReplayScreenProps) {
   const boards = useMemo(() => (kyoku === undefined ? [] : kyoku.steps.map((item) => item.board)), [kyoku]);
   const info = useMemo(() => (step === undefined ? null : boardInfoOf(step.board, boards)), [step, boards]);
   const calledSomewhere = useMemo(() => anyCalled(boards), [boards]);
-  // 窓の高さが足りないときは、卓を小さい配置にする（操作の段・卓・手牌が、1 画面に入るように）
   const windowHeight = useWindowHeight();
-  const rootRef = useRef<HTMLDivElement>(null);
-  const barExtra = useBarExtra(rootRef);
   const [drafts] = useState<SceneDrafts>(() => new Map());
   // 他家の手牌の開け閉め（盤面の手牌を押す。F14、R16-7）: 手を進めても、開いたままにする（この画面を離れると、閉じに戻る）
   const [handsOpen, setHandsOpen] = useState(false);
@@ -210,6 +188,13 @@ export function ReplayScreen({ session, game, startKey }: ReplayScreenProps) {
   const handlers = useMemo(() => {
     const table = {} as ReplayHandlers;
     for (const action of REPLAY_ACTIONS) {
+      if (action.id === 'toggle_ai') {
+        // AI の評価の表示の入切は、答える場面でない手でだけ働く（答える場面・答え合わせは、今までどおり。隠した状態は変えない）
+        table[action.id] = () => {
+          if (scene === null) setAiHidden(!aiHidden);
+        };
+        continue;
+      }
       if (action.id === 'toggle_reads') {
         // 読みの入切は、切り替えがある手（盤面を見ているだけの手・答えたあとの場面）でだけ働く
         table[action.id] = () => {
@@ -224,94 +209,95 @@ export function ReplayScreen({ session, game, startKey }: ReplayScreenProps) {
       };
     }
     return table;
-  }, [nav, go, readsActive, readsLoaded, toggleReads]);
+  }, [nav, go, readsActive, readsLoaded, toggleReads, scene, aiHidden, setAiHidden]);
   useReplayKeys(settings.keys, handlers);
 
+  // 卓の列を狭くした配置にするか。卓の列に卓・手牌と右の欄が横に並ぶ配置は、卓を置く場所の高さを測って決める。
+  // 縦に並べる配置は、窓の高さが足りないとき（見積り。replayModel.ts）に狭くする
+  const legacyCompact =
+    info !== null && windowHeight < compactBelowHeight(info.rows, info.riichiAny, reads.reserved ? READS_BAND_PX : 0);
+  const fit = useTableFit(info?.rows ?? 0, info?.riichiAny ?? false, legacyCompact);
+
   if (step === undefined || info === null) return null;
-  const compact = windowHeight < compactBelowHeight(info.rows, info.riichiAny, barExtra, reads.reserved ? READS_BAND_PX : 0);
 
   // 「次の場面へ」: いまより後ろの、次の場面（迷いか悪手。解決した場面は飛ばす）。無ければ、1 手先
   const nextScene = scenes.find((item) => item.step > g && !item.resolved);
   const afterReveal = () => go(nextScene === undefined ? g + 1 : nextScene.step);
 
+  // 場面の札（向聴数・実戦の行動・迷い・悪手）。卓の上の行の左に出す
+  const sceneChips =
+    scene === null ? null : (
+      <ul className="q-chips" aria-label="この場面">
+        <li className="q-chip">{shantenTag(scene.decision.shanten)}</li>
+        <li className="q-chip">実戦：{actualText(scene.decision)}</li>
+        {sceneTags(scene).map((tag) => (
+          <li className={`q-chip ${tag.kind === 'doubt' ? 'is-doubt' : 'is-mis'}`} key={tag.text}>
+            {tag.text}
+          </li>
+        ))}
+      </ul>
+    );
+
   return (
-    <div
-      className="rp"
-      ref={rootRef}
-      data-compact={compact ? '1' : undefined}
-      data-reads={reads.reserved ? 'on' : undefined}
-      style={barExtra > 0 ? ({ '--bar-extra': `${barExtra}px` } as CSSProperties) : undefined}
-    >
-      <header className="head qhead">
-        <div className="q-main">
-          <div className="q-l">
-            <h1 className="title">
-              {kyoku?.label} {turnLabel(step.junme)}
-            </h1>
-            {scene !== null && (
-              <ul className="q-chips" aria-label="この場面">
-                <li className="q-chip">{shantenTag(scene.decision.shanten)}</li>
-                <li className="q-chip">実戦：{actualText(scene.decision)}</li>
-                {sceneTags(scene).map((tag) => (
-                  <li className={`q-chip ${tag.kind === 'doubt' ? 'is-doubt' : 'is-mis'}`} key={tag.text}>
-                    {tag.text}
-                  </li>
-                ))}
-              </ul>
+    <TableAreaContext.Provider value={fit.bindArea}>
+      <InfoStripContext.Provider value={false}>
+        <div className="rp" data-compact={fit.compact ? '1' : undefined} data-reads={reads.reserved ? 'on' : undefined}>
+          <ControlBar
+            timeline={timeline}
+            g={g}
+            scenes={scenes}
+            nav={nav}
+            keys={settings.keys}
+            answered={answered}
+            currentKey={scene === null ? null : scene.key}
+            go={go}
+            onChangeKeys={(next) => settings.update({ replay_keys: next })}
+            ticks={ticks}
+            fineMissOnly={fineMissOnly}
+            onFineMissOnly={setFineMissOnly}
+            nagaUrl={session.naga?.url ?? null}
+          />
+          <BoardLeadContext.Provider value={sceneChips}>
+            {scene === null ? (
+              <BrowseWork
+                game={game}
+                openHands={openHands}
+                timeline={timeline}
+                step={step}
+                info={info}
+                anyCalled={calledSomewhere}
+                scenes={scenes}
+                answered={answered}
+                go={go}
+                reads={readsWork}
+                aiHidden={aiHidden}
+                onAiHidden={setAiHidden}
+              />
+            ) : (
+              <SceneWork
+                key={scene.key}
+                game={game}
+                openHands={openHands}
+                step={step}
+                info={info}
+                anyCalled={calledSomewhere}
+                scene={scene}
+                session={session}
+                resolved={resolved}
+                decisions={decisionRefs}
+                existing={latestAnswerFor(study.answers, session.id, scene.key, 'quiz')}
+                drafts={drafts}
+                nextLabel={nextScene === undefined ? '続きを見る' : '次の場面へ'}
+                onNext={afterReveal}
+                onRelinked={onRelinked}
+                focusMarkId={focusMark}
+                onFocusDone={onFocusDone}
+                reads={readsWork}
+              />
             )}
-          </div>
+          </BoardLeadContext.Provider>
         </div>
-      </header>
-      <ControlBar
-        timeline={timeline}
-        g={g}
-        scenes={scenes}
-        nav={nav}
-        keys={settings.keys}
-        answered={answered}
-        currentKey={scene === null ? null : scene.key}
-        go={go}
-        onChangeKeys={(next) => settings.update({ replay_keys: next })}
-        ticks={ticks}
-        fineMissOnly={fineMissOnly}
-        onFineMissOnly={setFineMissOnly}
-        nagaUrl={session.naga?.url ?? null}
-      />
-      {scene === null ? (
-        <BrowseWork
-          game={game}
-          openHands={openHands}
-          timeline={timeline}
-          step={step}
-          info={info}
-          anyCalled={calledSomewhere}
-          scenes={scenes}
-          answered={answered}
-          go={go}
-          reads={readsWork}
-        />
-      ) : (
-        <SceneWork
-          key={scene.key}
-          game={game}
-          openHands={openHands}
-          step={step}
-          info={info}
-          anyCalled={calledSomewhere}
-          scene={scene}
-          session={session}
-          resolved={resolved}
-          decisions={decisionRefs}
-          existing={latestAnswerFor(study.answers, session.id, scene.key, 'quiz')}
-          drafts={drafts}
-          nextLabel={nextScene === undefined ? '続きを見る' : '次の場面へ'}
-          onNext={afterReveal}
-          onRelinked={onRelinked}
-          focusMarkId={focusMark}
-          onFocusDone={onFocusDone}
-          reads={readsWork}
-        />
-      )}
-    </div>
+      </InfoStripContext.Provider>
+    </TableAreaContext.Provider>
   );
 }

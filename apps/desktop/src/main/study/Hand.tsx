@@ -2,6 +2,7 @@ import { tileKind, type DecisionKind, type Tile as TileCode } from '@jantama/eng
 import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 
 import { ReadsCell, type HandReads } from '../reads/ReadsCell';
+import { AiBand, type AiBandControl } from './AiBand';
 import type { HandBar, HandBars } from './aiBars';
 import { isDoraTile } from './dora';
 import { Tile } from './Tile';
@@ -60,6 +61,8 @@ interface HandProps {
    * 好みが切の画面は、帯を取らない（これまでと同じ高さ）。
    */
   reads?: HandReads | null;
+  /** 棒の帯を押して隠す・出す部品（通して見る画面の、答える場面でない自分の打牌の手番だけ渡す。F25）。隠しているときは、`bars` を渡さない。 */
+  aiBand?: AiBandControl | null;
 }
 
 /** 牌の上の棒 1 本（読み上げない。読み上げは、手牌のそばの一覧が受け持つ）。AI の情報なので `data-ai`。 */
@@ -78,7 +81,7 @@ function tileLabel(item: HandItem, dora: boolean): string {
 }
 
 /** 手牌。切る牌を選ぶときは、1 つの Tab の止まり場所（矢印キーで牌の間を動く）で、Space か Enter で選ぶ。 */
-export function Hand({ items, interactive, kind, selected, revealed, marks, used, calledCaption, dora, onPick, blocked = null, bars = null, reads = null }: HandProps) {
+export function Hand({ items, interactive, kind, selected, revealed, marks, used, calledCaption, dora, onPick, blocked = null, bars = null, reads = null, aiBand = null }: HandProps) {
   const refs = useRef(new Map<number, HTMLButtonElement>());
   const cellRefs = useRef(new Map<number, HTMLButtonElement>());
   // 矢印キーで動いた位置（選んでいる牌が替わったら、そこへ戻す）
@@ -133,6 +136,7 @@ export function Hand({ items, interactive, kind, selected, revealed, marks, used
 
   return (
     <>
+      {aiBand !== null && <AiBand {...aiBand} />}
       {/* 読みの数（F23）は押せる物なので、読みを出している間は、手牌ごと inert にしない（牌は、押せない牌の絵のまま） */}
       <div className="hand-wrap" data-kind={kind} inert={!interactive && reads === null}>
         <div className="hand" role="group" aria-label="手牌（右端がツモ牌）">

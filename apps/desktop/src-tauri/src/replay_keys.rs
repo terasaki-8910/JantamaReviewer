@@ -28,7 +28,7 @@ pub const KEYS_REVISION: u32 = 3;
 const CHANGED_IN_REVISION_2: [&str; 2] = ["kyoku_start", "kyoku_end"];
 
 /// 操作と、既定のキー（割り当て無しは `None`）。画面の表と同じ並び・同じ名前（試験が、画面のソースと突き合わせる）。
-pub const ACTIONS: [(&str, Option<&str>); 15] = [
+pub const ACTIONS: [(&str, Option<&str>); 16] = [
     ("step_back", Some("Comma")),
     ("step_forward", Some("Period")),
     ("prev_decision", Some("ArrowLeft")),
@@ -45,6 +45,8 @@ pub const ACTIONS: [(&str, Option<&str>); 15] = [
     ("kyoku_end", Some("End")),
     // 読み（F23）の入切。保存してある設定に値が無ければ既定を入れる（ほかの操作が使っていれば割り当て無し）ので、版は上げない
     ("toggle_reads", Some("KeyR")),
+    // 通して見る画面の「AI の評価の表示」（棒の帯と右の欄の候補の一覧を隠す・出す）の入切。既定のキーは無い（割り当て無しは、書いていないものと同じ扱いなので、版は上げない）
+    ("toggle_ai", None),
 ];
 
 /// 割り当てられないキー（画面の操作に使う）。修飾キーを足しても、同じキーとして断る。
@@ -323,6 +325,8 @@ mod tests {
         assert_eq!(key("kyoku_end").as_deref(), Some("End"));
         // 読み（F23）の入切は R
         assert_eq!(key("toggle_reads").as_deref(), Some("KeyR"));
+        // AI の評価の表示の入切は、既定のキー無し（ボタンと割り当てだけ）
+        assert_eq!(key("toggle_ai"), None);
         assert_eq!(validate(&keys), Ok(()));
     }
 
@@ -660,5 +664,24 @@ mod tests {
         let keys = normalized(given);
         assert_eq!(keys["toggle_reads"], None);
         assert_eq!(validate(&keys), Ok(()));
+    }
+
+    #[test]
+    fn f25_the_ai_toggle_has_no_default_key_and_keeps_a_saved_key() {
+        // AI の評価の表示（F25）の前に保存した設定（この操作が書いていない）: 書いてあるキーは守り、この操作は割り当て無し
+        let keys = from_value(Some(&json!({ "step_back": "KeyJ" })), KEYS_REVISION);
+        assert_eq!(keys["step_back"].as_deref(), Some("KeyJ"));
+        assert_eq!(keys["toggle_ai"], None);
+        assert_eq!(validate(&keys), Ok(()));
+        // 割り当てたキーは残る。ほかの操作が使っているキーとは重ならない
+        let keys = from_value(Some(&json!({ "toggle_ai": "KeyA" })), KEYS_REVISION);
+        assert_eq!(keys["toggle_ai"].as_deref(), Some("KeyA"));
+        assert_eq!(validate(&keys), Ok(()));
+        let mut clash = default_keys();
+        clash.insert("toggle_ai".into(), Some("KeyR".into()));
+        assert!(matches!(
+            validate(&clash),
+            Err(ReplayKeysError::DuplicateKey { .. })
+        ));
     }
 }

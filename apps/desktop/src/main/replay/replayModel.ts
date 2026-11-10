@@ -23,6 +23,7 @@ import {
 } from '@jantama/engine';
 
 import { relationName } from '../study/labels';
+import { TABLE_HAND_BAND, TABLE_TILE_MIN_PX } from '../study/tableFit';
 
 /** 巡目の言い方。配牌（巡目 0）は「配牌」。 */
 export function turnLabel(junme: number): string {
@@ -34,6 +35,19 @@ export function kyokuShortLabel(label: string): string {
   const match = /^(.)(\d)局(?:(\d+)本場)?$/.exec(label);
   if (match === null) return label;
   return `${match[1]}${match[2]}${match[3] === undefined ? '' : `-${match[3]}`}`;
+}
+
+/**
+ * 操作の段の見出し（F25）。`main` は局の名前と巡目（太字。例: 東4局 18巡目。本場は付けない）、`sub` は本場・供託・残り枚数（静かな色。例: 0本場・残り1枚）。
+ * `kyokuLabel` は局の名前（例: 東2局1本場）。盤面の本場・供託・残り枚数を使う。
+ */
+export function barTitle(kyokuLabel: string, step: Pick<TimelineStep, 'junme' | 'board'>): { main: string; sub: string } {
+  const round = kyokuLabel.replace(/\d+本場$/, '');
+  const { honba, kyotaku, tilesLeft } = step.board;
+  return {
+    main: `${round} ${turnLabel(step.junme)}`,
+    sub: `${honba}本場${kyotaku > 0 ? `・供託${kyotaku}` : ''}・残り${tilesLeft}枚`,
+  };
 }
 
 /** 点の増減の書き方: +1,300 / −1,300（U+2212）/ ±0。 */
@@ -151,11 +165,12 @@ export function kyokuCounts(timeline: ReplayTimeline, scenes: readonly ReplaySce
     .join(' · ');
 }
 
-// ---- 卓の大きさ（窓の高さが足りないとき、小さい配置にする） ----
+// ---- 卓の大きさ（縦に並べる配置。卓の列に卓と右の欄が横に並ぶ配置は、卓を置く場所の高さを測る: study/tableFit.ts） ----
 
 /**
- * 卓が大きい配置のとき、見出し・操作の段・卓の上の 1 行（盤面の見方）・手牌（と、その上の棒の帯・下の印の行）をのぞいて、卓に使える高さを決める「卓の外の高さ」（px）。
- * replay.css の `.rp` の `--chrome-h` と同じ値（変えるときは両方）。
+ * 縦に並べる配置（主の欄が 760px 未満）で、卓が大きい配置のとき、見出し・操作の段・卓の上の 1 行（盤面の見方）・手牌（と、その上の棒の帯・下の印の行）をのぞいて、
+ * 卓に使える高さを決める「卓の外の高さ」の見積り（px）。replay.css の `.rp` の `--chrome-h` と同じ値（変えるときは両方）。
+ * 横に並ぶ配置は、この見積りを使わない（卓を置く場所の高さを測る）。
  */
 export const TABLE_CHROME_PX = 476;
 
@@ -166,26 +181,16 @@ export const READS_BAND_PX = 22;
 export const TABLE_BOTTOM_SLACK_PX = 24;
 
 /**
- * 他家の手牌の帯（対面の手牌の上の段）の厚さ（河の牌の幅の何倍か）。quiz.css の `--hk`（`--hf` × 4 / 3）と同じ値。
- * 卓の高さは、この帯 1 本と、その隙間（`--g`）の分だけ高くなる（左右の帯は、幅だけに足す）。
- */
-export const TABLE_HAND_BAND = (0.76 * 4) / 3;
-
-/** 大きい配置の卓の、牌の幅の下限（px）。これより小さくなると、卓の中央の文字が重なる（quiz.css の `--rw` の下限と同じ）。 */
-export const TABLE_TILE_MIN_PX = 36;
-
-/**
- * 窓の高さがこれより低いとき、卓を小さい配置にする（局・本場・残り・ドラ表示牌を卓の上の 1 行にして、牌を小さくする）。
+ * 縦に並べる配置で、窓の高さがこれより低いとき、卓を小さい配置にする（局・本場・残り・ドラ表示牌を卓の上の 1 行にして、牌を小さくする）。
  * 大きい配置は、窓の高さから牌の幅を決めるが、下限（36px）より小さくはできないので、河の段が多い局ほど高い窓が要る。
  * `rows` は河の段の数（6 枚で折り返す。最低 2）、`riichiAny` はリーチ宣言牌（横向き）の分の余白があるか（quiz.css の `--kwy`・`--cwy` と同じ式）。
- * `barExtra` は、操作の段の「飛ぶ」段が折り返して増えた高さ（px。`.rp` の `--bar-extra` と同じ値。F17。既定は 0）。
  * `readsBand` は、読みの数の帯を取っておく画面で足す高さ（`READS_BAND_PX`。既定は 0）。
  */
-export function compactBelowHeight(rows: number, riichiAny: boolean, barExtra = 0, readsBand = 0): number {
+export function compactBelowHeight(rows: number, riichiAny: boolean, readsBand = 0): number {
   // 高さ: --kwy = --kw + --g（手牌の帯の隙間）、--cwy = --cw + --hk（手牌の帯）
   const kw = 2 * 12 + 4 * 8 + 2 * rows + 3 + 8;
   const cw = 6 + (rows * 8) / 3 + (riichiAny ? 1 / 3 : 0) + TABLE_HAND_BAND;
-  return Math.ceil(TABLE_CHROME_PX + barExtra + readsBand + kw + TABLE_TILE_MIN_PX * cw + TABLE_BOTTOM_SLACK_PX);
+  return Math.ceil(TABLE_CHROME_PX + readsBand + kw + TABLE_TILE_MIN_PX * cw + TABLE_BOTTOM_SLACK_PX);
 }
 
 // ---- 行き先（どの操作も、いまの手 `g` からの行き先の手の通し番号。無ければ null） ----

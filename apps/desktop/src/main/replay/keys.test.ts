@@ -27,7 +27,7 @@ const event = (code: string, init: { ctrl?: boolean; alt?: boolean; shift?: bool
 });
 
 describe('U-21 通して見る画面のキーの既定（R10-3、R11-4）', () => {
-  it('U-21 既定のキー: , . で 1 手、← → で自分の判断、↑ ↓ で悪手、Shift+↑ ↓ で迷い、Shift+← → で局、Home・End で局の頭・局の終わり。巡目はボタンだけ', () => {
+  it('U-21 既定のキー: , . で 1 手、← → で自分の判断、↑ ↓ で悪手、Shift+↑ ↓ で迷い、Shift+← → で局、Home・End で局の頭・局の終わり。巡目の移動と AI の評価の表示は割り当て無し', () => {
     const keys = defaultReplayKeys();
     expect(keys).toEqual({
       step_back: 'Comma',
@@ -45,7 +45,26 @@ describe('U-21 通して見る画面のキーの既定（R10-3、R11-4）', () =
       kyoku_start: 'Home',
       kyoku_end: 'End',
       toggle_reads: 'KeyR',
+      toggle_ai: null,
     });
+  });
+
+  it('F25 前の巡目・次の巡目は、これまでの名前（prev_turn・next_turn）と名前のまま（ボタンは無く、割り当てだけ）。AI の評価の表示の入切が加わった（既定のキー無し）', () => {
+    const label = (id: string) => REPLAY_ACTIONS.find((action) => action.id === id)?.label;
+    expect(label('prev_turn')).toBe('前の巡目');
+    expect(label('next_turn')).toBe('次の巡目');
+    expect(label('toggle_ai')).toBe('AI の評価の表示');
+    expect(REPLAY_ACTIONS.some((action) => action.note?.includes('同じ動き'))).toBe(false);
+    // 保存してある割り当て（prev_turn に J）は、そのまま残る。toggle_ai の無い昔の設定は、割り当て無しで補われる
+    const migrated = normalizeReplayKeys({ prev_turn: 'KeyJ', next_turn: null });
+    expect(migrated.prev_turn).toBe('KeyJ');
+    expect(migrated.next_turn).toBeNull();
+    expect(migrated.toggle_ai).toBeNull();
+    // 割り当てると、保存できる。ほかの操作のキーとは重ならない
+    const keys = defaultReplayKeys();
+    const ok = assignKey(keys, 'toggle_ai', 'KeyA');
+    expect(ok.ok && ok.keys.toggle_ai).toBe('KeyA');
+    expect(assignKey(keys, 'toggle_ai', 'KeyR')).toMatchObject({ ok: false, reason: 'duplicate', other: 'toggle_reads' });
   });
 
   it('U-21 既定どうしで、同じキーが 2 つの操作に付いていない。既定はすべて、割り当てられるキー', () => {

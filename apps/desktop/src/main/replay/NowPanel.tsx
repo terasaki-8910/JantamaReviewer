@@ -2,7 +2,8 @@
  * 半荘をたどっているとき（場面にいないとき）の右の欄: 「いまの一手」と、「この半荘の場面」の一覧（F12）。
  * 場面を押すと、その場面へ飛ぶ。場面に着くまで、AI の答えは出さない（一覧にも、確率・順位は出さない。U-1）。
  * 局の終わりでは、「この局が終わりました」と、結果（和了・放銃・流局）と点の増減を出す。
- * 答える場面ではない自分の判断の手番は、AI の評価をいつも出す: 打牌以外の判断は、ここに一覧（打牌の判断は、手牌の上の棒。U-43）。
+ * 答える場面ではない自分の判断の手番は、AI の評価を出す: 打牌以外の判断は、ここに一覧（打牌の判断は、手牌の上の棒。U-43）。
+ * 隠す切り替え（F25、U-66）を入れているときは、一覧の代わりに、静かな 1 行と「出す」。
  */
 import type { ReplayScene, ReplayTimeline, TimelineStep } from '@jantama/engine';
 import type { ReactNode } from 'react';
@@ -27,10 +28,14 @@ interface NowPanelProps {
    * 打牌の判断は、手牌の上の棒で出すので、ここには出さない（U-43）。無ければ null。
    */
   evaluation?: readonly Bar[] | null;
+  /** AI の評価を隠しているか（F25）。隠しているときは、`evaluation` の一覧の代わりに、1 行と「出す」を出す。 */
+  aiHidden?: boolean;
+  /** 「出す」を押したとき。 */
+  onShowAi?: () => void;
   dora?: ReadonlySet<number> | null;
 }
 
-export function NowPanel({ timeline, step, scenes, answered, go, above, evaluation = null, dora = null }: NowPanelProps) {
+export function NowPanel({ timeline, step, scenes, answered, go, above, evaluation = null, aiHidden = false, onShowAi, dora = null }: NowPanelProps) {
   const kyoku = timeline.kyokus[step.kyokuPosition];
   const me = timeline.playerId;
   const end = step.kind === 'end' && kyoku !== undefined ? kyoku.end : null;
@@ -60,7 +65,15 @@ export function NowPanel({ timeline, step, scenes, answered, go, above, evaluati
           </div>
         )}
       </div>
-      {evaluation !== null && evaluation.length > 0 && <Evaluation bars={evaluation} discard={false} dora={dora} />}
+      {evaluation !== null && evaluation.length > 0 && !aiHidden && <Evaluation bars={evaluation} discard={false} dora={dora} />}
+      {evaluation !== null && evaluation.length > 0 && aiHidden && (
+        <p className="ai-off-note">
+          AI の評価を隠しています。
+          <button type="button" className="link-btn" onClick={onShowAi}>
+            出す
+          </button>
+        </p>
+      )}
       <div className="scenes-h">
         <div className="sec-head">
           <h2 className="sec-title">この半荘の場面</h2>

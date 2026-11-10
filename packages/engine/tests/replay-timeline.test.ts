@@ -9,12 +9,15 @@ import {
   countAfter,
   decisionSteps,
   kyokuEndOf,
+  kyokuEntryStep,
   nextKyokuStep,
   nextStepIn,
   nextTurnStep,
   prevKyokuStep,
   prevStepIn,
   prevTurnStep,
+  stripLandingStep,
+  type ReplayTimeline,
 } from '../src/replay-timeline';
 import { FX4_ID, loadReportText } from './helpers/fixtures';
 
@@ -232,12 +235,97 @@ describe('U-21 行き先の決め方（前・次の自分の判断、巡目、�
     expect(prevTurnStep(timeline, forward)).toBe(kyoku.turnFirst.get(timeline.steps[forward - 1]!.junme));
   });
 
-  it('U-21 前・次の局は、前・次の局の頭。端では行き先なし', () => {
+  it('E-67 前・次の局は、前・次の局の最初の自分の判断の手（手牌が出る手）。端では行き先なし', () => {
     const [k0, k1, , , k4] = timeline.kyokus;
-    expect(nextKyokuStep(timeline, k0!.first + 10)).toBe(k1!.first);
-    expect(prevKyokuStep(timeline, k1!.last)).toBe(k0!.first);
+    const entry = (position: number) => timeline.kyokus[position]!.steps.find((step) => step.decision !== null)!;
+    expect(nextKyokuStep(timeline, k0!.first + 10)).toBe(entry(1).index);
+    expect(prevKyokuStep(timeline, k1!.last)).toBe(entry(0).index);
+    // いまの局の途中でも、前の局へ行く（いまの局の頭へ戻るのではない）
+    expect(prevKyokuStep(timeline, k1!.first + 20)).toBe(entry(0).index);
     expect(prevKyokuStep(timeline, k0!.first)).toBeNull();
     expect(nextKyokuStep(timeline, k4!.last)).toBeNull();
+    // どの局でも、着く手には自分の判断があり、その局の中で最初のもの
+    for (const kyoku of timeline.kyokus) {
+      const to = kyokuEntryStep(timeline, kyoku.position)!;
+      expect(timeline.steps[to]!.decision).not.toBeNull();
+      expect(timeline.steps[to]!.kyokuPosition).toBe(kyoku.position);
+      expect(kyoku.steps.slice(0, to - kyoku.first).every((step) => step.decision === null)).toBe(true);
+    }
+    expect(kyokuEntryStep(timeline, -1)).toBeNull();
+    expect(kyokuEntryStep(timeline, timeline.kyokus.length)).toBeNull();
+  });
+
+  it('E-67 前・次の判断は、局をまたいで、判断のある手から手へ進む（局の最後の判断から次の局の最初の判断へ）', () => {
+    const stops = decisionSteps(timeline);
+    for (let i = 0; i + 1 < timeline.kyokus.length; i++) {
+      const here = timeline.kyokus[i]!;
+      const lastOwn = [...here.steps].reverse().find((step) => step.decision !== null)!.index;
+      const nextEntry = kyokuEntryStep(timeline, i + 1)!;
+      expect(nextStepIn(stops, lastOwn)).toBe(nextEntry);
+      expect(prevStepIn(stops, nextEntry)).toBe(lastOwn);
+      // 局の終わりの手（判断なし）からも、次の局の最初の判断へ
+      expect(nextStepIn(stops, here.last)).toBe(nextEntry);
+    }
+  });
+
+  it('E-67 位置の帯: 押した手以後の、同じ局の最初の自分の判断へ。後ろに無ければその局の最後の自分の判断。自分の判断が無い局は押した手', () => {
+    for (const kyoku of timeline.kyokus) {
+      const own = kyoku.steps.filter((step) => step.decision !== null).map((step) => step.index);
+      expect(own.length).toBeGreaterThan(0);
+      // 判断の手を押せば、その手
+      for (const index of own) expect(stripLandingStep(timeline, index)).toBe(index);
+      // 局の頭（配牌）を押せば、最初の判断
+      expect(stripLandingStep(timeline, kyoku.first)).toBe(own[0]);
+      // 判断と判断の間を押せば、次の判断（前の判断には戻らない）
+      for (let i = 0; i + 1 < own.length; i++) {
+        const between = own[i]! + 1;
+        if (own.includes(between)) continue;
+        expect(stripLandingStep(timeline, between)).toBe(own[i + 1]);
+      }
+      // 最後の判断より後ろ（局の終わりなど）を押せば、その局の最後の判断。次の局へは行かない
+      expect(stripLandingStep(timeline, kyoku.last)).toBe(own.at(-1));
+    }
+    // 範囲の外はそのまま
+    expect(stripLandingStep(timeline, -1)).toBe(-1);
+    expect(stripLandingStep(timeline, timeline.steps.length)).toBe(timeline.steps.length);
+  });
+
+  describe('E-67 自分の判断が無い局がある半荘（作り物の時間軸）', () => {
+    // 3 局。局 0: 手 0〜4（判断は 2 と 3）、局 1: 手 5〜8（判断なし）、局 2: 手 9〜12（判断は 11）
+    const mask = [
+      [false, false, true, true, false],
+      [false, false, false, false],
+      [false, false, true, false],
+    ];
+    let index = 0;
+    const kyokus = mask.map((row, position) => {
+      const steps = row.map((own, at) => ({ index: index + at, kyokuPosition: position, position: at, decision: own ? { index: index + at } : null }));
+      const kyoku = { position, label: `局${position}`, first: index, last: index + row.length - 1, steps };
+      index += row.length;
+      return kyoku;
+    });
+    const fake = { playerId: 0, kyokus, steps: kyokus.flatMap((kyoku) => kyoku.steps), stepOfDecision: new Map() } as unknown as ReplayTimeline;
+
+    it('局に入るとき: 自分の判断が無い局は、局の頭', () => {
+      expect(kyokuEntryStep(fake, 0)).toBe(2);
+      expect(kyokuEntryStep(fake, 1)).toBe(5);
+      expect(kyokuEntryStep(fake, 2)).toBe(11);
+      expect(nextKyokuStep(fake, 0)).toBe(5);
+      expect(nextKyokuStep(fake, 6)).toBe(11);
+      expect(prevKyokuStep(fake, 11)).toBe(5);
+      expect(prevKyokuStep(fake, 7)).toBe(2);
+      expect(prevKyokuStep(fake, 3)).toBeNull();
+      expect(nextKyokuStep(fake, 12)).toBeNull();
+    });
+
+    it('位置の帯: 局の中に自分の判断が無ければ押した手。あれば、その局の中だけで探す', () => {
+      expect(stripLandingStep(fake, 7)).toBe(7);
+      expect(stripLandingStep(fake, 5)).toBe(5);
+      expect(stripLandingStep(fake, 0)).toBe(2);
+      expect(stripLandingStep(fake, 4)).toBe(3);
+      expect(stripLandingStep(fake, 9)).toBe(11);
+      expect(stripLandingStep(fake, 12)).toBe(11);
+    });
   });
 
   it('U-21 巡目ごとの最初の手の表は、巡目 0 から最後の巡目まで切れ目なく、局の頭から始まる', () => {

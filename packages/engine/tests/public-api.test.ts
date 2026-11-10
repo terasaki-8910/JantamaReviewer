@@ -216,6 +216,8 @@ describe('公開 API（src/index.ts）', () => {
       'prevTurnStep',
       'nextKyokuStep',
       'prevKyokuStep',
+      'kyokuEntryStep',
+      'stripLandingStep',
       'replayMismatches',
       'mismatchKindOf',
       'listReplayScenes',

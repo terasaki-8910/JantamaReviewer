@@ -7,7 +7,8 @@
  * 自分の判断（`Decision`）は、ちょうど 1 つの手に属する（その手の盤面は、判断の盤面と同じ）。
  * 手にならないもの: 他家のツモ・リーチの成立・ドラの追加・局の終わりの印（盤面には、次の手から反映される）。
  *
- * 画面の「前・次の自分の判断」「前・次の巡目」「前・次の局」は、ここの関数で行き先を決める（純粋な関数。画面に依存しない）。
+ * 画面の「前・次の判断」「前・次の局」「局の選択」「位置の帯」は、ここの関数で行き先を決める（純粋な関数。画面に依存しない）。
+ * 局に入る・位置の帯を押すときの行き先は、自分の判断の手（`kyokuEntryStep`・`stripLandingStep`。手牌が出る手）。
  */
 import type { Decision } from './decision';
 import type { ImportedGame } from './import';
@@ -246,16 +247,44 @@ export function prevTurnStep(timeline: ReplayTimeline, from: number): number | n
   return before.turnFirst.get(latest) ?? before.first;
 }
 
-/** 次の局の頭。最後の局なら null。 */
+/**
+ * 局 `kyokuPosition` へ入るときに着く手: その局の最初の自分の判断の手。自分の判断が無い局は、局の頭。局が無ければ null。
+ * 局の選択・前の局・次の局は、ここへ飛ぶ（自分の判断の手なら、手牌が出る。ほかの人の打牌の手では出ない）。
+ */
+export function kyokuEntryStep(timeline: ReplayTimeline, kyokuPosition: number): number | null {
+  const kyoku = timeline.kyokus[kyokuPosition];
+  if (kyoku === undefined) return null;
+  return kyoku.steps.find((step) => step.decision !== null)?.index ?? kyoku.first;
+}
+
+/** 次の局へ入るときに着く手（`kyokuEntryStep`）。最後の局なら null。 */
 export function nextKyokuStep(timeline: ReplayTimeline, from: number): number | null {
   const step = timeline.steps[from];
   if (step === undefined) return null;
-  return timeline.kyokus[step.kyokuPosition + 1]?.first ?? null;
+  return kyokuEntryStep(timeline, step.kyokuPosition + 1);
 }
 
-/** 前の局の頭。最初の局なら null。 */
+/** 前の局へ入るときに着く手（`kyokuEntryStep`）。最初の局なら null。いまの局の途中でも、前の局（いまの局の頭ではない）。 */
 export function prevKyokuStep(timeline: ReplayTimeline, from: number): number | null {
   const step = timeline.steps[from];
   if (step === undefined) return null;
-  return timeline.kyokus[step.kyokuPosition - 1]?.first ?? null;
+  return kyokuEntryStep(timeline, step.kyokuPosition - 1);
+}
+
+/**
+ * 位置の帯を押した手 `clicked` の着く先: 同じ局の、押した手以後の最初の自分の判断の手。
+ * 無ければ（押した手が、その局の最後の自分の判断より後ろ）、その局の最後の自分の判断の手。それも無ければ（自分の判断が無い局）、押した手。
+ * 局をまたがない。手の通し番号が範囲の外なら、そのまま返す。
+ */
+export function stripLandingStep(timeline: ReplayTimeline, clicked: number): number {
+  const step = timeline.steps[clicked];
+  const kyoku = step === undefined ? undefined : timeline.kyokus[step.kyokuPosition];
+  if (kyoku === undefined) return clicked;
+  let last: number | null = null;
+  for (const item of kyoku.steps) {
+    if (item.decision === null) continue;
+    if (item.index >= clicked) return item.index;
+    last = item.index;
+  }
+  return last ?? clicked;
 }

@@ -27,8 +27,9 @@
  *   並びは同じ局を隣り合わせない。乱数は日付から作る種 `pickSeed` / `createRng`）、足す問題は `chooseMoreProblems`、試しのモードの候補は `listCloseCallProblems`。
  *   解き直しに出す問題の絞り込み（E-66）は `belongsInReview`、先に解く一覧は `aheadAnswers`、同じ局を隣り合わせない並べ替えは `spreadStable`
  * - 半荘を通して見る画面（F12）: 時間軸 `buildReplayTimeline`（局ごとの手の列。手のあとの盤面は `replayFrames` の盤面そのもの。
- *   自分の判断は、ちょうど 1 つの手に属する。局の結果 `kyokuEndOf`。行き先は `nextTurnStep` / `prevTurnStep` / `nextKyokuStep` /
- *   `prevKyokuStep` / `decisionSteps` と `nextStepIn` / `prevStepIn`）、場面 `listReplayScenes`（迷いと不一致。E-26 の
+ *   自分の判断は、ちょうど 1 つの手に属する。局の結果 `kyokuEndOf`。行き先は `nextTurnStep` / `prevTurnStep` / `decisionSteps` と
+ *   `nextStepIn` / `prevStepIn`、局は `nextKyokuStep` / `prevKyokuStep`（局の最初の自分の判断の手 `kyokuEntryStep` へ）、
+ *   位置の帯を押した手は `stripLandingStep`（同じ局の自分の判断の手へ））、場面 `listReplayScenes`（迷いと不一致。E-26 の
  *   `replayMismatches` は、既定は確率が基準未満、設定を入れると AI の1位と違う判断すべて）
  * - クリップボードの牌譜リンク（E-15）: `detectPaipuLink(text)` は `PaipuLink | null`。同じ牌譜 ID を一度だけ知らせるのは
  *   `detectNewPaipuLink(text, announced)`（純粋な関数）か `new PaipuLinkAnnouncer(ids).announce(text)`
