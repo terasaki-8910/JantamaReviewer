@@ -14,6 +14,8 @@
 //!   本体はエンジンに依存しない）。エンジンは推論の部品（tract）を持つので、S-3 の crate の一覧は、本体にだけ当てる。
 //!   本体の側の決まり: エンジンを呼ぶのは `reads/engine_runner.rs` の 1 か所で、渡すのは `read --report --model --out` の 3 つのパスだけ
 //!   （プロセスを起こす所は、補助プログラムの設定のほかは、ここだけ）。
+//!   F26（下書き。ユーザーの承認はまだ）: プロセスを起こす所に、Epsilon の解析エンジンを動かす `epsilon/runner.rs` が 1 か所足される。
+//!   渡す引数は決まった 8 つ・環境は決まった 12 の変数だけで、エンジンを起こす・探すのは `epsilon/commands.rs` だけ（下の S-5 の F26 の検査）。
 //! - macOS（段階 1 から。`analysis/mac/README.md` 4 章）: 画面を続けて取り続ける・ほかのアプリの要素を読む・入力を送る・
 //!   ほかのプロセスに触れる・外部プロセスで撮影する・デバッグ用の権限を付ける API と部品。静止画 1 枚の撮影・入力のタップ・
 //!   文字認識は、決めた 1 か所だけ。段階 2 からは、AppKit・Foundation も、クリップボードの文字・ごみ箱の 2 か所の決めた機能だけ。
@@ -4303,10 +4305,17 @@ fn main_src_files_containing(needle: &str) -> Vec<String> {
 }
 
 #[test]
-fn s5_the_main_crate_starts_a_process_in_two_places_only_the_helper_setup_and_the_engine_runner() {
+fn s5_the_main_crate_starts_a_process_in_three_places_the_helper_setup_the_engine_runner_and_the_epsilon_runner(
+) {
+    // F26（下書き。ユーザーの承認はまだ）: 2 か所だった一覧に、Epsilon の解析エンジンを動かす `epsilon/runner.rs` を足した。
+    // 足したのは、この 1 か所だけ。起こすもの・渡すものの決まりは、下の `f26_the_epsilon_runner_*` が確かめる。
     assert_eq!(
         main_src_files_containing("Command::new("),
-        vec!["platform/win/helper_setup.rs", "reads/engine_runner.rs"]
+        vec![
+            "epsilon/runner.rs",
+            "platform/win/helper_setup.rs",
+            "reads/engine_runner.rs"
+        ]
     );
 }
 
@@ -4580,6 +4589,409 @@ fn d8_neither_the_sync_nor_the_export_names_the_reads_file_or_the_models() {
                     file.display()
                 );
             }
+        }
+    }
+}
+
+// ---- F26（下書き。ユーザーの承認はまだ）: Epsilon の解析エンジンを動かす層の線引き ----
+//
+// Epsilon AI Reviewer（GPL-3.0 の別のプログラム）の解析エンジンを、インストール済みのものを探して、別のプロセスとして呼ぶ（`src/epsilon/`）。
+// これは、S-5 の「本体がプロセスを起こす所」の一覧への、2 つ目の足し込み（1 つ目は F24 の `reads/engine_runner.rs`）。
+// 足したのは `epsilon/runner.rs` の 1 か所で、起こすのは、探したエンジンの `runtime\bin\java.exe` だけ。引数は決まった 8 つ、環境は決まった 12 の
+// 変数だけ（本体の環境から JVM の設定 3 つを除く）。ユーザーの承認が下りるまで、この下書きの一覧は、確認ページで見せる対象。
+
+/// `const NAME: ... = [ ... ];` の中の、文字（`"..."`）を、書いてある順にすべて取り出す（`\\` は 1 つの `\` として読む）。
+fn string_literals_of_const(text: &str, name: &str) -> Vec<String> {
+    let at = text
+        .find(&format!("const {name}:"))
+        .unwrap_or_else(|| panic!("{name} の定数が無い"));
+    let rest = &text[at..];
+    let open = rest
+        .find("= [")
+        .unwrap_or_else(|| panic!("{name} の = [ が無い"));
+    let body = &rest[open + 3..];
+    let close = body
+        .find("];")
+        .unwrap_or_else(|| panic!("{name} の ]; が無い"));
+    let body = &body[..close];
+    let mut out = Vec::new();
+    let mut chars = body.chars();
+    while let Some(c) = chars.next() {
+        if c != '"' {
+            continue;
+        }
+        let mut literal = String::new();
+        while let Some(c) = chars.next() {
+            match c {
+                '"' => break,
+                '\\' => literal.push(chars.next().expect("文字の途中で終わった")),
+                other => literal.push(other),
+            }
+        }
+        out.push(literal);
+    }
+    out
+}
+
+#[test]
+fn f26_the_epsilon_runner_starts_only_the_located_java_with_the_fixed_arguments_and_environment() {
+    let file = "src/epsilon/runner.rs";
+    let text = read(&crate_dir().join(file));
+    let product = product_part(&text);
+    // プロセスを起こすのは 1 か所で、起こすのは、探したエンジンのフォルダの Java（`runtime\bin\java.exe`）だけ。
+    assert_eq!(product.matches("Command::new(").count(), 1, "{file}");
+    assert!(
+        product.contains("Command::new(java_path(engine_dir))"),
+        "{file}"
+    );
+    // 引数は `engine_args` の 1 か所、作業のフォルダはエンジンのフォルダ、環境は「3 つを取り除く」と「`engine_env` を足す」の 2 か所だけ。
+    // 1 つずつ足す書き方（`.arg(`・`.env(`）・環境を空にする書き方・窓の設定の直書き・shell は使わない。
+    for (needle, count) in [
+        (".args(", 1),
+        (".current_dir(", 1),
+        (".env_remove(", 1),
+        (".envs(", 1),
+    ] {
+        assert_eq!(product.matches(needle).count(), count, "{file}: {needle}");
+    }
+    for needle in [
+        ".args(engine_args())",
+        ".current_dir(engine_dir)",
+        "for name in ENV_REMOVED {",
+        "command.env_remove(name);",
+        "command.envs(engine_env(engine_dir, dirs));",
+        ".stdin(Stdio::piped())",
+        ".stdout(Stdio::piped())",
+        ".stderr(Stdio::from(stderr_log))",
+        "platform::background_process(&mut command);",
+    ] {
+        assert!(product.contains(needle), "{file}: {needle} が無い");
+    }
+    for forbidden in [
+        ".arg(",
+        ".env(",
+        ".env_clear(",
+        ".arg0(",
+        ".raw_arg(",
+        ".creation_flags(",
+        ".uid(",
+        ".gid(",
+        "taskkill",
+        "TerminateProcess",
+    ] {
+        assert!(
+            !product.contains(forbidden),
+            "{file}: {forbidden} を使っている"
+        );
+    }
+    let lower = product.to_lowercase();
+    for shell in [
+        "cmd.exe",
+        "powershell",
+        "bash",
+        "/bin/sh",
+        "\"sh\"",
+        "\"cmd\"",
+        "-c\"",
+    ] {
+        assert!(!lower.contains(shell), "{file}: shell の語 {shell} がある");
+    }
+    // Java に渡す引数は、この 8 つだけ（この順）。
+    assert_eq!(
+        string_literals_of_const(product, "JAVA_ARGS"),
+        [
+            "-Xms32m",
+            "-Xmx1g",
+            "-XX:+UseSerialGC",
+            "-Dfile.encoding=UTF-8",
+            "-Dlogback.configurationFile=reviewer-stdio-logback.xml",
+            "-cp",
+            "lib\\epsilon-reviewer.jar",
+            "com.epsilon.reviewer.StdioMain",
+        ],
+        "{file}"
+    );
+    // 環境: 取り除く 3 つ・値が決まっている 6 つ・値がパスの 6 つ（計 12 の変数を足す）。
+    assert_eq!(
+        string_literals_of_const(product, "ENV_REMOVED"),
+        ["JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS"],
+        "{file}"
+    );
+    assert_eq!(
+        string_literals_of_const(product, "ENV_FIXED"),
+        [
+            "PYTORCH_FLAVOR",
+            "cpu",
+            "PYTORCH_VERSION",
+            "2.11.0",
+            "DJL_OFFLINE",
+            "true",
+            "OPT_OUT_TRACKING",
+            "true",
+            "OMP_NUM_THREADS",
+            "2",
+            "KMP_BLOCKTIME",
+            "1",
+        ],
+        "{file}"
+    );
+    assert_eq!(
+        string_literals_of_const(product, "ENV_PATH_KEYS"),
+        [
+            "EPSILON_REVIEWER_DATA",
+            "EPSILON_REVIEWER_MODELS",
+            "EPSILON_REVIEWER_LOGS",
+            "PYTORCH_LIBRARY_PATH",
+            "ENGINE_CACHE_DIR",
+            "DJL_CACHE_DIR",
+        ],
+        "{file}"
+    );
+    // 時間とログの上限: 半荘 1 つ 5 分・入力を閉じて 5 秒待ってから止める（その子だけ）・標準エラーのログは 1 MiB を超えたら空にする。
+    for needle in [
+        "pub const GAME_TIMEOUT: Duration = Duration::from_secs(5 * 60);",
+        "pub const STOP_GRACE: Duration = Duration::from_secs(5);",
+        "pub const STDERR_LOG_LIMIT: u64 = 1024 * 1024;",
+        "let _ = self.child.kill();",
+    ] {
+        assert!(product.contains(needle), "{file}: {needle} が無い");
+    }
+    // 窓を出さず、優先度を下げる設定は、OS ごとの部分（platform）に任せる。F24 のエンジンの `hide_console_window` は、そのまま。
+    let windows = read(
+        &crate_dir()
+            .join("src")
+            .join("platform")
+            .join("win")
+            .join("process.rs"),
+    );
+    let windows = product_part(&windows);
+    assert!(windows.contains("creation_flags(CREATE_NO_WINDOW)"));
+    assert!(windows.contains("creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS)"));
+    assert!(windows.contains("const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;"));
+}
+
+#[test]
+fn f26_epsilon_sources_have_no_network_no_url_no_other_process_apis_and_no_other_process_start() {
+    let epsilon = crate_dir().join("src").join("epsilon");
+    let files = files_under(&epsilon, &|p| has_ext(p, &["rs"]));
+    assert!(files.len() >= 8, "{files:?}");
+    for file in &files {
+        let text = read(file);
+        let name = file.file_name().unwrap().to_string_lossy().into_owned();
+        // 通信の部品・URL の文字列・ほかのプロセスに触れる API は、試験を含めて、1 つも書かない（コメントも）。
+        for scheme in URL_SCHEMES {
+            assert!(!text.contains(scheme), "{name}: URL の文字列 {scheme}");
+        }
+        for word in NETWORK_RUST.iter().chain(GAME_PROCESS_APIS) {
+            assert!(!text.contains(word), "{name}: {word}");
+        }
+        for feature in FORBIDDEN_WINDOWS_FEATURES {
+            assert!(!text.contains(feature), "{name}: {feature}");
+        }
+        // プロセスを起こす道具は、`runner.rs` の製品のコードだけ。
+        let product = product_part(&text);
+        if name != "runner.rs" {
+            for word in ["Command", "Stdio", "process::Child", "CommandExt"] {
+                assert!(!product.contains(word), "{name}: {word}");
+            }
+        }
+    }
+}
+
+#[test]
+fn f26_only_the_epsilon_commands_find_start_and_run_the_engine_and_only_the_import_queues() {
+    // エンジンを探す・起こす・まとめて解析するのは、命令の層（`epsilon/commands.rs`）だけ（定義の場所のほかは）。
+    for (needle, files) in [
+        (
+            "locate_epsilon_engine(",
+            vec!["epsilon/commands.rs", "epsilon/locate.rs"],
+        ),
+        ("Engine::start(", vec!["epsilon/commands.rs"]),
+        // 定義は型の引数つき（`run_batch<E: Rpc>(`）なので、「呼び出し」の形は、命令の層だけに出る。
+        ("run_batch(", vec!["epsilon/commands.rs"]),
+        ("fn run_batch<", vec!["epsilon/batch.rs"]),
+        (
+            "analyze_game(",
+            vec!["epsilon/analyze.rs", "epsilon/batch.rs"],
+        ),
+        (
+            "queue_after_import(",
+            vec!["epsilon/commands.rs", "import/commands.rs"],
+        ),
+    ] {
+        assert_eq!(main_src_files_containing(needle), files, "{needle}");
+    }
+    // `epsilon` の名前を使う、`src/epsilon/` の外のソースは、起動の組み立て（lib.rs）と取り込みの命令だけ。
+    let mut outside: Vec<String> = main_src_files_containing("epsilon::")
+        .into_iter()
+        .filter(|name| !name.starts_with("epsilon/"))
+        .collect();
+    outside.sort();
+    assert_eq!(outside, vec!["import/commands.rs", "lib.rs"]);
+
+    let commands = read(&crate_dir().join("src").join("epsilon").join("commands.rs"));
+    let commands = product_part(&commands);
+    // エンジンを起こすのも、まとめて解析するのも、裏の担当が 1 つのまとまりを動かす 1 つの関数だけ。
+    let batch = function_text(commands, "fn run_one_batch(");
+    assert!(batch.contains("Engine::start("));
+    assert!(batch.contains("run_batch("));
+    assert_eq!(commands.matches("Engine::start(").count(), 1);
+    assert_eq!(commands.matches("run_batch(").count(), 1);
+    // 待ちに足す道（`enqueue`）を使うのは、解析の命令と、取り込み後の自動の待ち入れだけ。
+    assert!(function_text(commands, "pub async fn epsilon_analyze(").contains("enqueue("));
+    let auto = function_text(commands, "pub fn queue_after_import(");
+    assert!(auto.contains("enqueue(app,"));
+    // 自動の待ち入れは、設定が入で、エンジンが見つかるときだけ。取り込みの成否には、何も返さない。
+    assert!(auto.contains("settings_of(app).epsilon_auto"));
+    assert!(auto.contains("locate_now(app).is_err()"));
+    assert!(!auto.contains("Result<"));
+    for other in [
+        "pub async fn epsilon_status(",
+        "pub async fn choose_epsilon_engine_dir(",
+        "pub async fn epsilon_cancel(",
+        "pub async fn read_epsilon_result(",
+    ] {
+        let body = function_text(commands, other);
+        for forbidden in ["enqueue(", "Engine::start(", "run_batch(", "run_worker("] {
+            assert!(!body.contains(forbidden), "{other}: {forbidden}");
+        }
+    }
+    // 取り込みの命令は、保存して状態を知らせたあとで、待ちに足す（失敗しても、取り込みの結果は変わらない）。
+    let import = read(&crate_dir().join("src").join("import").join("commands.rs"));
+    let save = function_text(product_part(&import), "pub async fn save_report(");
+    let emitted = save
+        .find("emit_state(&app, &state);")
+        .expect("状態を知らせる");
+    let queued = save
+        .find("crate::epsilon::commands::queue_after_import(&app, &id);")
+        .expect("待ちに足す");
+    assert!(emitted < queued);
+    assert!(save.contains("Ok(id)"));
+}
+
+/// Epsilon の Tauri コマンド（Rust の名前）。ウィジェットのコードは、どれにも触れない。
+const EPSILON_COMMANDS: &[&str] = &[
+    "epsilon_status",
+    "choose_epsilon_engine_dir",
+    "epsilon_analyze",
+    "epsilon_cancel",
+    "read_epsilon_result",
+];
+/// 画面側の窓口の名前（`api/epsilon.ts`）。
+const EPSILON_API_NAMES: &[&str] = &["epsilonApi", "onEpsilonProgress", "EVENT_EPSILON_PROGRESS"];
+
+#[test]
+fn f26_every_epsilon_command_refuses_calls_from_other_windows_and_the_widget_never_names_them() {
+    let commands = read(&crate_dir().join("src").join("epsilon").join("commands.rs"));
+    let product = product_part(&commands);
+    let declared = product.matches("#[tauri::command]").count();
+    assert_eq!(
+        declared,
+        EPSILON_COMMANDS.len(),
+        "命令の数が、一覧と合わない"
+    );
+    // どの命令も、検討画面（main）の窓から呼ばれたかを、最初に確かめる。
+    assert_eq!(product.matches("ensure_main(&window)?;").count(), declared);
+    assert!(product.contains("window.label() == MAIN_LABEL"));
+    for name in EPSILON_COMMANDS {
+        assert!(
+            product.contains(&format!("pub async fn {name}(")),
+            "{name} がある"
+        );
+    }
+    for chunk in product.split("#[tauri::command]").skip(1) {
+        let guard_at = chunk
+            .find("ensure_main(&window)?;")
+            .expect("命令に、窓の確認がある");
+        for early in [
+            "app.state",
+            "config_dir(",
+            "session_dir(",
+            "blocking(",
+            "locate_now(",
+            "enqueue(",
+            "settings_of(",
+            "set_settings_now(",
+        ] {
+            if let Some(at) = chunk.find(early) {
+                assert!(guard_at < at, "窓の確認より前に {early} を使っている");
+            }
+        }
+    }
+    // 起動のときに、命令が登録されている。
+    let lib = read(&crate_dir().join("src").join("lib.rs"));
+    for name in EPSILON_COMMANDS {
+        assert!(
+            lib.contains(&format!("epsilon::commands::{name},")),
+            "{name} が lib.rs に登録されていない"
+        );
+    }
+    // 選んだフォルダは、設定を変える共通の道（全部の窓に知らせる）を通って、設定に覚える。
+    assert!(
+        function_text(product, "pub async fn choose_epsilon_engine_dir(")
+            .contains("set_settings_now("),
+        "エンジンのフォルダは、設定を変える共通の道を通る"
+    );
+    // ウィジェットの画面のソースは、Epsilon の窓口の名前に触れない。
+    let widget_dir = repo_root()
+        .join("apps")
+        .join("desktop")
+        .join("src")
+        .join("widget");
+    for file in files_under(&widget_dir, &|p| {
+        has_ext(p, &["ts", "tsx"]) && !is_test_file(p)
+    }) {
+        let text = read(&file);
+        for name in EPSILON_COMMANDS.iter().chain(EPSILON_API_NAMES) {
+            assert!(
+                !text.contains(name),
+                "{}: ウィジェットが Epsilon の窓口 {name} に触れている",
+                file.display()
+            );
+        }
+    }
+    // 権限の一覧（capabilities）に、Epsilon の窓口を足していない（画面は、命令を、権限の一覧に頼らずに呼ぶ）。
+    for file in files_under(&crate_dir().join("capabilities"), &|p| {
+        has_ext(p, &["json"])
+    }) {
+        let text = read(&file);
+        for name in EPSILON_COMMANDS {
+            assert!(!text.contains(name), "{}: {name}", file.display());
+        }
+    }
+}
+
+// ---- F26・D-8: Epsilon の結果は、同期にも書き出しにも触れない ----
+
+#[test]
+fn f26_d8_neither_the_sync_nor_the_export_names_the_epsilon_results() {
+    for dir in ["sync", "study"] {
+        for file in files_under(&crate_dir().join("src").join(dir), &|p| has_ext(p, &["rs"])) {
+            let text = read(&file);
+            let code = without_comment_lines(product_part(&text));
+            for word in [
+                "crate::epsilon",
+                "EpsilonState",
+                "EPSILON_DIR",
+                "result_file",
+                ".json.gz",
+            ] {
+                assert!(
+                    !code.contains(word),
+                    "{}: 同期・書き出しが、Epsilon の結果の名前 {word} に触れている",
+                    file.display()
+                );
+            }
+            // 設定のうち、この PC だけの 2 つ（解析エンジンのフォルダと自動解析の入切）を書き出しに入れず、いまのまま残すための名前を除けば、
+            // 「epsilon」の語は、製品のコードに無い。
+            let without_settings = code
+                .replace("epsilon_engine_dir", "")
+                .replace("epsilon_auto", "");
+            assert!(
+                !without_settings.to_lowercase().contains("epsilon"),
+                "{}: 同期・書き出しが、Epsilon の名前に触れている",
+                file.display()
+            );
         }
     }
 }
