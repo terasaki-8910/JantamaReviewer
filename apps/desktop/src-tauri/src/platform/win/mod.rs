@@ -24,7 +24,7 @@ use crate::input_flow::Input;
 
 pub use clipboard::read_string as read_clipboard_string;
 pub use hook::start_input_hook;
-pub use process::hide_console_window;
+pub use process::{background_process, hide_console_window, programs_dir};
 pub use style::style_window;
 pub use trash::recycler;
 pub use webview::harden as harden_webview;
@@ -43,6 +43,9 @@ pub const FEATURES: Features = Features {
 
 /// 窓の移動の判定に、子のフレームの移動も届くか。WebView2 は、一番上のフレームの移動だけが届く。
 pub const NAVIGATION_SEES_SUBFRAMES: bool = false;
+
+/// Epsilon AI Reviewer の解析エンジン（F26）を呼べるか。Windows の版だけを探して使う。
+pub const EPSILON_SUPPORTED: bool = true;
 
 /// mjai の窓の User-Agent。WebView2 の既定のまま（Edge を名乗る）。
 pub fn mjai_user_agent() -> Option<String> {

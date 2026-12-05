@@ -33,6 +33,17 @@ pub use trash::recycler;
 /// 子のプロセス（解析エンジン）が、コンソールの窓を出さないようにする。macOS には、そのような窓は無いので、何もしない。
 pub fn hide_console_window(_command: &mut std::process::Command) {}
 
+/// 子のプロセスを、裏で動かす形にする（F26）。macOS では、Epsilon の解析エンジンを呼ばないので、何もしない。
+pub fn background_process(_command: &mut std::process::Command) {}
+
+/// Epsilon AI Reviewer を探す、今のユーザーへのインストール先（F26）。macOS には無い。
+pub fn programs_dir() -> Option<std::path::PathBuf> {
+    None
+}
+
+/// Epsilon AI Reviewer の解析エンジン（F26）を呼べるか。Windows の版だけを探して使うので、macOS は呼べない。
+pub const EPSILON_SUPPORTED: bool = false;
+
 /// OS の名前。
 pub const OS: Os = Os::Macos;
 

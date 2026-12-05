@@ -176,6 +176,13 @@ pub struct Settings {
     /// 盤面の「読み」（他家の聴牌と待ち。F23）を入にしているか（既定は切）。この PC だけの値なので、`skipped_update_version` と同じく、
     /// 同期（`sync::local::SETTING_NAMES`）にも書き出し（`PortableSettings`）にも入れず、記録を読み込んでも、いまのまま残る。
     pub reads_visible: bool,
+    /// Epsilon AI Reviewer の解析エンジン（`resources\engine`）のフォルダ（F26。下書きで、ユーザーの承認はまだ）。選んでいなければ `None` で、
+    /// そのときは環境変数 `JANTAMA_EPSILON_ENGINE`、次に今のユーザーへのインストール先から探す。この PC だけの値なので、
+    /// 同期（`sync::local::SETTING_NAMES`）にも書き出し（`PortableSettings`）にも入れず、記録を読み込んでも、いまのまま残る。
+    pub epsilon_engine_dir: Option<PathBuf>,
+    /// 取り込みに成功した半荘を、Epsilon でも自動で解析するか（F26。既定は入。下書きで、既定を入にするかはユーザーが決める）。
+    /// エンジンが見つかるときだけ働く。この PC だけの値で、同期にも書き出しにも入れない。
+    pub epsilon_auto: bool,
 }
 
 impl Default for Settings {
@@ -199,6 +206,8 @@ impl Default for Settings {
             replay_keys_revision: replay_keys::KEYS_REVISION,
             skipped_update_version: None,
             reads_visible: false,
+            epsilon_engine_dir: None,
+            epsilon_auto: true,
         }
     }
 }
@@ -298,6 +307,12 @@ impl Settings {
                 .flatten(),
             // 無い・真偽でない値は、切として読む（前の版の設定ファイルには、この項目が無い）。
             reads_visible: field(value, "reads_visible").unwrap_or(defaults.reads_visible),
+            // 無い・文字でない値・空の文字は、「選んでいない」として読む（前の版の設定ファイルには、この項目が無い）。
+            epsilon_engine_dir: field::<Option<PathBuf>>(value, "epsilon_engine_dir")
+                .flatten()
+                .filter(|dir| !dir.as_os_str().is_empty()),
+            // 無い・真偽でない値は、既定（入）として読む。
+            epsilon_auto: field(value, "epsilon_auto").unwrap_or(defaults.epsilon_auto),
         }
     }
 
@@ -776,6 +791,67 @@ mod tests {
         assert!(text.contains("\"reads_visible\": true"), "{text}");
         // 正規化しても、入のまま
         assert!(saved.normalized().reads_visible);
+    }
+
+    #[test]
+    fn f26_the_epsilon_settings_default_to_no_folder_and_auto_on_and_old_files_read_as_default() {
+        let defaults = Settings::default();
+        assert_eq!(defaults.epsilon_engine_dir, None);
+        assert!(defaults.epsilon_auto);
+        // 前の版の設定ファイル（この 2 項目が無い）は、既定として読む。ほかの項目は守る。
+        let old = Settings::from_json_str(r#"{ "sound": false, "daily_count": 8 }"#).unwrap();
+        assert_eq!(old.epsilon_engine_dir, None);
+        assert!(old.epsilon_auto);
+        assert!(!old.sound);
+        assert_eq!(old.daily_count, 8);
+        // 画面から届く設定にこの 2 項目が無くても（`#[serde(default)]`）、既定になる。
+        let from_page: Settings = serde_json::from_str(r#"{ "sound": false }"#).unwrap();
+        assert_eq!(from_page.epsilon_engine_dir, None);
+        assert!(from_page.epsilon_auto);
+        // 型の合わない値・空の文字は、既定として読む。ほかの項目は守る
+        for bad in ["null", "7", "\"\"", "true", "[1]"] {
+            let s = Settings::from_json_str(&format!(
+                r#"{{ "epsilon_engine_dir": {bad}, "epsilon_auto": {bad}, "sound": false }}"#
+            ))
+            .unwrap();
+            assert_eq!(s.epsilon_engine_dir, None, "{bad}");
+            // 真偽でない値は既定（入）、`true` は入
+            assert!(s.epsilon_auto, "{bad}");
+            assert!(!s.sound, "{bad}");
+        }
+        // 値は、そのまま読む
+        let set = Settings::from_json_str(
+            r#"{ "epsilon_engine_dir": "C:/Epsilon/engine", "epsilon_auto": false }"#,
+        )
+        .unwrap();
+        assert_eq!(
+            set.epsilon_engine_dir,
+            Some(PathBuf::from("C:/Epsilon/engine"))
+        );
+        assert!(!set.epsilon_auto);
+        assert_eq!(set.validate(), Ok(()));
+    }
+
+    #[test]
+    fn f26_the_epsilon_settings_are_saved_read_back_and_always_written_to_the_file() {
+        let dir = temp_dir();
+        let path = settings_path(dir.path());
+        Settings::default().save(&path).unwrap();
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("\"epsilon_engine_dir\": null"), "{text}");
+        assert!(text.contains("\"epsilon_auto\": true"), "{text}");
+        let saved = Settings {
+            epsilon_engine_dir: Some(dir.path().join("engine")),
+            epsilon_auto: false,
+            ..Settings::default()
+        };
+        saved.save(&path).unwrap();
+        let loaded = Settings::load(&path).unwrap();
+        assert_eq!(loaded, saved);
+        // 正規化しても、そのまま
+        let normalized = saved.clone().normalized();
+        assert_eq!(normalized.epsilon_engine_dir, saved.epsilon_engine_dir);
+        assert!(!normalized.epsilon_auto);
     }
 
     #[test]
