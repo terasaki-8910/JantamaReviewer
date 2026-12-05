@@ -12,6 +12,9 @@
  * - Rating: `gameRating` / `handRatings`（E-12）、段階: `gradeOfScore` / `gradeOfRating`（E-13、E-60。決まった区切り `GRADE_LOWER_BOUNDS`）
  * - AI との比べ（F18、E-48）: `aiMetricsOf`（半荘の判断の数・AI の1位と同じだった数・悪手の数〔実戦の行動の確率が基準より低い。数は `listDisagreements` の total と同じ〕と、
  *   AI 一致率・類似度〔Rating と同じ式〕・悪手率。判断が無ければ値は null）、半荘をまとめるのは `totalAiMetrics`（もとの数を足して出し直す）
+ * - Epsilon-Prism の解析結果（F26。試作・未承認。画面にはまだ使わない）: `readEpsilonResult`（形の番号 6 と 7。`readEpsilonResultV6` / `readEpsilonResultV7`・`readEpsilonResultText`）で読み、
+ *   `alignEpsilon` で半荘の判断ごとに当てはめる（席と cause = `Decision.eventIndex` が鍵。打牌はツモ切りと手出しをまとめ、リーチは宣言つきの打牌の最小の損失、
+ *   宣言牌の局面は宣言つきの打牌だけに絞って引き直す）。指標は `epsilonMetrics`（一致率・実戦の手の損失の平均・悪手の数。基準は引数 `EpsilonBadMoveRule`）
  * - 局の結果と暫定の〇△✕: `summarizeKyokus`（E-6）、評価の突き合わせ: `alignRatings`（E-7）
  * - 解き直しの予定: `scheduleReview`（E-5。答えを選び直した問題は間隔を進めない）・`scheduleFirstReview`（出題で答えたら 1 日後。E-25）・
  *   `studyDate`（出題・解き直しの「今日」。午前 4 時まで前の日）、牌譜リンク: `parsePaipuLink`（E-9）、MAKA の打牌: `recordMakaMove`（E-14）
@@ -106,6 +109,7 @@ export * from './danger';
 export * from './decision';
 export * from './decision-ref';
 export * from './disagreement';
+export * from './epsilon';
 export * from './discard-compare';
 export * from './fu-detail';
 export * from './fine-miss';

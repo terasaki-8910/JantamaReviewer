@@ -120,6 +120,24 @@ describe('公開 API（src/index.ts）', () => {
     }
   });
 
+  it('F26 Epsilon-Prism の結果の読み取り・当てはめ・指標の入口が使える', () => {
+    for (const name of [
+      'readEpsilonResult',
+      'readEpsilonResultV6',
+      'readEpsilonResultV7',
+      'readEpsilonResultText',
+      'alignEpsilon',
+      'epsilonCandidatesOf',
+      'epsilonActionOf',
+      'epsilonActionKey',
+      'epsilonMetrics',
+      'isEpsilonBadMove',
+    ] as const) {
+      expect(typeof engine[name], name).toBe('function');
+    }
+    expect(engine.DEFAULT_EPSILON_BAD_MOVE_RULE).toEqual({ kind: 'prob', below: 0.05 });
+  });
+
   it('E-48 AI 一致率・類似度・悪手率の入口が使える', () => {
     for (const name of ['aiMetricsOf', 'aiMetricsOfEntries', 'totalAiMetrics', 'formatRatePercent', 'formatSimilarity'] as const) {
       expect(typeof engine[name], name).toBe('function');
