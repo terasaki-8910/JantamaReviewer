@@ -4,7 +4,8 @@
  * 画面の部品は、まだ Epsilon を使わない（見た目はあとで決める）ので、ここで見るのは、偽物の答えと、画面が何も変わらないことだけ。
  *
  * - 結果のある半荘は `read_epsilon_result` が文書の文字を返し、その文字は、エンジンの読み取りと当てはめを通る。無い半荘は null
- * - 解析は待ちに足すだけ: 結果のある半荘・待っている半荘・知らない半荘は足さず、数える。取り消すと待ちが空になる
+ * - 解析は待ちに足すだけ。「結果の無い半荘すべて」は、取り込んでいない半荘と結果のある半荘を足さず数える。名前を指すと、待っている半荘・知らない
+ *   半荘は足さず、結果のある半荘は解析し直す。取り消すと待ちが空になる（Rust 側の `epsilon_analyze` と同じ決まり）
  * - 設定を付けなければ、エンジンは見つからず、結果は 1 つも無い（これまでの画面の試験は、何も変わらない）
  */
 import { alignEpsilon, importReportText, readEpsilonResultText } from '@jantama/engine';
@@ -124,7 +125,7 @@ describe('Epsilon の偽物（F26）', () => {
     }
   });
 
-  it('解析は待ちに足すだけ: 結果のある半荘・待っている半荘・知らない半荘は足さず、数える。取り消すと待ちが空になる', async () => {
+  it('解析は待ちに足すだけ: すべて頼むと取り込んでいない半荘・結果のある半荘は数えるだけ。名前を指すと待っている半荘は足さない。取り消すと待ちが空になる', async () => {
     const { page, close } = await open({
       epsilon: {
         status: { available: true, engineDir: 'C:\\engine', source: 'env', reason: null, model: { id: 'epsilon-prism', revision: 'v760', displayName: 'Epsilon-Prism', version: 'v760' } },
@@ -132,13 +133,13 @@ describe('Epsilon の偽物（F26）', () => {
       },
     });
     try {
-      type Queued = { queued: string[]; alreadyQueued: number; alreadyDone: number; unknown: string[] };
+      type Queued = { queued: string[]; alreadyQueued: number; alreadyDone: number; withoutReport: number; unknown: string[] };
       const first = await invoke<Queued>(page, 'epsilon_analyze', { sessionIds: null });
-      // 結果のある FX-4 は足さず、残り 2 つ（新しい順ではなく、一覧の順）を足す
-      expect(first.alreadyDone).toBe(1);
-      expect([...first.queued].sort()).toEqual([NOT_IMPORTED.session.id, OTHER.session.id].sort());
-      const second = await invoke<Queued>(page, 'epsilon_analyze', { sessionIds: [OTHER.session.id, 'nothing'] });
-      expect(second).toMatchObject({ queued: [], alreadyQueued: 1, unknown: ['nothing'] });
+      // 結果のある FX-4 は足さず、取り込んでいない半荘は数えるだけ。残りの 1 つ（FX-5）を足す
+      expect(first).toEqual({ queued: [OTHER.session.id], alreadyQueued: 0, alreadyDone: 1, withoutReport: 1, unknown: [] });
+      // 名前を指したときは、待っているものは足さず、知らない名前は unknown。結果があっても、指せば解析し直す（待ちに足す）
+      const second = await invoke<Queued>(page, 'epsilon_analyze', { sessionIds: [OTHER.session.id, FX4.session.id, 'nothing'] });
+      expect(second).toMatchObject({ queued: [FX4.session.id], alreadyQueued: 1, unknown: ['nothing'] });
       expect(await invoke(page, 'epsilon_status')).toMatchObject({ available: true, running: true, busy: 2 });
       await invoke(page, 'epsilon_cancel');
       expect(await invoke(page, 'epsilon_status')).toMatchObject({ running: false, busy: 0 });

@@ -533,19 +533,26 @@ export function tauriMockScript(scenario: Scenario): string {
         epsilonStatus.source = args.path === null ? null : 'setting';
         return epsilonCurrentStatus();
       case 'epsilon_analyze': {
-        var wanted = args.sessionIds || sessions.map(function (s) { return s.id; });
+        // Rust 側と同じ決まり: 名前を指したときは、半荘が無ければ unknown、待っていれば alreadyQueued、そうでなければ待ちに足す（結果があっても、解析し直す）。
+        // 指さないとき（結果の無い半荘すべて）は、新しい順に、取り込んだ結果（report）が無ければ withoutReport、結果があれば alreadyDone と数えるだけ
+        var named = args.sessionIds !== null && args.sessionIds !== undefined;
+        var wanted = named
+          ? args.sessionIds
+          : sessions.map(function (s) { return s.id; }).sort().reverse();
         var queued = [];
         var already = 0;
         var done = 0;
+        var noReport = 0;
         var unknown = [];
         wanted.forEach(function (id) {
           if (!sessions.some(function (s) { return s.id === id; })) unknown.push(id);
-          else if (epsilonResults[id] !== undefined) done += 1;
+          else if (!named && reports[id] === undefined) noReport += 1;
+          else if (!named && epsilonResults[id] !== undefined) done += 1;
           else if (epsilonWaiting.indexOf(id) >= 0 || queued.indexOf(id) >= 0) already += 1;
           else queued.push(id);
         });
         epsilonWaiting = epsilonWaiting.concat(queued);
-        return { queued: queued, alreadyQueued: already, alreadyDone: done, withoutReport: 0, unknown: unknown };
+        return { queued: queued, alreadyQueued: already, alreadyDone: done, withoutReport: noReport, unknown: unknown };
       }
       case 'epsilon_cancel': epsilonWaiting = []; return null;
       case 'read_epsilon_result': return epsilonResults[args.sessionId] === undefined ? null : JSON.parse(JSON.stringify(epsilonResults[args.sessionId]));
