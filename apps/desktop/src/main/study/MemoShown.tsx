@@ -9,7 +9,7 @@ export function MemoShown({ memos }: { memos: readonly ShownMemo[] }) {
   if (memos.length === 0) return null;
   return (
     <div className="q-sec memo-shown" data-memo="shown">
-      <h2 className="sec-title">終局直後のメモ</h2>
+      <h2 className="sec-title compact">終局直後のメモ</h2>
       {memos.map((item, index) => (
         <div className="memo-item" key={`${item.source}-${item.label}-${index}`}>
           {memos.length > 1 && <p className="memo-from">{item.label}</p>}

@@ -24,13 +24,13 @@
   align-items: center;
   justify-content: center;
   gap: var(--s2);
-  min-height: 36px;
+  min-height: var(--ctl-h);
   padding: 0 var(--s4);
   background: transparent;
   color: var(--ink);
   border: 1px solid var(--line-strong);
   border-radius: var(--r2);
-  font-size: 14px;
+  font-size: var(--fs-3);
   line-height: 1.2;
   white-space: nowrap;
   transition:
@@ -55,9 +55,39 @@
   transform: translateY(1px);
 }
 
+/*
+  ボタンの 4 段（UI の一新 4.4。1 画面に塗りのボタンは 1 つ）:
+  主 = .btn.primary（緑の塗り。下の「取り込み」の節）・副 = .btn（縁あり・塗りなし）・静か = .btn.quiet（下）・アイコン = .icon-btn。
+  .btn.tonal（緑の淡い塗り）は「待っている・選んでいる」状態だけに使い、繰り返す操作には使わない。
+*/
 .btn.tonal {
   background: var(--accent-fill);
   border-color: var(--accent);
+}
+
+/*
+  静かな段: 縁なし・塗りなし、乗ると --hover。行ごとの操作・繰り返す操作。
+  名前は .btn.quiet（.btn.ghost ではない）。hanchan.css に、入力の仮置きのボタンと段階の仮の印が使う裸の .ghost があり、
+  その規則の中身がそのまま移ってしまうため。一方、文字用の裸の .quiet（下。12.5px・薄墨・余白 0）は、
+  .btn.quiet にも当たるので、その 4 つをここで書き直す。
+*/
+.btn.quiet {
+  margin: 0;
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink);
+  font-size: var(--fs-3);
+  line-height: 1.2;
+}
+
+.btn.quiet:disabled {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+.btn.quiet:hover:not(:disabled) {
+  border-color: transparent;
 }
 
 .icon-btn {
@@ -321,12 +351,86 @@ textarea.input {
 
 .head,
 .page {
-  max-width: 1240px;
+  max-width: var(--page-w);
   margin-inline: auto;
 }
 
 .page {
   padding-top: 18px;
+}
+
+/*
+  文書のページの見出し（UI の一新 4.4。今日の出題・ログ・週の集計・成績・設定・取り込みなど、読むページ）。
+  題（明朝 26px）と、その下の 13px の補足 1 行、操作は右。題の下に罫線は引かず、余白（--s5）で本文と区切る。
+  出題・通して見る画面・半荘のページの .head・.title は、これとは別のまま（高さの決まり U-39・U-58・U-65 に効くため）。
+  .page-lead は題・補足（と、題のそばの説明のアイコン）をひとまとめにする入れ物。補足は、いつも題の次の行に出る。
+  .narrow は読むページ（今日の出題・ログ・設定・取り込み）の幅の上限 --page-w-narrow。見出しと本文（.page）の両方に付ける。
+*/
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s2) var(--s5);
+  max-width: var(--page-w);
+  margin-inline: auto;
+}
+
+.page-head.narrow,
+.page.narrow {
+  max-width: var(--page-w-narrow);
+}
+
+.page-head + .page {
+  padding-top: var(--s5);
+}
+
+.page-lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s2);
+  min-width: 0;
+}
+
+.page-title {
+  margin: 0;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: var(--fs-6);
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+
+/* 取り込みの知らせを閉じたあとに、見出しへキーボードの位置を戻すことがある（そのとき、枠は出さない） */
+.page-title:focus {
+  outline: none;
+}
+
+.page-meta {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-2);
+  line-height: 1.5;
+}
+
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-left: auto;
+}
+
+/* 題のあとの頭のひとこと（明朝 20px。週の集計など。数から作る決まった文を置く） */
+.lede {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: var(--fs-5);
+  font-weight: 400;
+  line-height: 1.5;
+  text-wrap: pretty;
 }
 
 .notice {
@@ -614,13 +718,24 @@ fieldset.setting:not(:first-child) {
   min-width: 0;
 }
 
+/*
+  節の見出し（UI の一新 4.4）: 16px の太字・墨。文書のページ（半荘・週の集計・成績・取り込みなど）の節に使う。
+  数は薄墨で後ろに、操作は右端に静かなボタンで置く。
+  .sec-title.compact は、今までの 13px・薄墨の形。答えの欄（出題・解き直し・通して見る画面）とサイドバーの、
+  詰めた所に付ける（高さの決まり U-39・U-58・U-65 を動かさないため）。余白（margin）は、どちらも同じ。
+*/
 .sec-title {
   margin: 0 0 var(--s2);
-  font-size: 13px;
+  font-size: var(--fs-4);
   font-weight: 700;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.sec-title.compact {
+  font-size: var(--fs-2);
   color: var(--muted);
   letter-spacing: 0.02em;
-  line-height: 1.4;
 }
 
 /* 見出しと、そのそばの説明のアイコン（InfoTip）。アイコンの押せる範囲（28px）が、見出しの行を高くしないように、上下の余白を負にする */
@@ -879,18 +994,35 @@ fieldset.setting:not(:first-child) {
   color: var(--ink);
 }
 
+/*
+  札（UI の一新 4.4）: 状態を示す、押せない小さな文字。高さ 20px・角 4px・縁なし・--hover の塗りに墨の文字。
+  .tag.doubt = 迷い（--accent-fill に緑の文字）、.tag.you = 自分の手の差（--you-fill に朱の文字）。
+  押せる選択肢（.pill・.chip）と、ボタン・リンクの形の札は、これを使わず、丸い縁のまま。
+  縁は 1px の透明: 見た目は縁なしだが、.tag.est（hanchan.css）・.tag.mis と、解決した場面の札（replay.css）が
+  border-color だけを指定して作る枠は、そのまま残る。
+*/
 .tag {
   display: inline-flex;
   align-items: center;
   min-height: 20px;
   padding: 0 var(--s2);
-  background: var(--accent-fill);
-  border: 1px solid var(--accent);
-  border-radius: 999px;
+  background: var(--hover);
+  border: 1px solid transparent;
+  border-radius: var(--r1);
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--fs-1);
   font-weight: 700;
   line-height: 1.2;
+}
+
+.tag.doubt {
+  background: var(--accent-fill);
+  color: var(--accent);
+}
+
+.tag.you {
+  background: var(--you-fill);
+  color: var(--you);
 }
 
 .fallback {
@@ -927,6 +1059,145 @@ fieldset.setting:not(:first-child) {
 
 .offer .spacer {
   flex: 1 1 8em;
+}
+
+/* ---------- 指標の帯・表・一覧の行（UI の一新 4.4。段階 B の画面が使う） ---------- */
+
+/*
+  指標の帯: 1 枚の面を縦の罫で区切る。各欄は、小さなラベル（.ms-label。12px 薄墨）・大きな数（.ms-value。26px 太字。
+  単位は、その中に .ms-unit で置く）・補足 1 行（.ms-sub。12px 薄墨）。カードを並べない。
+  div・span・dl の dt・dd のどれに付けても同じ見た目になるように、display と余白を、どの部品にも書く
+  （半荘のページの div.head-metrics の中は div を使えず、span か dt・dd を使うため）。
+  欄は --ms-min より狭くならず、足りなければ折り返す。区切りの罫は、欄の左と上に box-shadow で描き、
+  端の分は、外枠の overflow: hidden で切る（折り返しても、縦と横の罫が欄の間にだけ出る）。
+*/
+.metric-strip {
+  --ms-min: 8.5rem;
+
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+}
+
+.ms-cell {
+  display: grid;
+  flex: 1 1 var(--ms-min);
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  box-shadow: -1px -1px 0 0 var(--line);
+}
+
+.ms-label,
+.ms-sub {
+  display: block;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-1);
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.ms-value {
+  display: block;
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--fs-6);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.ms-unit {
+  display: inline;
+  margin-inline: 2px 0;
+  color: var(--muted);
+  font-size: var(--fs-3);
+  font-weight: 400;
+}
+
+/*
+  表: 見出しの行は 12px 薄墨、行の高さ 40px、罫は --line。数の列（.num）は右寄せ・等幅（桁をそろえる所だけ等幅）。
+*/
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-2);
+  line-height: 1.5;
+}
+
+.data-table th,
+.data-table td {
+  padding: 0 var(--s3);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.data-table td,
+.data-table tbody th {
+  height: var(--row-h);
+  font-weight: 400;
+}
+
+.data-table thead th {
+  height: var(--ctl-h-sm);
+  color: var(--muted);
+  font-size: var(--fs-1);
+  font-weight: 400;
+}
+
+.data-table th.num,
+.data-table td.num {
+  text-align: right;
+}
+
+.data-table td.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+  一覧の行: 押せる行（button・a。乗ると --hover、選んだ行は --accent-fill）。高さは --row-h 以上。
+  行ごとの操作は、行の右上に固定して置く（可変の高さの行の規則。sessions.css の .row-more が前例）。
+*/
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-height: var(--row-h);
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  background: transparent;
+  border: 0;
+  border-radius: var(--r2);
+  color: var(--ink);
+  font-size: var(--fs-3);
+  line-height: 1.4;
+  text-align: left;
+  text-decoration: none;
+  transition: background-color 120ms ease;
+}
+
+.list-row:hover {
+  background: var(--hover);
+}
+
+.list-row[aria-current]:not([aria-current="false"]),
+.list-row[aria-selected="true"],
+.list-row.is-sel {
+  background: var(--accent-fill);
 }
 
 /* ---------- サイドバーの出す・しまう・引き出し（U-32、R11-15。承認済みの見本は、11回目のシートの rail-a） ----------
@@ -1003,7 +1274,8 @@ fieldset.setting:not(:first-child) {
     padding: var(--s4) var(--s4) var(--s6);
   }
 
-  .title {
+  .title,
+  .page-title {
     font-size: 22px;
   }
 

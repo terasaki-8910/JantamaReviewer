@@ -141,14 +141,14 @@ export function DangerPanel({ box, dora }: PanelProps) {
       <div className="sec-head">
         {classified ? (
           <>
-            <h2 className="sec-title">守備の目安（{DANGER_CAPTION}）</h2>
+            <h2 className="sec-title compact">守備の目安（{DANGER_CAPTION}）</h2>
             <InfoTip label="守備の目安の説明" id="dg-hint">
               {DANGER_HINT}
             </InfoTip>
           </>
         ) : (
           <>
-            <h2 className="sec-title">守備の目安（副露の気配）</h2>
+            <h2 className="sec-title compact">守備の目安（副露の気配）</h2>
             <InfoTip label="守備の目安の説明" id="dg-hint">
               {SIGN_HINT}
             </InfoTip>

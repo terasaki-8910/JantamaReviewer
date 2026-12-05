@@ -254,7 +254,7 @@ export function YakuSection({ box, dora }: SectionProps) {
   return (
     <div className="q-sec" data-ai="yaku-box">
       <div className="sec-head">
-        <h2 className="sec-title">
+        <h2 className="sec-title compact">
           <button type="button" className="yk-toggle" aria-expanded={open} aria-controls={detailsId} onClick={toggle}>
             <Icon name="chevronRight" className="chev" />
             役

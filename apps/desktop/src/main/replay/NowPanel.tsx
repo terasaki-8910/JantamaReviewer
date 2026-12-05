@@ -76,7 +76,7 @@ export function NowPanel({ timeline, step, scenes, answered, go, above, evaluati
       )}
       <div className="scenes-h">
         <div className="sec-head">
-          <h2 className="sec-title">この半荘の場面</h2>
+          <h2 className="sec-title compact">この半荘の場面</h2>
           <InfoTip label="場面の一覧の操作の説明" id="sc-hint">
             場面を押すと、その場面へ飛びます。場面に着くまで、AIの答えは出ません。
           </InfoTip>

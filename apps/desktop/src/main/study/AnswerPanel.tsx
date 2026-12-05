@@ -175,7 +175,7 @@ function OptionGroup({ options, choice, calledFrom, dora, onChoose }: OptionGrou
 
   return (
     <fieldset className="q-choices" role="radiogroup">
-      <legend className="sec-title">自分の答え</legend>
+      <legend className="sec-title compact">自分の答え</legend>
       {options.map((option, index) => {
         const withTiles = option.use.length > 0 || option.called !== null;
         return (
@@ -276,7 +276,7 @@ function AnsweringForm({ decision, quiz, pickedTile, options, calledFrom, dora, 
       <SceneLine decision={decision} />
       {decision.kind === 'discard' ? (
         <>
-          <h2 className="sec-title">自分の答え</h2>
+          <h2 className="sec-title compact">自分の答え</h2>
           <div className="pick" aria-live="polite">
             <PickedTile tile={pickedTile} dora={dora} />
           </div>
@@ -284,7 +284,7 @@ function AnsweringForm({ decision, quiz, pickedTile, options, calledFrom, dora, 
       ) : decision.kind === 'riichi' && riichi !== null ? (
         // リーチの判断（E-63）: 手牌から切る牌を選ぶとダマの答え。「リーチ」を押すと宣言牌を選ぶ段になる
         <>
-          <h2 className="sec-title">自分の答え</h2>
+          <h2 className="sec-title compact">自分の答え</h2>
           <div className="pick" aria-live="polite">
             <PickedRiichi choice={quiz.choice} riichi={riichi} dora={dora} />
           </div>
@@ -645,7 +645,7 @@ export function AnswerPanel(props: AnswerPanelProps) {
           {/* 答えのフォームのあとに置く（手牌から Tab で、理由・答え合わせへ続く順を変えない）。答えを出す前なら、いつでも書ける・直せる */}
           {props.memoEditor !== undefined && (
             <div className="q-sec memo-editor" data-memo="editor">
-              <h2 className="sec-title">終局直後のメモ</h2>
+              <h2 className="sec-title compact">終局直後のメモ</h2>
               {props.memoEditor}
             </div>
           )}
