@@ -578,6 +578,81 @@ fieldset.setting:not(:first-child) {
   accent-color: var(--accent);
 }
 
+/*
+  設定の行（UI の一新 5.8）。
+  複数の部品を持つ欄（迷いマークのボタン・データの保存先・記録の書き出し・同期・窓を探す語・読み取りモデル・更新）の題は、
+  16px・太字・墨（4.4 の節の見出し）。欄の中の小さな見出し（同期の欄の項目名など）は、そのまま。
+  1 つの部品だけの行（選択肢・チェック）の名前は、14px・太字・墨（欄の題より一段下の「行の名前」）。
+  1 つの部品だけの行（.split の選択肢、チェック）は、幅 640px 以上で「名前と説明は左、部品は右」の 2 列。640px 未満は今までの 1 列。
+  本文（.main）の幅で決める（窓の幅ではなく、サイドバーを除いた幅。.main が container）。複数の部品を持つ欄は、部品に幅が要るので、1 列のまま。
+*/
+.settings legend.lbl,
+.settings .lbl.field-label,
+.settings .field > label {
+  color: var(--ink);
+  font-size: var(--fs-4);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.setting.split > legend,
+.settings > .setting > .check {
+  color: var(--ink);
+  font-size: var(--fs-3);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* 選択肢の行の名前（legend）は、float で「描く見出し」から外して、ふつうの項目にする（そうしないと、枠の上の辺に載って、2 列に置けない） */
+.setting.split > legend {
+  float: left;
+  margin-bottom: 0;
+}
+
+fieldset.setting.split {
+  padding-top: var(--s4);
+}
+
+fieldset.setting.split:not(:first-child) {
+  margin-top: 0;
+}
+
+@container main (width >= 640px) {
+  .setting.split {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--s5);
+  }
+
+  .setting.split > legend {
+    display: flex;
+    grid-column: 1;
+    grid-row: 1;
+    align-items: center;
+    min-height: var(--ctl-h);
+  }
+
+  .setting.split > .quiet {
+    grid-column: 1;
+    grid-row: 2;
+    max-width: 62ch;
+  }
+
+  .setting.split > .pills {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+  }
+
+  .settings > .setting > .check {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+  }
+
+  .settings > .setting > .check + .quiet {
+    max-width: 62ch;
+  }
+}
+
 .path {
   margin: 0;
   flex: 1;

@@ -356,7 +356,7 @@ export function SettingsPage({ onRecordsModal, onRecordsReplaced, recordsNotice 
 
           {/* 迷いだけのウィジェットは 48px 角で、形を選べない（切にすると、選んでいた形に戻る） */}
           {features.widget && !doubtOnly && (
-            <fieldset className="setting pills-set">
+            <fieldset className="setting pills-set split">
               <legend className="lbl">ウィジェットの形</legend>
               <div className="pills">
                 {ORIENTATION_CHOICES.map((choice) => (
@@ -433,7 +433,7 @@ export function SettingsPage({ onRecordsModal, onRecordsReplaced, recordsNotice 
             </div>
           )}
 
-          <fieldset className="setting pills-set" aria-describedby="daily-count-help">
+          <fieldset className="setting pills-set split" aria-describedby="daily-count-help">
             <legend className="lbl">1日に出す数</legend>
             <div className="pills">
               {dailyCountChoices(dailyCountOf(settings.daily_count)).map((count) => (
@@ -454,7 +454,7 @@ export function SettingsPage({ onRecordsModal, onRecordsReplaced, recordsNotice 
             </p>
           </fieldset>
 
-          <fieldset className="setting pills-set" aria-describedby="close-call-help">
+          <fieldset className="setting pills-set split" aria-describedby="close-call-help">
             <legend className="lbl">僅差の局面</legend>
             <div className="pills">
               {CLOSE_CALL_CHOICES.map((choice) => (
