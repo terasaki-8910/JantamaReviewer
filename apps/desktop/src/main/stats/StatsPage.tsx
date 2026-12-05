@@ -249,9 +249,9 @@ export function StatsPage({ sessions, summaries }: StatsPageProps) {
 
   if (!ready || model === null) {
     return error === null ? (
-      <StudyNotice title="成績">読み込み中です。</StudyNotice>
+      <StudyNotice title="成績" doc="wide">読み込み中です。</StudyNotice>
     ) : (
-      <StudyNotice title="成績" alert>
+      <StudyNotice title="成績" alert doc="wide">
         記録を読めませんでした: {error}
       </StudyNotice>
     );
@@ -260,12 +260,10 @@ export function StatsPage({ sessions, summaries }: StatsPageProps) {
   const anyImported = sessions.some((session) => session.report_path !== null);
   return (
     <ChartTipProvider>
-      <header className="head qhead">
-        <div className="q-main">
-          <div className="q-l st-title">
-            <h1 className="title">成績</h1>
-            <InfoTip label="成績の数え方の説明">{STATS_HINT}</InfoTip>
-          </div>
+      <header className="page-head">
+        <div className="page-lead">
+          <h1 className="page-title">成績</h1>
+          <InfoTip label="成績の数え方の説明">{STATS_HINT}</InfoTip>
         </div>
       </header>
       <div className="page">

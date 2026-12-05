@@ -119,9 +119,9 @@ export function TodayPage({ onOpen, onRetry, onReviewAhead, onCloseCalls }: Toda
 
   if (!study.ready) {
     return study.error === null ? (
-      <StudyNotice title="今日の出題">読み込み中です。</StudyNotice>
+      <StudyNotice title="今日の出題" doc="narrow">読み込み中です。</StudyNotice>
     ) : (
-      <StudyNotice title="今日の出題" alert>
+      <StudyNotice title="今日の出題" alert doc="narrow">
         答えの記録を読めませんでした: {study.error}
       </StudyNotice>
     );
@@ -133,11 +133,11 @@ export function TodayPage({ onOpen, onRetry, onReviewAhead, onCloseCalls }: Toda
   if (items.length === 0 && rest.length === 0) {
     return (
       <>
-        <StudyNotice title="今日の出題">
+        <StudyNotice title="今日の出題" doc="narrow">
           出す問題がありません。検討結果を取り込んだ半荘に、AIとの差が大きい局面や、迷いに結びついた局面があると、ここに出ます。
         </StudyNotice>
         {closeAvailable && (
-          <div className="page">
+          <div className="page narrow">
             <CloseCallsLink onCloseCalls={onCloseCalls} />
           </div>
         )}
@@ -171,14 +171,12 @@ export function TodayPage({ onOpen, onRetry, onReviewAhead, onCloseCalls }: Toda
   };
   return (
     <>
-      <header className="head qhead">
-        <div className="q-main">
-          <div className="q-l">
-            <h1 className="title">今日の出題</h1>
-          </div>
+      <header className="page-head narrow">
+        <div className="page-lead">
+          <h1 className="page-title">今日の出題</h1>
         </div>
       </header>
-      <div className="page">
+      <div className="page narrow">
         <div className="q-top">
           <div className="q-prog">
             <div className="nums">

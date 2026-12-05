@@ -80,9 +80,9 @@ export function WeekPage({ sessions, summaries }: WeekPageProps) {
 
   if (!ready || byWeek === null) {
     return error === null ? (
-      <StudyNotice title="週の集計">読み込み中です。</StudyNotice>
+      <StudyNotice title="週の集計" doc="wide">読み込み中です。</StudyNotice>
     ) : (
-      <StudyNotice title="週の集計" alert>
+      <StudyNotice title="週の集計" alert doc="wide">
         答えの記録を読めませんでした: {error}
       </StudyNotice>
     );
@@ -95,11 +95,9 @@ export function WeekPage({ sessions, summaries }: WeekPageProps) {
 
   return (
     <ChartTipProvider>
-      <header className="head qhead">
-        <div className="q-main">
-          <div className="q-l">
-            <h1 className="title">週の集計</h1>
-          </div>
+      <header className="page-head">
+        <div className="page-lead">
+          <h1 className="page-title">週の集計</h1>
         </div>
       </header>
       <div className="page">

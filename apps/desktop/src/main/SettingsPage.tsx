@@ -225,8 +225,10 @@ export function SettingsPage({ onRecordsModal, onRecordsReplaced, recordsNotice 
   if (!settings) {
     return (
       <>
-        <header className="head">
-          <h1 className="title">設定</h1>
+        <header className="page-head narrow">
+          <div className="page-lead">
+            <h1 className="page-title">設定</h1>
+          </div>
         </header>
       </>
     );
@@ -251,10 +253,12 @@ export function SettingsPage({ onRecordsModal, onRecordsReplaced, recordsNotice 
 
   return (
     <>
-      <header className="head">
-        <h1 className="title">設定</h1>
+      <header className="page-head narrow">
+        <div className="page-lead">
+          <h1 className="page-title">設定</h1>
+        </div>
       </header>
-      <div className="page">
+      <div className="page narrow">
         {startupNote && (
           <p className="notice selectable" role="status">
             {startupNote}

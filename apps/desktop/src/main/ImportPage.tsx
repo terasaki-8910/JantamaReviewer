@@ -40,10 +40,12 @@ export function ImportPage({ flow, onOpenSession }: Props) {
 
   return (
     <>
-      <header className="head">
-        <h1 className="title">検討結果を取り込む</h1>
+      <header className="page-head narrow">
+        <div className="page-lead">
+          <h1 className="page-title">検討結果を取り込む</h1>
+        </div>
       </header>
-      <div className="page">
+      <div className="page narrow">
         <div className="import-flow">
           {state.phase === 'prompt' && state.notice && (
             <p className="notice" role="alert">
