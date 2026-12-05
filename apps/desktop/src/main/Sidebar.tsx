@@ -244,7 +244,7 @@ export function Sidebar({
         <div className="side-top">
           <button
             type="button"
-            className="btn primary import"
+            className="btn import"
             aria-current={view.kind === 'import' ? 'page' : undefined}
             title="検討結果を取り込む"
             onClick={onImport}

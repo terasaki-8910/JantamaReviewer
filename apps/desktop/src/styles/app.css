@@ -266,7 +266,7 @@ textarea.input {
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 38px;
+  min-height: var(--ctl-h);
   padding: 0 10px;
   background: transparent;
   border: 0;
@@ -297,8 +297,7 @@ textarea.input {
 
 .count {
   margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: var(--fs-1);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   font-weight: 400;
@@ -835,12 +834,17 @@ fieldset.setting:not(:first-child) {
   gap: var(--s3);
 }
 
+/* サイドバーの「検討結果を取り込む」: 副のボタン（縁あり・塗りなし）に、緑のアイコン。ページの主な操作と競わない（UI の一新 5.1）。高さは項目の行と同じ 36px */
 .import {
   width: 100%;
   justify-content: flex-start;
   gap: 10px;
-  min-height: 40px;
+  min-height: var(--ctl-h);
   padding: 0 9px;
+}
+
+.btn.import .ic {
+  color: var(--accent);
 }
 
 .import-flow {

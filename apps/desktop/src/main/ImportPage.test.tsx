@@ -66,13 +66,14 @@ beforeEach(() => {
 });
 
 describe('サイドバーの「検討結果を取り込む」', () => {
-  it('サイドバーの上に、主な操作として置く。押すと取り込みのページになり、いまのページに印が付く', async () => {
+  it('サイドバーの上に、副のボタン（縁あり・塗りなし。ページの主な操作と競わない）として置く。押すと取り込みのページになり、いまのページに印が付く', async () => {
     installTauriMock({ handlers: importHandlers([]) });
     const user = userEvent.setup();
     render(<App />);
     const side = screen.getByRole('complementary', { name: 'サイドバー' });
     const button = within(side).getByRole('button', { name: IMPORT_BUTTON });
-    expect(button).toHaveClass('primary');
+    expect(button).toHaveClass('btn', 'import');
+    expect(button).not.toHaveClass('primary');
     expect(button).not.toHaveAttribute('aria-current');
     // 見出し（サイドバーを閉じる・検索・← →）のすぐ下、行き先（今日の出題・解き直し・ログ・週の集計）より前にある。
     const order = Array.from(side.querySelectorAll('button')).map((b) => b.getAttribute('title'));
