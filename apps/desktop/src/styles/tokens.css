@@ -40,6 +40,24 @@
   --r2: 6px;
   --r3: 8px;
 
+  /*
+    UI の一新（docs/ui-refresh.md の 4.2・4.3）で足したトークン。色は足さず、既存のトークンの値も変えない。
+    文字の大きさの段（行の高さは、使う部品の規則に書く）・ページの大きな区切り・部品の高さ・ページの幅。
+    ライトとダークで同じ値なので、:root のここだけに置く。
+  */
+  --fs-1: 12px;
+  --fs-2: 13px;
+  --fs-3: 14px;
+  --fs-4: 16px;
+  --fs-5: 20px;
+  --fs-6: 26px;
+  --s7: 48px;
+  --ctl-h: 36px;
+  --ctl-h-sm: 28px;
+  --row-h: 40px;
+  --page-w: 1240px;
+  --page-w-narrow: 960px;
+
   --hover: color-mix(in srgb, var(--ink) 7%, transparent);
   --accent-strong: color-mix(in srgb, var(--accent) 86%, var(--ink));
 
