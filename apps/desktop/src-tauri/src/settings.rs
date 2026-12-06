@@ -144,6 +144,17 @@ pub struct WidgetPosition {
     pub y: i32,
 }
 
+/// 判定（正解・悪手・細かいミス・僅差の局面）に使う AI（R19。見本・未承認）。画面（`apps/desktop/src/api/types.ts`）の `main_ai` と同じ名前。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MainAi {
+    /// Mortal（既定。いままでの判定）。Epsilon の評価は横に出す。
+    #[default]
+    Mortal,
+    /// Epsilon。その半荘に Epsilon の結果があるときだけ、Epsilon の評価で判定する。Mortal の評価は横に出す。
+    Epsilon,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -183,6 +194,12 @@ pub struct Settings {
     /// 取り込みに成功した半荘を、Epsilon でも自動で解析するか（F26。既定は入。2026-12-06 の確認シート 18 回目、R18-3 で決まった）。
     /// エンジンが見つかるときだけ働く。この PC だけの値で、同期にも書き出しにも入れない。
     pub epsilon_auto: bool,
+    /// 判定に使う AI（R19 の見本。既定は Mortal）。`epsilon` のとき、Epsilon の結果がある半荘だけ Epsilon で判定する（ない半荘は Mortal のまま）。
+    /// この PC だけの値で、同期（`sync::local::SETTING_NAMES`）にも書き出し（`PortableSettings`）にも入れず、記録を読み込んでも、いまのまま残る。
+    pub main_ai: MainAi,
+    /// 解析と画面に使う Epsilon のモデル（`<モデル>@<版>`。R19）。選んでいなければ `None` で、エンジンの `defaultModel` を使う。
+    /// エンジンの一覧に無いモデルが入っていても、`defaultModel` に戻して使う（画面にその理由を出す）。この PC だけの値で、同期にも書き出しにも入れない。
+    pub epsilon_model: Option<String>,
 }
 
 impl Default for Settings {
@@ -208,6 +225,8 @@ impl Default for Settings {
             reads_visible: false,
             epsilon_engine_dir: None,
             epsilon_auto: true,
+            main_ai: MainAi::default(),
+            epsilon_model: None,
         }
     }
 }
@@ -223,6 +242,8 @@ pub enum SettingsError {
     CloseCallRatioInvalid(f64),
     /// 半荘を通して見る画面のキーの割り当てが使えない。
     ReplayKeys(ReplayKeysError),
+    /// 解析に使うモデルの名前が、`<モデル>@<版>` の形でない。
+    ModelKeyInvalid(String),
 }
 
 impl std::fmt::Display for SettingsError {
@@ -240,6 +261,10 @@ impl std::fmt::Display for SettingsError {
                 "僅差の局面の割合は 0.25（1/4）か 0.5（1/2）で指定してください: {value}"
             ),
             SettingsError::ReplayKeys(error) => write!(f, "{error}"),
+            SettingsError::ModelKeyInvalid(value) => write!(
+                f,
+                "解析に使うモデルは `<モデル>@<版>` の形で指定してください: {value}"
+            ),
         }
     }
 }
@@ -313,6 +338,13 @@ impl Settings {
                 .filter(|dir| !dir.as_os_str().is_empty()),
             // 無い・真偽でない値は、既定（入）として読む。
             epsilon_auto: field(value, "epsilon_auto").unwrap_or(defaults.epsilon_auto),
+            // 無い・知らない値は、Mortal として読む（前の版の設定ファイルには、この項目が無い）。
+            main_ai: field(value, "main_ai").unwrap_or(defaults.main_ai),
+            // 無い・文字でない値・`<モデル>@<版>` の形でない値は、「選んでいない」として読む。
+            epsilon_model: field::<Option<String>>(value, "epsilon_model")
+                .flatten()
+                .map(|key| key.trim().to_string())
+                .filter(|key| is_model_key(key)),
         }
     }
 
@@ -336,6 +368,12 @@ impl Settings {
             .take()
             .map(|version| version.trim().to_string())
             .filter(|version| !version.is_empty());
+        // 解析に使うモデルの前後の空白を取り、空なら「選んでいない」にする。
+        self.epsilon_model = self
+            .epsilon_model
+            .take()
+            .map(|key| key.trim().to_string())
+            .filter(|key| !key.is_empty());
         self
     }
 
@@ -353,6 +391,11 @@ impl Settings {
             return Err(SettingsError::CloseCallRatioInvalid(self.close_call_ratio));
         }
         replay_keys::validate(&self.replay_keys).map_err(SettingsError::ReplayKeys)?;
+        if let Some(key) = &self.epsilon_model {
+            if !is_model_key(key) {
+                return Err(SettingsError::ModelKeyInvalid(key.clone()));
+            }
+        }
         Ok(())
     }
 
@@ -398,6 +441,20 @@ impl Settings {
         fs::write(&tmp, json)?;
         fs::rename(&tmp, path)
     }
+}
+
+/// `<モデル>@<版>` の形か（結果のファイル名になるので、どちらも英数字・`.`・`_`・`-` の 1 から 64 文字）。
+/// エンジンの一覧にあるかは、ここでは見ない（エンジンを探す側が、一覧と照らして、無ければ `defaultModel` に戻す）。
+fn is_model_key(text: &str) -> bool {
+    let safe = |part: &str| {
+        !part.is_empty()
+            && part.len() <= 64
+            && part
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+    };
+    text.split_once('@')
+        .is_some_and(|(id, revision)| safe(id) && safe(revision))
 }
 
 /// JSON のオブジェクトから 1 項目を読む。無い・型が合わないときは `None`。
@@ -852,6 +909,132 @@ mod tests {
         let normalized = saved.clone().normalized();
         assert_eq!(normalized.epsilon_engine_dir, saved.epsilon_engine_dir);
         assert!(!normalized.epsilon_auto);
+    }
+
+    #[test]
+    fn r19_main_ai_defaults_to_mortal_and_reads_only_the_two_known_names() {
+        assert_eq!(Settings::default().main_ai, MainAi::Mortal);
+        // 前の版の設定ファイル（この項目が無い）は、Mortal。ほかの項目は守る
+        let old = Settings::from_json_str(r#"{ "sound": false }"#).unwrap();
+        assert_eq!(old.main_ai, MainAi::Mortal);
+        assert!(!old.sound);
+        let from_page: Settings = serde_json::from_str(r#"{ "sound": false }"#).unwrap();
+        assert_eq!(from_page.main_ai, MainAi::Mortal);
+        // 知らない値・型の合わない値は、Mortal として読む（設定ファイルの手書きで、読み込みが止まらない）
+        for bad in [
+            "null",
+            "7",
+            "\"\"",
+            "true",
+            "\"Epsilon\"",
+            "\"claude\"",
+            "[1]",
+        ] {
+            let s = Settings::from_json_str(&format!(r#"{{ "main_ai": {bad}, "sound": false }}"#))
+                .unwrap();
+            assert_eq!(s.main_ai, MainAi::Mortal, "{bad}");
+            assert!(!s.sound, "{bad}");
+        }
+        let set = Settings::from_json_str(r#"{ "main_ai": "epsilon" }"#).unwrap();
+        assert_eq!(set.main_ai, MainAi::Epsilon);
+        assert_eq!(set.validate(), Ok(()));
+        // 画面から届く値（型つきの読み込み）も、2 つの名前だけ。知らない名前は断る
+        let page: Settings = serde_json::from_str(r#"{ "main_ai": "epsilon" }"#).unwrap();
+        assert_eq!(page.main_ai, MainAi::Epsilon);
+        assert!(serde_json::from_str::<Settings>(r#"{ "main_ai": "other" }"#).is_err());
+        // 保存すると、ファイルにいつも書く（小文字の名前）。読み戻して同じ
+        let dir = temp_dir();
+        let path = settings_path(dir.path());
+        Settings::default().save(&path).unwrap();
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("\"main_ai\": \"mortal\""), "{text}");
+        let saved = Settings {
+            main_ai: MainAi::Epsilon,
+            ..Settings::default()
+        };
+        saved.save(&path).unwrap();
+        assert!(fs::read_to_string(&path)
+            .unwrap()
+            .contains("\"main_ai\": \"epsilon\""));
+        assert_eq!(Settings::load(&path).unwrap(), saved);
+        assert_eq!(saved.clone().normalized().main_ai, MainAi::Epsilon);
+    }
+
+    #[test]
+    fn r19_the_epsilon_model_is_a_model_at_revision_key_or_nothing() {
+        assert_eq!(Settings::default().epsilon_model, None);
+        let old = Settings::from_json_str(r#"{ "sound": false }"#).unwrap();
+        assert_eq!(old.epsilon_model, None);
+        let from_page: Settings = serde_json::from_str(r#"{ "sound": false }"#).unwrap();
+        assert_eq!(from_page.epsilon_model, None);
+        // 形の正しい値は、そのまま（前後の空白は取る）
+        let set =
+            Settings::from_json_str(r#"{ "epsilon_model": " epsilon-prism@v760 " }"#).unwrap();
+        assert_eq!(set.epsilon_model.as_deref(), Some("epsilon-prism@v760"));
+        assert_eq!(set.validate(), Ok(()));
+        // 形でない値・型の合わない値は、「選んでいない」として読む。ほかの項目は守る
+        for bad in [
+            "null",
+            "7",
+            "\"\"",
+            "true",
+            "\"epsilon-prism\"",
+            "\"@v1\"",
+            "\"a@\"",
+            "\"a@b@c\"",
+            "\"a/b@v1\"",
+            "\"..\\\\x@v1\"",
+            "\"a b@v1\"",
+            "\"日本語@v1\"",
+            "[1]",
+        ] {
+            let s = Settings::from_json_str(&format!(
+                r#"{{ "epsilon_model": {bad}, "sound": false }}"#
+            ))
+            .unwrap();
+            assert_eq!(s.epsilon_model, None, "{bad}");
+            assert!(!s.sound, "{bad}");
+        }
+        let too_long = format!("{}@v1", "x".repeat(65));
+        assert_eq!(
+            Settings::from_json_str(&format!(r#"{{ "epsilon_model": "{too_long}" }}"#))
+                .unwrap()
+                .epsilon_model,
+            None
+        );
+        // 画面から届いた値の検証: 形でない値は断り、空の文字は「選んでいない」にそろえる
+        let bad = Settings {
+            epsilon_model: Some("epsilon-prism".into()),
+            ..Settings::default()
+        };
+        assert_eq!(
+            bad.validate(),
+            Err(SettingsError::ModelKeyInvalid("epsilon-prism".into()))
+        );
+        assert!(bad
+            .validate()
+            .unwrap_err()
+            .to_string()
+            .contains("<モデル>@<版>"));
+        let empty = Settings {
+            epsilon_model: Some("  ".into()),
+            ..Settings::default()
+        };
+        assert_eq!(empty.normalized().epsilon_model, None);
+        // 保存して読み戻す。ファイルにいつも書く
+        let dir = temp_dir();
+        let path = settings_path(dir.path());
+        Settings::default().save(&path).unwrap();
+        assert!(fs::read_to_string(&path)
+            .unwrap()
+            .contains("\"epsilon_model\": null"));
+        let saved = Settings {
+            epsilon_model: Some("other@v1".into()),
+            ..Settings::default()
+        };
+        saved.save(&path).unwrap();
+        assert_eq!(Settings::load(&path).unwrap(), saved);
+        assert_eq!(saved.validate(), Ok(()));
     }
 
     #[test]

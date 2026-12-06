@@ -118,6 +118,10 @@ impl PortableSettings {
             // Epsilon の解析エンジンのフォルダと自動解析の入切（F26）も、この PC だけの値（書き出しに入れず、いまのまま）
             epsilon_engine_dir: current.epsilon_engine_dir.clone(),
             epsilon_auto: current.epsilon_auto,
+            // 判定に使う AI（R19）も、この PC だけの値（書き出しに入れず、いまのまま）
+            main_ai: current.main_ai,
+            // 残りの、この PC だけの値（解析に使うモデルの選び。R19）も、いまのまま
+            ..current.clone()
         }
         .normalized()
     }
@@ -756,6 +760,8 @@ mod tests {
             reads_visible: false,
             epsilon_engine_dir: None,
             epsilon_auto: true,
+            main_ai: crate::settings::MainAi::Mortal,
+            epsilon_model: None,
         }
         .normalized()
     }
@@ -1158,6 +1164,35 @@ mod tests {
         let portable = serde_json::to_value(PortableSettings::from_settings(&mine)).unwrap();
         assert!(portable.get("epsilon_engine_dir").is_none(), "{portable}");
         assert!(portable.get("epsilon_auto").is_none(), "{portable}");
+    }
+
+    #[test]
+    fn r19_the_main_ai_and_the_model_choice_are_not_exported_and_an_import_keeps_the_current_ones()
+    {
+        let fx = fixture();
+        let mine = Settings {
+            main_ai: crate::settings::MainAi::Epsilon,
+            epsilon_model: Some("other@v1".into()),
+            ..fx.settings.clone()
+        };
+        let exported = build_export(&fx.data, &fx.db, &mine, "2026-12-06T10:00:00+09:00").unwrap();
+        let text = to_text(&exported).unwrap();
+        assert!(!text.contains("main_ai"), "{text}");
+        assert!(!text.contains("epsilon"), "{text}");
+        // 読み込むと、いまの設定のまま（ファイルの側に値が無いので、どの値でも、そのまま）
+        let kept = exported.settings.applied_to(&mine);
+        assert_eq!(kept.main_ai, crate::settings::MainAi::Epsilon);
+        assert_eq!(kept.epsilon_model.as_deref(), Some("other@v1"));
+        let defaults = exported.settings.applied_to(&Settings::default());
+        assert_eq!(defaults.main_ai, crate::settings::MainAi::Mortal);
+        assert_eq!(defaults.epsilon_model, None);
+        let portable = serde_json::to_value(PortableSettings::from_settings(&mine)).unwrap();
+        assert!(portable.get("main_ai").is_none(), "{portable}");
+        assert!(portable.get("epsilon_model").is_none(), "{portable}");
+        // 同期する設定の名前にも入っていない
+        use crate::sync::local::SETTING_NAMES;
+        assert!(!SETTING_NAMES.contains(&"main_ai"));
+        assert!(!SETTING_NAMES.contains(&"epsilon_model"));
     }
 
     #[test]
