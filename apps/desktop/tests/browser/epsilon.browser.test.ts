@@ -14,6 +14,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { fx4EpsilonText } from '../epsilon-fixtures';
 import { REPORT_TEXTS, local, seedSession } from '../fake-sessions';
+import { epsilonPanelGeometry, epsilonVisible } from './epsilon-panel';
+import { readsMockScript, type ReadsMockOptions } from './reads-mock';
+import { epsilonScenario, richReads } from './tour-scenarios';
 import {
   TINY_PNG,
   ensureSidebar,
@@ -202,10 +205,10 @@ function quizScenario(epsilon: Scenario['epsilon']): Scenario {
 
 async function openQuiz(
   epsilon: Scenario['epsilon'],
-  options: { width?: number; scheme?: (typeof SCHEMES)[number]; row?: number } = {},
+  options: { width?: number; height?: number; scheme?: (typeof SCHEMES)[number]; row?: number; scenario?: Scenario; reads?: ReadsMockOptions } = {},
 ): Promise<{ page: Page; problems: string[]; close: () => Promise<void> }> {
   const context = await browser.newContext({
-    viewport: { width: options.width ?? 1280, height: 900 },
+    viewport: { width: options.width ?? 1280, height: options.height ?? 900 },
     colorScheme: options.scheme ?? 'light',
     reducedMotion: 'reduce',
     deviceScaleFactor: 1,
@@ -217,7 +220,8 @@ async function openQuiz(
     if (message.type() === 'error') problems.push(`console.error: ${message.text()}`);
   });
   await page.clock.setFixedTime(NOW);
-  await page.addInitScript(tauriMockScript(quizScenario(epsilon)));
+  await page.addInitScript(tauriMockScript(options.scenario ?? quizScenario(epsilon)));
+  if (options.reads !== undefined) await page.addInitScript(readsMockScript(options.reads));
   await page.goto(new URL('index.html', server.url).toString());
   await waitForMainReady(page);
   await waitForSidebarCounts(page, 20_000);
@@ -269,10 +273,11 @@ describe('F26 答えの欄（実ブラウザ。docs/epsilon-ui.md の 3 章）',
       const labels = await page.locator('[data-ai="verdict"] [data-ai="epsilon-verdict"] .tag').allTextContents();
       expect(labels).toHaveLength(1);
       expect(['両AIとも正解', '両AIとも不正解', 'AIで判定が割れた']).toContain(labels[0]);
-      // 欄は、最善（損失 0）の行から始まる
+      // 欄は、Mortal の一覧と同じ書き方（名札・牌・棒・確率）。確率は 97.72% の書き方で、等級と損失は出ない
       const first = page.locator('[data-ai="epsilon-row"]').first();
-      expect(await first.locator('.eps-grade').textContent()).toBe('最善');
-      expect(await first.locator('.v').textContent()).toBe('0');
+      expect(await first.locator('.v').textContent()).toMatch(/^(\d{1,3}\.\d{2}%|<0\.01%)$/);
+      expect(await first.locator('.track .fill').count()).toBe(1);
+      expect(await page.locator('[data-ai="epsilon"]').textContent()).not.toMatch(/最善|ほぼ同等|やや損|悪手|損失/);
       expect(problems).toEqual([]);
     } finally {
       await close();
@@ -339,10 +344,10 @@ describe('F26 答えの欄（実ブラウザ。docs/epsilon-ui.md の 3 章）',
 /** FX-4 の半荘のページを開く（サイドバーの 19:09）。 */
 async function openFx4Page(
   epsilon: Scenario['epsilon'],
-  options: { width?: number; scheme?: (typeof SCHEMES)[number]; hidden?: boolean } = {},
+  options: { width?: number; height?: number; scheme?: (typeof SCHEMES)[number]; hidden?: boolean; scenario?: Scenario; reads?: ReadsMockOptions } = {},
 ): Promise<{ page: Page; problems: string[]; close: () => Promise<void> }> {
   const context = await browser.newContext({
-    viewport: { width: options.width ?? 1280, height: 900 },
+    viewport: { width: options.width ?? 1280, height: options.height ?? 900 },
     colorScheme: options.scheme ?? 'light',
     reducedMotion: 'reduce',
     deviceScaleFactor: 1,
@@ -354,7 +359,8 @@ async function openFx4Page(
     if (message.type() === 'error') problems.push(`console.error: ${message.text()}`);
   });
   await page.clock.setFixedTime(NOW);
-  await page.addInitScript(tauriMockScript(quizScenario(epsilon)));
+  await page.addInitScript(tauriMockScript(options.scenario ?? quizScenario(epsilon)));
+  if (options.reads !== undefined) await page.addInitScript(readsMockScript(options.reads));
   if (options.hidden === true) await page.addInitScript(() => window.localStorage.setItem('jantama.aiHidden', '1'));
   await page.goto(new URL('index.html', server.url).toString());
   await waitForMainReady(page);
@@ -368,7 +374,7 @@ async function openFx4Page(
 /** FX-4 の半荘のページを開いて、通して見る画面にする。 */
 async function openReplayOf(
   epsilon: Scenario['epsilon'],
-  options: { width?: number; scheme?: (typeof SCHEMES)[number]; hidden?: boolean } = {},
+  options: { width?: number; height?: number; scheme?: (typeof SCHEMES)[number]; hidden?: boolean; scenario?: Scenario; reads?: ReadsMockOptions } = {},
 ): Promise<{ page: Page; problems: string[]; close: () => Promise<void> }> {
   const opened = await openFx4Page(epsilon, options);
   await opened.page.getByRole('button', { name: 'この半荘を通して見る' }).click();
@@ -383,15 +389,38 @@ async function toBrowseCall(page: Page): Promise<void> {
     const here = await page.evaluate(() => ({
       browse: document.querySelector('.qz[data-state="browse"]') !== null,
       note: document.querySelector('.now-d')?.textContent ?? '',
-      list: document.querySelector('section.answer .q-sec .bars') !== null,
+      // Mortal の一覧（Epsilon の一覧も同じ ul.bars なので、data-ai="eval" の中だけ）
+      list: document.querySelector('section.answer [data-ai="eval"] .bars') !== null,
     }));
     if (here.browse && here.list) return;
   }
   throw new Error('答える場面でない、Mortal の一覧が出る判断が見つからなかった');
 }
 
+/** 1 手ずつ進めて（Period）、自分の判断の手番でない手（「自分の判断の場面です」の行が無い手）まで行く。鳴きのあとの手は、すぐ自分の打牌の判断なので、1 手では離れない。 */
+async function leaveDecision(page: Page): Promise<void> {
+  for (let count = 0; count < 20; count += 1) {
+    await page.keyboard.press('Period');
+    if ((await page.locator('.now-d').count()) === 0) return;
+  }
+  throw new Error('自分の判断でない手まで進めなかった');
+}
+
+/** 「次の自分の判断」（→）で、答える場面でない打牌の判断（右の欄に Mortal の一覧が無い手番。手牌の上に棒が出る）まで進める。 */
+async function toBrowseDiscard(page: Page): Promise<void> {
+  for (let count = 0; count < 60; count += 1) {
+    await page.keyboard.press('ArrowRight');
+    const here = await page.evaluate(() => ({
+      browse: document.querySelector('.qz[data-state="browse"]') !== null,
+      note: document.querySelector('.now-d')?.textContent ?? '',
+    }));
+    if (here.browse && here.note.includes('打牌')) return;
+  }
+  throw new Error('答える場面でない打牌の判断が見つからなかった');
+}
+
 describe('F26 通して見る画面（実ブラウザ。答える場面でない判断）', () => {
-  it('Mortal の一覧が出る手番だけ、その下に Epsilon の欄。名札は「実戦」で、札は無い。打牌の手番には出ない', { timeout: 120_000 }, async () => {
+  it('Mortal の一覧が出る手番は、その下に Epsilon の欄。名札は「実戦」で、札は無い。手番を離れると消える', { timeout: 120_000 }, async () => {
     const { page, problems, close } = await openReplayOf({ results: READY });
     try {
       // 半荘の頭（自分の判断の前）には、無い
@@ -405,14 +434,69 @@ describe('F26 通して見る画面（実ブラウザ。答える場面でない
       expect(tags.some((tag) => tag.includes('自分'))).toBe(false);
       // Mortal の一覧の下にある（縦の位置が、Mortal の一覧より下）
       const order = await page.evaluate(() => {
-        const mortal = document.querySelector('section.answer .q-sec:has(.bars)')?.getBoundingClientRect();
+        const mortal = document.querySelector('section.answer [data-ai="eval"]')?.getBoundingClientRect();
         const eps = document.querySelector('[data-ai="epsilon"]')?.getBoundingClientRect();
         return { mortalBottom: mortal?.bottom ?? 0, epsTop: eps?.top ?? 0 };
       });
       expect(order.epsTop).toBeGreaterThanOrEqual(order.mortalBottom - 1);
-      // 打牌の手番へ進むと、右の欄の Epsilon は消える
-      await page.keyboard.press('Period');
+      // 判断の手番を離れると、右の欄の Epsilon は消える（鳴きのあとの手は、すぐ自分の打牌の判断なので、判断でない手まで進める）
+      await leaveDecision(page);
       await page.waitForFunction(() => document.querySelector('[data-ai="epsilon"]') === null);
+      expect(problems).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  it('答える場面でない打牌の判断（9.2）: 右の欄に Epsilon の欄。Mortal の欄は右の欄に無く、手牌の上の棒はそのまま。名札は「実戦」で、札は無い。Mortal の一覧と同じ書き方', { timeout: 120_000 }, async () => {
+    const { page, problems, close } = await openReplayOf({ results: READY });
+    try {
+      await toBrowseDiscard(page);
+      await page.locator('[data-ai="epsilon"]').waitFor();
+      await page.getByRole('heading', { level: 2, name: 'AIの評価（Epsilon）' }).waitFor();
+      expect(await page.locator('section.answer [data-ai="eval"]').count()).toBe(0);
+      expect(await page.locator('[data-ai="epsilon-verdict"]').count()).toBe(0);
+      // 手牌の上の棒（Mortal の打牌の評価）は、これまでどおり出ている
+      expect(await page.locator('.hand .ai-bar, .hand [data-ai]').count()).toBeGreaterThan(0);
+      const tags = await page.locator('[data-ai="epsilon"] .btag').allTextContents();
+      expect(tags.some((tag) => tag.startsWith('実戦'))).toBe(true);
+      expect(tags.some((tag) => tag.includes('自分'))).toBe(false);
+      const rows = await page.locator('[data-ai="epsilon-row"]').evaluateAll((list) =>
+        list.map((row) => ({
+          tile: row.querySelectorAll('.lab img').length,
+          prob: row.querySelector('.v')?.textContent ?? '',
+          fill: (row.querySelector('.track .fill') as HTMLElement | null)?.style.width ?? '',
+        })),
+      );
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.length).toBeLessThanOrEqual(6);
+      for (const row of rows) {
+        expect(row.tile).toBe(1);
+        expect(row.prob).toMatch(/^(\d{1,3}\.\d{2}%|<0\.01%)$/);
+        expect(row.fill).not.toBe('');
+      }
+      expect(await page.locator('[data-ai="epsilon"]').textContent()).not.toMatch(/最善|ほぼ同等|やや損|悪手|損失/);
+      // 判断の手番を離れると、消える
+      await leaveDecision(page);
+      await page.waitForFunction(() => document.querySelector('[data-ai="epsilon"]') === null);
+      expect(problems).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  it('答える場面でない打牌の判断で「AI を隠す」を入れているとき: Epsilon の文字・data-ai は DOM に無く、1 行と「出す」。「出す」で出る', { timeout: 120_000 }, async () => {
+    const { page, problems, close } = await openReplayOf({ results: READY }, { hidden: true });
+    try {
+      await toBrowseDiscard(page);
+      await page.locator('.ai-off-note').waitFor();
+      const hidden = await page.evaluate(() => ({ text: document.body.textContent ?? '', html: document.body.innerHTML }));
+      expect(hidden.text).not.toMatch(/Epsilon|ほぼ同等|やや損/);
+      expect(hidden.html).not.toMatch(/data-ai="epsilon/);
+      // 打牌の手番には、手牌の上の帯の「AI の評価を出す」もあるので、右の欄の 1 行の「出す」は、名前の全体で選ぶ
+      await page.getByRole('button', { name: '出す', exact: true }).click();
+      await page.locator('[data-ai="epsilon"]').waitFor();
+      expect(await page.locator('.ai-off-note').count()).toBe(0);
       expect(problems).toEqual([]);
     } finally {
       await close();
@@ -422,11 +506,17 @@ describe('F26 通して見る画面（実ブラウザ。答える場面でない
   it('「AI を隠す」を入れているとき、Epsilon の文字・data-ai は DOM に無い。「出す」で両方が出る', { timeout: 120_000 }, async () => {
     const { page, problems, close } = await openReplayOf({ results: READY }, { hidden: true });
     try {
+      // 打牌でない判断（Mortal の一覧が右の欄にある手番）まで進む。打牌の手番は、9.2 のあと、ここでも 1 行が出るので、別の試験（下）で確かめる
       for (let count = 0; count < 60; count += 1) {
         await page.keyboard.press('ArrowRight');
-        if ((await page.locator('.ai-off-note').count()) > 0) break;
+        const here = await page.evaluate(() => ({
+          note: document.querySelector('.ai-off-note') !== null,
+          discard: (document.querySelector('.now-d')?.textContent ?? '').includes('打牌'),
+        }));
+        if (here.note && !here.discard) break;
       }
       await page.locator('.ai-off-note').waitFor();
+      expect(await page.locator('.now-d').textContent()).not.toContain('打牌');
       const hidden = await page.evaluate(() => ({ text: document.body.textContent ?? '', html: document.body.innerHTML }));
       expect(hidden.text).not.toMatch(/Epsilon|ほぼ同等|やや損/);
       expect(hidden.html).not.toMatch(/data-ai="epsilon|eps-/);
@@ -465,6 +555,80 @@ describe('F26 通して見る画面（実ブラウザ。答える場面でない
       }
     });
   }
+});
+
+// ---- 画面（答えたあとの Epsilon の欄の位置。docs/epsilon-ui.md の 9.3）----
+
+/** 答えの欄の中で、Epsilon の欄が Mortal の一覧（この欄の中にあるとき）より後ろで、「自分の答え」の欄より前（打牌）か。 */
+const panelOrder = (page: Page) =>
+  page.evaluate(() => {
+    const panel = document.querySelector('section.answer');
+    const epsilon = panel?.querySelector('[data-ai="epsilon"]') ?? null;
+    const mortal = panel?.querySelector('[data-ai="eval"]') ?? null;
+    const mine = panel?.querySelector('#reveal-h')?.closest('.q-sec') ?? null;
+    const before = (a: Element | null, b: Element | null) => a !== null && b !== null && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    return {
+      hasEpsilon: epsilon !== null,
+      hasMortalList: mortal !== null,
+      mortalBeforeEpsilon: before(mortal, epsilon),
+      epsilonBeforeMine: before(epsilon, mine),
+    };
+  });
+
+// 見て回り（tour.browser.test.ts の 17 の場面）と同じ、豊富な場面（メモ・読みなどで、答えの欄が長い）と Epsilon の結果で測る
+const RICH = { scenario: epsilonScenario(true), reads: richReads(true) };
+
+describe('F26 答えたあとの Epsilon の欄の位置（実ブラウザ。1280×800 の窓。docs/epsilon-ui.md の 9.3）', () => {
+  for (const scheme of SCHEMES) {
+    it(`通して見る画面の悪手の場面（打牌）: 答えたあと、欄をスクロールしなくても、見出しと最初の行が見える（${scheme}）`, { timeout: 120_000 }, async () => {
+      const { page, problems, close } = await openReplayOf(undefined, { width: 1280, height: 800, scheme, ...RICH });
+      try {
+        await page
+          .getByRole('group', { name: '悪手の場面へ飛ぶ' })
+          .getByRole('button', { name: /^次の悪手へ/ })
+          .click();
+        await page.locator('.qz[data-state="answering"]').waitFor();
+        await answer(page);
+        await page.locator('[data-ai="epsilon"]').waitFor();
+        const geometry = await epsilonPanelGeometry(page);
+        console.log(`[9.3] 通して見る画面 ${scheme}: ${JSON.stringify(geometry)}`);
+        expect(geometry.scrollTop).toBe(0);
+        expect(geometry.rows).toBeGreaterThan(0);
+        expect(epsilonVisible(geometry), JSON.stringify(geometry)).toBe(true);
+        // Mortal の打牌の評価は手牌の上の棒で、この欄に一覧は無い。Epsilon は、判定のすぐ下（「自分の答え」の前）
+        const order = await panelOrder(page);
+        expect(order.hasMortalList).toBe(false);
+        expect(order.epsilonBeforeMine).toBe(true);
+        expect(problems).toEqual([]);
+      } finally {
+        await close();
+      }
+    });
+  }
+
+  it('今日の出題の答える前の 4 問（5 行目は、豊富な場面では答え済み）: 答えたあと、Mortal の一覧がこの欄にあるときは Mortal が先。打牌は、見出しと最初の行が、スクロールせずに見える', { timeout: 300_000 }, async () => {
+    const seen: string[] = [];
+    for (let row = 1; row <= DAILY.length - 1; row += 1) {
+      const { page, problems, close } = await openQuiz(undefined, { height: 800, row, ...RICH });
+      try {
+        await answer(page);
+        await page.locator('[data-ai="epsilon"]').waitFor();
+        const geometry = await epsilonPanelGeometry(page);
+        const order = await panelOrder(page);
+        seen.push(`行${row}: ${JSON.stringify({ ...order, headingMargin: geometry.headingMargin, firstRowMargin: geometry.firstRowMargin })}`);
+        expect(order.hasEpsilon, `行${row}`).toBe(true);
+        if (order.hasMortalList) expect(order.mortalBeforeEpsilon, `行${row}: Mortal の一覧が先`).toBe(true);
+        else {
+          expect(order.epsilonBeforeMine, `行${row}: 判定のすぐ下`).toBe(true);
+          expect(epsilonVisible(geometry), `行${row} ${JSON.stringify(geometry)}`).toBe(true);
+        }
+        expect(problems).toEqual([]);
+      } finally {
+        await close();
+      }
+    }
+    console.log(`[9.3] 今日の出題: ${seen.join(' / ')}`);
+  });
 });
 
 // ---- 画面（半荘のページの数の帯。docs/epsilon-ui.md の 5 章）----

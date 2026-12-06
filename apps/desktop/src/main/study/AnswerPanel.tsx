@@ -496,6 +496,9 @@ function Reveal({ decision, quiz, model, row, dora, nextLabel, onNext, focusOnMo
 
   const notes = useAnswerNotes(row);
   const discard = decision.kind === 'discard';
+  // Mortal の評価の一覧が、この欄の中にあるか。打牌の判断は、手牌の上の棒で出す（U-43）ので、棒の出ない過去の盤面のときだけ、この欄の中。
+  // 鳴き・リーチ・和了・カンの判断は、いつもこの欄の中
+  const mortalListHere = model.riichi !== null || !discard || past;
   const choice = quiz.choice;
   if (choice === null) return null;
   // 答えの牌（打牌の答えと、宣言牌つきのリーチ）
@@ -533,6 +536,8 @@ function Reveal({ decision, quiz, model, row, dora, nextLabel, onNext, focusOnMo
         agreement={<AgreementTag decision={decision} choice={choice} mortalCorrect={quiz.verdict?.correct ?? false} />}
       />
       <CloseCallNote decision={decision} />
+      {/* Epsilon の評価（F26）。Mortal の一覧がこの欄に無い判断（手牌の上の棒の打牌）は、判定のすぐ下へ。1280×800 の窓で、スクロールせずに見出しと最初の行が見える（9.3） */}
+      {!mortalListHere && <EpsilonEvaluation decision={decision} choice={choice} dora={dora} />}
       <div className="q-sec">
         <h2 className="sec-title sr-only" id="reveal-h" tabIndex={-1} ref={headingRef}>
           自分の答え
@@ -560,7 +565,8 @@ function Reveal({ decision, quiz, model, row, dora, nextLabel, onNext, focusOnMo
       ) : (
         (!discard || past) && <Evaluation bars={model.bars} discard={discard} dora={dora} />
       )}
-      <EpsilonEvaluation decision={decision} choice={choice} dora={dora} />
+      {/* Mortal の一覧がこの欄にあるときは、そのすぐ下（Mortal が先。R18-1 の「両方」） */}
+      {mortalListHere && <EpsilonEvaluation decision={decision} choice={choice} dora={dora} />}
       {extraTabs.length === 0 ? (
         defaultSections
       ) : (

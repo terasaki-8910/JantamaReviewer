@@ -5,13 +5,27 @@
  * リーチの判断（新しい形の答え。E-63）は `RiichiEvaluation`: リーチとダマの確率の 1 行と、宣言牌の局面の候補の一覧（過去の盤面では、ダマの打牌の候補も）。
  * AI の情報なので、`data-ai` を付ける（答える前の画面に無いことを、試験が確かめる。U-1）。
  */
-import type { AnswerOption } from '@jantama/engine';
+import type { Tile as TileCode } from '@jantama/engine';
 
 import { isDoraTile } from './dora';
-import { formatProbability, type Bar, type RiichiReveal } from './reveal';
+import { formatProbability, type Bar, type BarKind, type RiichiReveal } from './reveal';
 import { Tile } from './Tile';
 
-function OptionLabel({ option, dora }: { option: AnswerOption; dora: ReadonlySet<number> | null }) {
+/**
+ * 一覧の 1 行の中身。Mortal の `Bar` はこの形に当てはまる。Epsilon の一覧（`epsilon/EpsilonEvaluation.tsx`）も、同じ一覧の部品で描くので、
+ * 同じ形の行を作る（名札・牌か答えのボタン・棒・確率が、Mortal の一覧と同じ見た目と書き方になる）。
+ */
+export interface BarRow {
+  key: string;
+  tags: readonly string[];
+  kind: BarKind;
+  tile: TileCode | null;
+  /** 答えのボタンの名前と牌（打牌以外の判断）。 */
+  option: { label: string; use: readonly TileCode[] } | null;
+  probability: number;
+}
+
+function OptionLabel({ option, dora }: { option: { label: string; use: readonly TileCode[] }; dora: ReadonlySet<number> | null }) {
   return (
     <>
       <b>{option.label}</b>
@@ -29,12 +43,21 @@ interface EvaluationProps {
   dora: ReadonlySet<number> | null;
 }
 
-/** 棒の一覧（候補ごとに 1 行）。 */
-function BarList({ bars, discard, dora }: EvaluationProps) {
+interface BarListProps {
+  bars: readonly BarRow[];
+  /** 打牌の判断か（牌の列の幅が違う）。 */
+  discard: boolean;
+  dora: ReadonlySet<number> | null;
+  /** 行の `data-ai` の値。Mortal の一覧は candidate、Epsilon の一覧は epsilon-row（試験が、2 つの一覧の行を別々に数える）。 */
+  rowAi?: string;
+}
+
+/** 棒の一覧（候補ごとに 1 行）。Mortal の一覧と Epsilon の一覧が、同じ部品を使う。 */
+export function BarList({ bars, discard, dora, rowAi = 'candidate' }: BarListProps) {
   return (
     <ul className={`bars${discard ? '' : ' call'}`}>
       {bars.map((bar) => (
-        <li className={bar.kind === 'other' ? 'bar' : `bar ${bar.kind}`} data-ai="candidate" key={bar.key}>
+        <li className={bar.kind === 'other' ? 'bar' : `bar ${bar.kind}`} data-ai={rowAi} key={bar.key}>
           <span className="btag">{bar.tags.join('・')}</span>
           <span className="lab">
             {bar.tile !== null ? (

@@ -17,6 +17,7 @@ import type { Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { FX4_ID as FX4_REPORT_ID } from '../import-fixtures';
+import { epsilonPanelGeometry } from './epsilon-panel';
 import { ensureSidebar } from './harness';
 import { MAIN_SIZES, startTour, stopTour, runTour, type TourEnv, type TourStep } from './tour-runner';
 import {
@@ -496,6 +497,7 @@ function buildSteps(): TourStep[] {
       },
     },
     ...epsilonSteps(reads),
+    ...epsilonListSteps(reads),
   ];
 }
 
@@ -534,7 +536,7 @@ function epsilonSteps(reads: ReturnType<typeof richReads>): TourStep[] {
         for (let count = 0; count < 60 && !found; count += 1) {
           await page.keyboard.press('ArrowRight');
           found = await page.evaluate(
-            () => document.querySelector('.qz[data-state="browse"]') !== null && document.querySelector('section.answer .q-sec .bars') !== null,
+            () => document.querySelector('.qz[data-state="browse"]') !== null && document.querySelector('section.answer [data-ai="eval"] .bars') !== null,
           );
         }
         if (found) {
@@ -551,6 +553,8 @@ function epsilonSteps(reads: ReturnType<typeof richReads>): TourStep[] {
         await answerCurrent(page);
         await page.locator('[data-ai="epsilon"]').waitFor();
         await shot('answer', '半荘を通して見る（悪手の場面の答え合わせのあと。札と Epsilon の欄）');
+        // 欄をスクロールしていない状態の、Epsilon の見出しと最初の行の位置（9 章の測り。manifest.json の notes に残る）
+        note(`answer の位置: ${JSON.stringify(await epsilonPanelGeometry(page))}`);
         await page.locator('[data-ai="epsilon"]').scrollIntoViewIfNeeded();
         await shot('answer-eps', '半荘を通して見る（悪手の場面の答え合わせのあと。Epsilon の欄まで進めた）', { full: 'never' });
       },
@@ -610,6 +614,101 @@ function epsilonSteps(reads: ReturnType<typeof richReads>): TourStep[] {
         await group.waitFor();
         await group.scrollIntoViewIfNeeded();
         await shot('', '設定（「Epsilon の解析」の欄。使える状態）', { full: 'never' });
+      },
+    },
+  ];
+}
+
+/** 通して見る画面で、答える場面でない判断（打牌・打牌以外）まで進める。`want` が `discard` なら打牌、`other` なら Mortal の一覧が右の欄に出る判断。 */
+async function toBrowseDecision(page: Page, want: 'discard' | 'other'): Promise<boolean> {
+  for (let count = 0; count < 60; count += 1) {
+    await page.keyboard.press('ArrowRight');
+    const found = await page.evaluate((kind) => {
+      if (document.querySelector('.qz[data-state="browse"]') === null) return false;
+      if (kind === 'discard') return (document.querySelector('.now-d')?.textContent ?? '').includes('打牌');
+      return document.querySelector('section.answer [data-ai="eval"] .bars') !== null;
+    }, want);
+    if (found) return true;
+  }
+  return false;
+}
+
+/**
+ * 確認シート 18 回目 R18-4 の直し（docs/epsilon-ui.md の 9 章）の見本。幅 1280 のライトとダーク、幅 390 のライト。
+ * - 18-epsilon-list-quiz: 出題の答え合わせのあと（Mortal の書き方になった一覧）
+ * - 18-epsilon-list-rows: 今日の出題の 4 問（答える前の問題。打牌・鳴き・リーチなど）を答えたあと。1280 のライトだけ
+ * - 18-epsilon-list-replay: 通して見る画面。答える場面でない打牌（9.2）・鳴き、悪手の場面を答えたあと（9.3。欄の位置を note に残す）
+ */
+function epsilonListSteps(reads: ReturnType<typeof richReads>): TourStep[] {
+  const withResult = epsilonScenario(true);
+  const sizes = MAIN_SIZES.filter((size) => size.width !== 768);
+  const skip: TourStep['skip'] = (size, scheme) => size.width === 390 && scheme === 'dark';
+  return [
+    {
+      no: '18',
+      name: 'epsilon-list-quiz',
+      open: { scenario: withResult, reads },
+      sizes,
+      skip,
+      async run({ page, size, shot, note }) {
+        await openRow(page, 1);
+        await answerCurrent(page);
+        await page.locator('[data-ai="epsilon"]').waitFor();
+        await shot('after', '出題の答え合わせのあと（Epsilon の欄が Mortal の書き方）');
+        if (size.width >= 760) note(`quiz の位置: ${JSON.stringify(await epsilonPanelGeometry(page))}`);
+        await page.locator('[data-ai="epsilon"]').scrollIntoViewIfNeeded();
+        await shot('after-eps', '出題の答え合わせのあと（Epsilon の欄まで進めた）', { full: 'never' });
+      },
+    },
+    {
+      no: '18',
+      name: 'epsilon-list-rows',
+      open: { scenario: withResult, reads },
+      sizes: sizes.filter((size) => size.width === 1280),
+      skip: (_size, scheme) => scheme === 'dark',
+      async run({ page, shot, note }) {
+        for (let row = 1; row <= 4; row += 1) {
+          await openRow(page, row);
+          await answerCurrent(page);
+          await page.locator('[data-ai="epsilon"]').waitFor();
+          const kind = await page.evaluate(() => ({
+            riichi: document.querySelector('[data-ai="epsilon-line"]') !== null,
+            mortalList: document.querySelector('section.answer [data-ai="eval"]') !== null,
+            rows: document.querySelectorAll('[data-ai="epsilon-row"]').length,
+          }));
+          note(`row${row}: ${JSON.stringify(kind)} 位置 ${JSON.stringify(await epsilonPanelGeometry(page))}`);
+          await shot(`row${row}`, `出題 ${row} 問目の答え合わせのあと（Epsilon の欄）`);
+        }
+      },
+    },
+    {
+      no: '18',
+      name: 'epsilon-list-replay',
+      open: { scenario: withResult, reads },
+      sizes,
+      skip,
+      async run({ page, size, shot, note }) {
+        await waitHanchan(page);
+        await openReplay(page);
+        // 答える場面でない打牌（9.2。右の欄の Epsilon の一覧。Mortal の棒は手牌の上）
+        if (await toBrowseDecision(page, 'discard')) {
+          await page.locator('[data-ai="epsilon"]').waitFor();
+          await shot('browse-discard', '半荘を通して見る（答える場面でない打牌。右の欄に Epsilon の一覧）');
+        } else note('答える場面でない打牌の判断が見つからなかった');
+        // 答える場面でない鳴き（Mortal の一覧の下に、同じ書き方の Epsilon の一覧）
+        if (await toBrowseDecision(page, 'other')) {
+          await page.locator('[data-ai="epsilon"]').waitFor();
+          await shot('browse-call', '半荘を通して見る（答える場面でない鳴きなど。Mortal の一覧の下に Epsilon の一覧）');
+        } else note('答える場面でない、Mortal の一覧が出る判断が見つからなかった');
+        await page
+          .getByRole('group', { name: '悪手の場面へ飛ぶ' })
+          .getByRole('button', { name: /^次の悪手へ/ })
+          .click();
+        await page.locator('.qz[data-state="answering"]').waitFor();
+        await answerCurrent(page);
+        await page.locator('[data-ai="epsilon"]').waitFor();
+        await shot('answer', '半荘を通して見る（悪手の場面の答え合わせのあと。Epsilon の欄を上へ移した）');
+        if (size.width >= 760) note(`answer の位置: ${JSON.stringify(await epsilonPanelGeometry(page))}`);
       },
     },
   ];

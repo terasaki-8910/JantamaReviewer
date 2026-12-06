@@ -1,7 +1,7 @@
 /**
- * F26 Epsilon の評価の欄と、2 つの AI の判定の札（答え合わせのあとの答えの欄。docs/epsilon-ui.md の 3 章）。
- * 結果のコマンドの偽物の上で、FX-4・FX-5・FX-1 の固定データの判断を開き、札の 3 つの意味（割れたときの添え文を含む）・一覧の行（最善が先頭・名札・
- * 等級・損失）・リーチの判断の 2 行と宣言牌の候補・解析を待つ間の 1 行・答える前は何も無いことを確かめる。
+ * F26 Epsilon の評価の欄と、2 つの AI の判定の札（答え合わせのあとの答えの欄。docs/epsilon-ui.md の 3・9 章）。
+ * 結果のコマンドの偽物の上で、FX-4・FX-5・FX-1 の固定データの判断を開き、札の 3 つの意味（割れたときの添え文を含む）・一覧の行（Mortal の一覧と同じ書き方:
+ * 確率の大きい順・名札・棒・確率。等級と損失は出さない）・リーチの判断の 1 行とダマ・宣言牌の候補・解析を待つ間の 1 行・答える前は何も無いことを確かめる。
  * Epsilon が使えないときの HTML が変わらないことは、`unavailable-quiz.test.tsx`。
  */
 import { actualChoice, keyOfDecision, type Decision, type QuizChoice } from '@jantama/engine';
@@ -57,9 +57,14 @@ const cells = (row: HTMLElement) => ({
   tags: row.querySelector('.btag')?.textContent ?? '',
   label: row.querySelector('.lab')?.textContent ?? '',
   alt: [...row.querySelectorAll('.lab img')].map((img) => img.getAttribute('alt') ?? ''),
-  grade: row.querySelector('.eps-grade')?.textContent ?? '',
-  loss: row.querySelector('.v')?.textContent ?? '',
+  /** 確率の文字（Mortal の一覧と同じ書き方: 97.72%、0.01% 未満は <0.01%）。 */
+  prob: row.querySelector('.v')?.textContent ?? '',
+  /** 棒の幅（%）。 */
+  fill: (row.querySelector('.fill') as HTMLElement | null)?.style.width ?? '',
 });
+/** 確率の文字を数にする。 */
+const probOf = (text: string): number => (text === '<0.01%' ? 0 : Number.parseFloat(text));
+const PROB = /^(\d{1,3}\.\d{2}%|<0\.01%)$/;
 
 describe('F26 2 つの AI の判定の札', () => {
   it('両AIとも正解: Mortal が正解、Epsilon が最善（FX-4 の判断 0: 打9m）。添え文は無い', async () => {
@@ -114,35 +119,39 @@ describe('F26 2 つの AI の判定の札', () => {
   });
 });
 
-describe('F26 「AIの評価（Epsilon）」の欄（打牌・鳴き・和了・カン）', () => {
-  it('見出し。最善から並び、最善の行は損失 0・等級「最善」。損失は小さいほうから', async () => {
+describe('F26 「AIの評価（Epsilon）」の欄（打牌・鳴き・和了・カン）。Mortal の一覧と同じ書き方', () => {
+  it('見出し。確率の大きい順（最善が先頭）で、確率は Mortal の一覧と同じ書き方（90.71%）。棒の幅は確率', async () => {
     await openRevealed({ report: 'fx4', index: 13, correct: false });
     expect(screen.getByRole('heading', { level: 2, name: 'AIの評価（Epsilon）' })).toBeInTheDocument();
     const list = rows().map(cells);
-    expect(list[0]).toMatchObject({ grade: '最善', loss: '0' });
+    // FX-4 の判断 13（Epsilon の最善は打3m、損失 0 の手の確率 90.71%）
+    expect(list[0]).toMatchObject({ prob: '90.71%', fill: '90.71%' });
     expect(list[0]?.alt).toEqual(['三萬']);
-    const losses = list.map((row) => (row.loss === '<0.001' ? 0.0005 : Number(row.loss)));
-    expect(losses).toEqual([...losses].sort((a, b) => a - b));
-    // 最大 5 行に、自分の答えと実戦の手が（5 行に入らなければ）足される。この判断は、自分の答え＝実戦の手
+    for (const row of list) expect(row.prob).toMatch(PROB);
+    const probs = list.map((row) => probOf(row.prob));
+    // 最大 5 行のあとに足す、自分の答えと実戦の手のぶん（この判断は、自分の答え＝実戦の手）以外は、確率の大きい順
+    expect(probs.slice(0, 5)).toEqual([...probs.slice(0, 5)].sort((a, b) => b - a));
     expect(list.length).toBeLessThanOrEqual(6);
   });
 
-  it('自分の答えが実戦の手のとき、名札は 1 行に「自分・実戦」。その行は、実戦の手の等級（悪手）と損失（0.006）', async () => {
+  it('自分の答えが実戦の手のとき、名札は 1 行に「自分・実戦」。その行は、実戦の手の確率（3.57%）', async () => {
     await openRevealed({ report: 'fx4', index: 13, correct: false });
     const mine = rows().filter((row) => cells(row).tags.includes('自分'));
     expect(mine).toHaveLength(1);
-    expect(cells(mine[0] as HTMLElement)).toMatchObject({ tags: expect.stringMatching(/^自分・実戦/), grade: '悪手', loss: '0.006' });
+    expect(cells(mine[0] as HTMLElement)).toMatchObject({ tags: expect.stringMatching(/^自分・実戦/), prob: '3.57%' });
     expect(cells(mine[0] as HTMLElement).alt).toEqual(['八萬']);
+    // Mortal の一覧と同じ行の作り（自分の行は .bar.you）
+    expect(mine[0]?.className).toBe('bar you');
   });
 
   it('自分の答えが最善の手で、実戦と違うとき: 名札は別の行に付く（自分は最善の行、実戦は実戦の手の行）', async () => {
     await openRevealed({ report: 'fx4', index: 13, choice: { type: 'dahai', tile: '3m' }, correct: true });
     const list = rows().map(cells);
     expect(list[0]?.tags).toContain('自分');
-    expect(list[0]?.grade).toBe('最善');
+    expect(list[0]?.prob).toBe('90.71%');
     const actual = list.filter((row) => row.tags.includes('実戦'));
     expect(actual).toHaveLength(1);
-    expect(actual[0]).toMatchObject({ grade: '悪手', loss: '0.006' });
+    expect(actual[0]).toMatchObject({ prob: '3.57%' });
     expect(within(agree() as HTMLElement).getByText('両AIとも正解')).toBeInTheDocument();
   });
 
@@ -152,60 +161,81 @@ describe('F26 「AIの評価（Epsilon）」の欄（打牌・鳴き・和了・
     const tagged = rows().filter((row) => cells(row).tags.includes('Mortal'));
     expect(tagged).toHaveLength(1);
     expect(cells(tagged[0] as HTMLElement).alt).toEqual(['發']);
+    expect(cells(tagged[0] as HTMLElement).prob).toBe('21.68%');
   });
 
-  it('鳴きの判断: ボタンの名前と牌（ポン）。候補は 2 つ（ポンとスルー）', async () => {
+  it('鳴きの判断: ボタンの名前と牌（ポン）。候補は 2 つ（ポンとスルー）で、確率は Mortal の答えのボタンと同じ決まりで足したもの（93.00%・7.00%）', async () => {
     await openRevealed({ report: 'fx4', index: 2, correct: true });
     const list = rows().map(cells);
     expect(list.map((row) => row.label.replace(/\s/g, ''))).toContain('ポン');
     expect(list.length).toBe(2);
-    expect(list[0]).toMatchObject({ grade: '最善', loss: '0' });
+    expect(list[0]).toMatchObject({ label: 'ポン', prob: '93.00%' });
+    expect(list[1]).toMatchObject({ label: 'スルー', prob: '7.00%' });
     expect(list.find((row) => row.label.startsWith('ポン'))?.tags).toContain('自分');
+    // Mortal の答えのボタンと同じ牌（ポンは手牌の 2 枚）
+    expect(list[0]?.alt).toHaveLength(2);
   });
 
-  it('見送り（スルー）: 「スルー」の行に名札', async () => {
+  it('見送り（スルー）: 「スルー」の行に名札。チーは行に出るが、確率は <0.01%（Mortal の一覧と同じ書き方）', async () => {
     await openRevealed({ report: 'fx4', index: 26, correct: true });
     const list = rows().map(cells);
     expect(list.find((row) => row.label === 'スルー')?.tags).toContain('自分');
+    expect(list[0]).toMatchObject({ label: 'スルー', prob: '100.00%' });
+    expect(list.find((row) => row.label.startsWith('チー'))?.prob).toBe('<0.01%');
   });
 
-  it('和了の判断（ロン・ツモ）: 「ツモ」か「ロン」の名前', async () => {
+  it('和了の判断（ロン・ツモ）: 「ツモ」か「ロン」の名前と「スキップ」', async () => {
     await openRevealed({ report: 'fx4', index: 47, correct: true });
-    expect(rows().map((row) => cells(row).label).some((label) => label === 'ツモ' || label === 'ロン')).toBe(true);
+    const labels = rows().map((row) => cells(row).label);
+    expect(labels.some((label) => label === 'ツモ' || label === 'ロン')).toBe(true);
+    expect(labels).toContain('スキップ');
   });
 
-  it('カンの判断: 「カン」の名前の行がある（FX-5 の判断 0）', async () => {
+  it('カンの判断: 「カン」と「しない」の 2 行。「しない」は、打牌の候補の確率の合計（Mortal の答えのボタンと同じ。FX-5 の判断 0）', async () => {
     await openRevealed({ report: 'fx5', index: 0, correct: true });
-    expect(rows().map((row) => cells(row).label.replace(/\s/g, '')).some((label) => label.startsWith('カン'))).toBe(true);
+    const list = rows().map(cells);
+    expect(list.map((row) => row.label.replace(/\s/g, ''))).toEqual(['しない', 'カン']);
+    expect(list.map((row) => row.prob)).toEqual(['53.58%', '46.42%']);
+    // 打牌の候補は、1 つずつは出さない（Mortal の一覧と同じ）
+    expect(list.every((row) => row.alt.length <= 4)).toBe(true);
   });
 
-  it('等級は文字で読める（色だけにしない）。損失の数字は等幅の列', async () => {
+  it('等級と損失は、行に出さない（Mortal の一覧と同じく、名札・牌か名前・棒・確率だけ）。確率は等幅の列', async () => {
     await openRevealed({ report: 'fx4', index: 13, correct: false });
+    const root = section() as HTMLElement;
+    expect(root.querySelector('.eps-grade, .eps-row')).toBeNull();
+    expect(root.textContent).not.toMatch(/最善|ほぼ同等|やや損|悪手|損失/);
     for (const row of rows()) {
-      const { grade, loss } = cells(row);
-      expect(['最善', 'ほぼ同等', 'やや損', '悪手']).toContain(grade);
-      expect(loss).toMatch(/^(0|<0\.001|\d\.\d{3})$/);
+      expect([...row.children].map((child) => child.className)).toEqual(['btag', 'lab', 'track', 'v']);
+      expect(cells(row).prob).toMatch(PROB);
     }
   });
 
-  it('Epsilon の情報を持つ要素は、どれも data-ai を持つ（欄・行・札）', async () => {
+  it('Epsilon の情報を持つ要素は、どれも data-ai を持つ（欄・行・札）。Mortal の一覧の行（candidate）とは別の値', async () => {
     await openRevealed({ report: 'fx4', index: 13, correct: false });
     const root = section() as HTMLElement;
-    expect(root.querySelectorAll('li.eps-row:not([data-ai])')).toHaveLength(0);
+    expect(root.querySelectorAll('li:not([data-ai])')).toHaveLength(0);
+    expect(root.querySelectorAll('[data-ai="candidate"]')).toHaveLength(0);
     expect(agree()?.getAttribute('data-ai')).toBe('epsilon-verdict');
+  });
+
+  it('Mortal の一覧と同じ部品: 一覧の枠（ul.bars・li.bar）と、鳴きの一覧の幅の class（.call）が同じ', async () => {
+    await openRevealed({ report: 'fx4', index: 2, correct: true });
+    const list = (section() as HTMLElement).querySelector('ul');
+    expect(list?.className).toBe('bars call');
   });
 });
 
-describe('F26 リーチの判断', () => {
-  it('「リーチ」「ダマ」の 2 行。名札は、自分・実戦・Mortal が側ごとに付く', async () => {
+describe('F26 リーチの判断（Mortal の RiichiEvaluation と同じ並び）', () => {
+  it('「リーチ xx.x%・ダマ xx.x%」の 1 行（Mortal の 1 行と同じ書き方）と、ダマの打牌の候補の一覧が続く', async () => {
     // 実戦でリーチを宣言した判断（FX-5）。自分の答えは、リーチ（宣言牌つき）
     const decision = decisionOf('fx5', { find: (d) => d.kind === 'riichi' && d.declaration !== undefined });
     await openRevealed({ report: 'fx5', index: decision.index, correct: true });
-    const list = rows().map(cells);
-    const sides = list.filter((row) => row.label === 'リーチ' || row.label === 'ダマ');
-    expect(sides.map((row) => row.label)).toEqual(['リーチ', 'ダマ']);
-    expect(sides.find((row) => row.label === 'リーチ')?.tags).toContain('自分');
-    expect(sides.find((row) => row.label === 'リーチ')?.tags).toContain('実戦');
+    const line = (section() as HTMLElement).querySelector('[data-ai="epsilon-line"]');
+    expect(line?.textContent).toMatch(/^リーチ (<0\.1|\d{1,3}\.\d)%・ダマ (<0\.1|\d{1,3}\.\d)%$/);
+    expect(within(section() as HTMLElement).getByText('ダマの打牌の候補')).toBeInTheDocument();
+    // 「リーチ」「ダマ」の 2 行は無い（行は、牌の一覧だけ）
+    expect(rows().filter((row) => ['リーチ', 'ダマ'].includes(cells(row).label))).toEqual([]);
   });
 
   it('実戦でリーチを宣言した判断だけ、「リーチしたときの宣言牌の候補」の一覧が続く（宣言牌が自分の答え・実戦の名札）', async () => {
@@ -216,13 +246,60 @@ describe('F26 リーチの判断', () => {
     const tiles = all.filter((row) => row.alt.length === 1);
     expect(tiles.length).toBeGreaterThan(0);
     expect(tiles.some((row) => row.tags.includes('実戦'))).toBe(true);
+    expect(tiles.some((row) => row.tags.includes('自分'))).toBe(true);
+    // 宣言牌の一覧は、牌ごとに Mortal の一覧と同じ書き方の確率
+    for (const row of all) expect(row.prob).toMatch(PROB);
   });
 
-  it('リーチしなかった判断（ダマ）は、宣言牌の候補が無い', async () => {
+  it('リーチしなかった判断（ダマ）は、宣言牌の候補が無い。「リーチ・ダマ」の 1 行とダマの候補は出る', async () => {
     const decision = decisionOf('fx1a', { find: (d) => d.kind === 'riichi' && d.declaration === undefined });
     await openRevealed({ report: 'fx1a', index: decision.index, correct: true });
     expect(within(section() as HTMLElement).queryByText('リーチしたときの宣言牌の候補')).toBeNull();
-    expect(rows().map((row) => cells(row).label).filter((label) => label === 'リーチ' || label === 'ダマ').length).toBeGreaterThanOrEqual(1);
+    expect((section() as HTMLElement).querySelector('[data-ai="epsilon-line"]')).not.toBeNull();
+    expect(within(section() as HTMLElement).getByText('ダマの打牌の候補')).toBeInTheDocument();
+    expect(rows().length).toBeGreaterThan(0);
+  });
+
+  it('前の形（リーチ／しない）で保存した答え: Mortal の一覧と同じ「リーチ」「しない」の答えのボタンの形', async () => {
+    const decision = decisionOf('fx1a', { find: (d) => d.kind === 'riichi' && d.declaration === undefined });
+    await openRevealed({ report: 'fx1a', index: decision.index, choice: { type: 'option', id: 'reach' }, correct: true });
+    const list = rows().map(cells);
+    expect(list.map((row) => row.label)).toEqual(['リーチ', 'しない']);
+    expect(list[0]).toMatchObject({ prob: '100.00%' });
+    expect(list[0]?.tags).toContain('自分');
+    expect((section() as HTMLElement).querySelector('[data-ai="epsilon-line"]')).toBeNull();
+  });
+});
+
+/** a が b より前（文書の順）か。 */
+const precedes = (a: Element | null, b: Element | null): boolean => a !== null && b !== null && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+const mineSection = (): Element | null => document.querySelector('#reveal-h')?.closest('.q-sec') ?? null;
+
+describe('F26 答えたあとの欄の中の並び（docs/epsilon-ui.md の 9.3。R18-1 の「両方」: Mortal が先）', () => {
+  it('打牌: Mortal の一覧はこの欄に無い（手牌の上の棒）。Epsilon の欄は、判定・迷いの注のすぐ下、「自分の答え」の前', async () => {
+    await openRevealed({ report: 'fx4', index: 13, correct: false });
+    const panel = (section() as HTMLElement).closest('section.answer') as HTMLElement;
+    expect(panel.querySelector('[data-ai="eval"]')).toBeNull();
+    expect(precedes(panel.querySelector('[data-ai="verdict"]'), section())).toBe(true);
+    expect(precedes(section(), mineSection())).toBe(true);
+  });
+
+  it('鳴き: Mortal の一覧が先で、そのすぐ後ろに Epsilon の欄（「自分の答え」の後ろ）', async () => {
+    await openRevealed({ report: 'fx4', index: 2, correct: true });
+    const mortal = document.querySelector('section.answer [data-ai="eval"]');
+    expect(mortal).not.toBeNull();
+    expect(precedes(mortal, section())).toBe(true);
+    expect(precedes(mineSection(), mortal)).toBe(true);
+    expect(mortal?.nextElementSibling).toBe(section());
+  });
+
+  it('リーチの判断: Mortal の評価（1 行と一覧）が先で、そのあとに Epsilon の欄', async () => {
+    const decision = decisionOf('fx5', { find: (d) => d.kind === 'riichi' && d.declaration !== undefined });
+    await openRevealed({ report: 'fx5', index: decision.index, correct: true });
+    const mortal = [...document.querySelectorAll('section.answer [data-ai="eval"]')];
+    expect(mortal.length).toBeGreaterThan(0);
+    for (const block of mortal) expect(precedes(block, section())).toBe(true);
+    expect(precedes(mineSection(), section())).toBe(true);
   });
 });
 

@@ -108,8 +108,11 @@ function compareUse(a: readonly Tile[], b: readonly Tile[]): number {
   return 0;
 }
 
-/** 判断の候補の行動が、どの答えのボタンに入るか（`pass` は「何もしない」。打牌・九種九牌などもここ）。 */
-function optionIdOfAction(action: ActionEvent): string {
+/**
+ * 判断の候補の行動が、どの答えのボタンに入るか（`pass` は「何もしない」。打牌・九種九牌などもここ）。
+ * Epsilon の候補の一覧（`epsilon-view.ts` の `epsilonOptionRows`）が、同じまとめ方をするために使う。
+ */
+export function optionIdOfAction(action: ActionEvent): string {
   switch (action.type) {
     case 'chi':
       return chiId(action.consumed);
