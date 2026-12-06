@@ -24,6 +24,7 @@ import { MEMO_INTRO, memoOfMark } from './memos';
 import { NAGA_OPEN_LABEL } from './naga';
 import { NagaSection } from './NagaSection';
 import { ReplayIcon } from './replay/ReplayIcons';
+import { ReviewOrder } from './ReviewOrder';
 import { IDLE_REREADS, type Rereads } from './rereadStore';
 import type { SummaryState } from './sessionSummaries';
 import { InfoTip } from './InfoTip';
@@ -150,6 +151,8 @@ export function SessionPage({
     () => (resolved ?? []).map((mark) => (mark.resolution.kind === 'linked' ? mark.resolution.ref.key : null)),
     [resolved],
   );
+  // この半荘で解決した判断の鍵（見る順の行を薄く残す）
+  const resolvedKeys = useMemo(() => new Set(Object.keys(session.resolved.decisions)), [session.resolved]);
   const myTrackBelow = useCallback(
     (row: HandRow) =>
       report === null ? null : (
@@ -300,6 +303,15 @@ export function SessionPage({
             </p>
           )}
           {importingHere && <TargetImportPanel flow={importFlow} />}
+          {/* 見る順（UI の一新 3.3）: 通して見る画面を開ける半荘だけ。迷いだけの設定でも出す（AI の値・差・手は出さない） */}
+          {replayable && report !== null && (
+            <ReviewOrder
+              report={report}
+              markKeys={markKeys}
+              resolvedKeys={resolvedKeys}
+              onOpen={(key) => onOpenReplay?.(session.id, key)}
+            />
+          )}
           <section aria-labelledby={marksId}>
             <div className="sec-head">
               <h2 className="sec-title" id={marksId}>

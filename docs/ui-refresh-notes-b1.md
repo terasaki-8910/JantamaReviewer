@@ -29,3 +29,22 @@ branch `feature/ui-refresh-b1`（`feature/ui-refresh` の b1c25d8 から）。�
 | `src/main/SessionPage.test.tsx` U-8（取り込み済みの見出し） | `getByText('Rating')` | `getByText('段階・Rating')` | 見出しの文字が 設計 3.3 の帯のラベルになった（帯の欄の名前） |
 | `src/main/Sessions.test.tsx` U-8 | `getByText('Rating')` / `queryByText('Rating')` | `getByText('段階・Rating')` / `queryByText('段階・Rating')` | 同上 |
 | `tests/browser/hanchan.browser.test.ts` の U-48 の全体 | 1 行の位置（`.head-l` の中・副題の下）、`.metric-list` の矩形、等幅の書体、axe を `.head-metrics` に限る、説明の重なりが 1 行（`.metric-list`）にかからない、取り込む前の `.head-l > *` が 2 つ、`list` の名前「AI との比べ」 | 帯の位置（見出しの全幅・題と主な操作の下）、欄の並び・重ならない、`display: contents`、ラベル `--muted`・値 `--ink`・26px・太字・等幅でない、axe（全体と帯）、説明は窓の中・アイコンにかからない、1280px では帯にかからない（狭い幅では帯の上の欄に重なってよい）、取り込む前は帯が無い | 設計 3.3 の形の変更。説明の重なりが「1 行にかからない」は、1 行の形のときの値（偶然の値）で、帯では狭い幅で欄の上に出るため、1280px だけ残した |
+
+## 2. 見る順（別のコミット。断られたらこのコミットだけを外す）
+
+### 作ったもの
+- `ReviewOrder.tsx`（新）と `ReviewOrder.test.tsx`（新）。`SessionPage.tsx` の迷いの節の前に差し込み、`MyShantenTrack.tsx` の牌譜の再生（`modelOf`）を `gameModelOf` として出して使い回す（同じ結果は 1 回しか再生しない）。CSS は `hanchan.css` の終わりの 1 つのブロック。
+- 並びは 細かいミス → 悪手 → 迷い（細かいミスでないもの）。細かいミスで悪手でもある場面は、細かいミスの段。同じ段は牌譜の順。
+- 行は 1 つのボタン（`.list-row.ro-row`）。札（`sceneTags`）・局と本場と巡目・2 行目（`sceneSubText` + `KIND_NAME`）。押すと `onOpenReplay(session.id, key)`（迷いのカードの「この局面を解く」と同じ呼び出し）。
+- 初めは 5 行、残りは「ほか N 件」。開くとそのボタンは無くなり、キーボードの位置は最初に増えた行へ。
+- 結果を取り込んで読めていて、通して見る画面を開ける半荘（`replayable`）だけ。迷いだけの設定でも出す。場面が 1 つも無いときは出さない。
+
+### 決めたこと・ずれ
+- D2-1: 場面の一覧は `includeAll: false` に固定（通して見る画面の「悪手を広げる」設定は使わない）。見る順は、標準の線（AI の確率 5% 未満）の悪手だけ。設定を読む（`useReplaySettings`）と、別の画面の部品に頼るため。
+- D2-2: 設計の図にあった見出しの説明のアイコン (i) は付けない（新しい文を足さないため）。
+- D2-3: 解決した場面は、薄く（`data-resolved`、場所と札を `--muted`）するだけでなく、通して見る画面の一覧と同じ言葉の「解決」（既存の文）を 2 行目に足す。色だけで区別しないため。新しい文ではない。
+- D2-4: 悪手の札（`.tag.mis`）の見た目（透明の地・墨の縁）は、`replay.css`（B4 の持ち物）に頼らず、`.ro-row .tag.mis` に同じ値で書いた。
+- D2-5: 開いたあとに「閉じる」は無い（新しい文を足さないため）。
+
+### 試験
+- 新しい試験だけ（`ReviewOrder.test.tsx` 15 件、`hanchan.browser.test.ts` に「見る順」の節 9 件）。既存の試験は変えていない。

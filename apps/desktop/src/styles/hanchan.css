@@ -1500,3 +1500,119 @@ a.btn:hover {
   width: 14px;
   height: 14px;
 }
+
+/*
+  ================= 見る順（UI の一新 3.3・5.2。ReviewOrder.tsx） =================
+  細かいミス → 悪手 → 迷い の 1 本の一覧。行は 1 つのボタン（.list-row の形）: 札 | 局・本場・巡目 | 2 行目（手の種類 · 向聴数） | 右の印。
+  行どうしは細い罫で区切る（カードにしない）。解決した場面は、場所と札を静かな色にして残す（透明にはしない。読める濃さを保つ）。
+  狭いとき（本文 600px 未満）は、札の行の下に、場所と 2 行目が並ぶ。色はトークンだけ。
+*/
+.review-order .ro-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.review-order .ro-list > li {
+  border-bottom: 1px solid var(--line);
+}
+
+.ro-row {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) 10.5rem minmax(0, 1fr) var(--s4);
+  align-items: center;
+  gap: var(--s3);
+  border-radius: 0;
+}
+
+.ro-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.ro-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  min-width: 0;
+}
+
+.ro-row .tag.mis {
+  background: transparent;
+  border-color: var(--ink);
+}
+
+.ro-where {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ro-sub {
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--fs-2);
+}
+
+.ro-resolved {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--ink);
+  font-weight: 700;
+  vertical-align: bottom;
+}
+
+.review-order .ro-resolved .ic {
+  width: 13px;
+  height: 13px;
+}
+
+.review-order .ro-row > .ic {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+
+.ro-row[data-resolved="1"] .ro-where {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.ro-row[data-resolved="1"] .tag {
+  background: transparent;
+  border-color: var(--line-strong);
+  color: var(--muted);
+}
+
+.review-order .ro-more {
+  margin-top: var(--s2);
+  padding-inline: var(--s3);
+}
+
+@container main (width < 600px) {
+  .ro-row {
+    grid-template-columns: auto minmax(0, 1fr) var(--s4);
+    grid-template-areas:
+      "tags tags icon"
+      "where sub icon";
+    row-gap: var(--s1);
+    padding-block: var(--s2);
+  }
+
+  .ro-row .ro-tags {
+    grid-area: tags;
+  }
+
+  .ro-row .ro-where {
+    grid-area: where;
+  }
+
+  .ro-row .ro-sub {
+    grid-area: sub;
+  }
+
+  .review-order .ro-row > .ic {
+    grid-area: icon;
+  }
+}

@@ -1794,6 +1794,118 @@ describe('U-48: AI 一致率・類似度・悪手率（実ブラウザ。半荘�
   });
 });
 
+describe('見る順（実ブラウザ。半荘のページの、迷いのカードの上の一覧）', () => {
+  /** 見る順の行（先頭から 5 つまで）の箱と、ページの横の幅。 */
+  const measureOrder = (page: Page) =>
+    page.evaluate(() => {
+      const box = (el: Element | null) => {
+        if (el === null) return null;
+        const r = el.getBoundingClientRect();
+        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+      };
+      const rows = Array.from(document.querySelectorAll<HTMLElement>('.review-order .ro-row'));
+      return {
+        client: document.documentElement.clientWidth,
+        scroll: document.documentElement.scrollWidth,
+        strip: box(document.querySelector('.session-strip')),
+        heading: box(document.querySelector('.review-order .sec-title')),
+        marksHeading: box(Array.from(document.querySelectorAll('h2.sec-title')).find((h) => /^迷い（/.test(h.textContent ?? '')) ?? null),
+        list: box(document.querySelector('.review-order .ro-list')),
+        rows: rows.map((row) => ({
+          box: box(row) as { left: number; right: number; top: number; bottom: number },
+          clipped: row.scrollWidth > row.clientWidth + 1,
+          text: (row.textContent ?? '').replace(/\s+/g, ' ').trim(),
+          tags: Array.from(row.querySelectorAll('.tag')).map((tag) => tag.textContent),
+        })),
+        more: (document.querySelector('.review-order .ro-more')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      };
+    });
+
+  for (const scheme of SCHEMES) {
+    for (const width of [390, 768, 1280] as const) {
+      it(`幅 ${width}px ${scheme}: 帯と迷いの節の間に、5 行までの一覧。行は押せる高さ（40px 以上）で、重ならず、横にはみ出さない。細かいミス → 悪手 → 迷い の順。axe の重大な違反が 0 件`, async () => {
+        const { context, page, problems, external } = await open({ width, scheme });
+        try {
+          const m = await measureOrder(page);
+          expect(m.rows.length).toBeGreaterThan(0);
+          expect(m.rows.length).toBeLessThanOrEqual(5);
+          // 帯 → 見る順 → 迷い（縦の並び）
+          expect((m.heading as BoxRect).top).toBeGreaterThanOrEqual((m.strip as BoxRect).bottom);
+          expect((m.marksHeading as BoxRect).top).toBeGreaterThanOrEqual((m.list as BoxRect).bottom);
+          // 行: 高さ 40px 以上、上から順に並んで重ならず、本文の幅に収まる。文字は切れない
+          for (const [i, row] of m.rows.entries()) {
+            expect(row.box.bottom - row.box.top, `${row.text}`).toBeGreaterThanOrEqual(40);
+            expect(row.box.right).toBeLessThanOrEqual(m.client);
+            expect(row.clipped, `${row.text}: 文字が切れている`).toBe(false);
+            if (i > 0) expect(row.box.top).toBeGreaterThanOrEqual((m.rows[i - 1]?.box.bottom ?? 0) - 1);
+          }
+          // 広い幅では、行の高さがそろう（札の数が違っても。1 行に収まる）
+          if (width === 1280) expect(new Set(m.rows.map((row) => Math.round(row.box.bottom - row.box.top))).size).toBe(1);
+          // 段の順（細かいミス → 悪手 → 迷い）
+          const rank = (tags: Array<string | null>) => (tags.includes('細かいミス') ? 0 : tags.includes('悪手') ? 1 : 2);
+          const ranks = m.rows.map((row) => rank(row.tags));
+          expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+          expect(m.scroll, `scrollWidth ${m.scroll} > clientWidth ${m.client}`).toBeLessThanOrEqual(m.client);
+          // 見える文字に、割合・確率・順位が無い（行の中）
+          for (const row of m.rows) expect(row.text).not.toMatch(/\d\s*[%％]|確率|順位|rank/i);
+
+          expect(seriousViolations(await runAxe(page)), `${width} ${scheme}`).toEqual([]);
+          expect(problems).toEqual([]);
+          expect(external).toEqual([]);
+        } finally {
+          await context.close();
+        }
+      });
+    }
+  }
+
+  it('「ほか N 件」を押すと全部が出て、そのボタンは無くなり、キーボードの位置は最初に増えた行へ移る。行を押すと、通して見る画面のその場面が開く', async () => {
+    const { context, page, problems } = await open({ width: 1280 });
+    try {
+      const before = await measureOrder(page);
+      expect(before.rows).toHaveLength(5);
+      expect(before.more).toMatch(/^ほか \d+ 件$/);
+      const extra = Number(/\d+/.exec(before.more)?.[0]);
+      await page.getByRole('button', { name: before.more }).click();
+      const after = await measureOrder(page);
+      expect(after.rows).toHaveLength(5 + extra);
+      expect(after.more).toBe('');
+      expect(await page.evaluate(() => document.activeElement?.classList.contains('ro-row'))).toBe(true);
+      expect(
+        await page.evaluate(() => Array.from(document.querySelectorAll('.review-order .ro-row')).indexOf(document.activeElement as Element)),
+      ).toBe(5);
+      // 先頭の行を押す: 通して見る画面が開く（半荘のページの表は無くなる）
+      await page.locator('.review-order .ro-row').first().click();
+      await page.getByRole('table', { name: '局の評価' }).waitFor({ state: 'detached' });
+      expect(await page.locator('.review-order').count()).toBe(0);
+      expect(problems).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('取り込む前の半荘には出ない', async () => {
+    const { context, page } = await open({ session: 'older' });
+    try {
+      expect(await page.locator('.review-order').count()).toBe(0);
+      expect(await page.getByRole('heading', { name: '見る順' }).count()).toBe(0);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('迷いだけの設定が入のときも出る（幅 390px）', async () => {
+    const { context, page, problems } = await open({ width: 390, scenario: scenario({ settings: { ...settings, doubt_only: true } }) });
+    try {
+      expect(await page.getByRole('heading', { level: 2, name: '見る順' }).count()).toBe(1);
+      expect((await measureOrder(page)).rows.length).toBeGreaterThan(0);
+      expect(problems).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
 describe('F22・U-52: 半荘のページの「NAGA の結果」の欄（実ブラウザ）', () => {
   const REPORT_URL = 'https://naga.dmv.nico/htmls/report_viewer.html?report_id=abc';
   /** 窓の幅より長い URL（折り返さず、末尾を省いて 1 行に収める）。 */
