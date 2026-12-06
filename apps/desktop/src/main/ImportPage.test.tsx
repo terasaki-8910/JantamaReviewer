@@ -95,13 +95,18 @@ describe('サイドバーの「検討結果を取り込む」', () => {
     expect(screen.getByRole('button', { name: '設定' })).not.toHaveAttribute('aria-current');
   });
 
-  it('取り込み前の半荘しか無いときは、縁のボタン（その半荘のページに、塗りの「この半荘に検討結果を取り込む」がある）', async () => {
+  it('取り込み前の半荘しか無いときは、その半荘のページでは縁（ページに塗りの「この半荘に検討結果を取り込む」がある）、ほかのページでは塗り', async () => {
     installTauriMock({ handlers: importHandlers([recordedSession()]) });
+    const user = userEvent.setup();
     render(<App />);
     await screen.findByRole('heading', { level: 1, name: /\d+月\d+日/ });
-    const button = within(screen.getByRole('complementary', { name: 'サイドバー' })).getByRole('button', { name: IMPORT_BUTTON });
+    const side = screen.getByRole('complementary', { name: 'サイドバー' });
+    const button = within(side).getByRole('button', { name: IMPORT_BUTTON });
+    expect(screen.getByRole('button', { name: 'この半荘に検討結果を取り込む' })).toHaveClass('primary');
     expect(button).toHaveClass('btn', 'import');
     expect(button).not.toHaveClass('primary');
+    await user.click(within(side).getByRole('button', { name: /^今日の出題/ }));
+    await waitFor(() => expect(button).toHaveClass('primary'));
   });
 
   it('結果を取り込んだ半荘が 1 つでもあれば、縁のボタン（塗りなし。ページの主な操作と競わない）。読み込みの途中も縁のまま', async () => {
