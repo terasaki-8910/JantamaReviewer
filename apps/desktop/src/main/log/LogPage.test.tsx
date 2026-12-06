@@ -197,7 +197,7 @@ describe('U-29 ログの画面（サイドバー・行・要約）', () => {
     expect(text(first.querySelector('.l-mode'))).toBe('出題');
     expect(text(first.querySelector('.l-t'))).toBe(`${A.kyokuLabel} ${A.junme}巡目`);
     expect(text(first.querySelector('.l-l2'))).toBe('10月9日 19:09 の半荘');
-    expect([...first.querySelectorAll('.l-l1 .q-tag')].map((tag) => text(tag))[0]).toBe('打牌');
+    expect([...first.querySelectorAll('.l-l1 .tag')].map((tag) => text(tag))[0]).toBe('打牌');
     expect(text(first.querySelector('.l-res'))).toBe('不正解');
     expect([...first.querySelectorAll('.lchip')].map((chip) => text(chip))).toEqual(['守備', '受け入れ枚数']);
     expect(text(first.querySelector('.l-pr'))).toBe('原則 リーチが無いときは、受け入れを優先する');
@@ -222,10 +222,10 @@ describe('U-29 ログの画面（サイドバー・行・要約）', () => {
     // 4 問・正解 2 問（B・CALL）= 50%・答えるまでの平均 (62+38+50+30)/4 = 45 秒・選び直しあり 2 問（A・CALL）・MAKA と食い違い 1 問（C）
     expect(summary()).toBe('4問・正解 50%・AI 1位と一致 100%・答えるまで 平均 0:45・選び直しあり 2問・MAKA と食い違い 1問');
     // 食い違いの行にだけ、印が付く
-    const marked = rowButtons().filter((row) => row.querySelector('.q-tag.maka') !== null);
+    const marked = rowButtons().filter((row) => row.querySelector('.tag.maka') !== null);
     expect(marked).toHaveLength(1);
     expect(marked[0]?.getAttribute('data-problem')).toBe(`${FX1A_ID}/${keyOf(C)}`);
-    expect(text(marked[0]?.querySelector('.q-tag.maka'))).toBe('MAKA と食い違い');
+    expect(text(marked[0]?.querySelector('.tag.maka'))).toBe('MAKA と食い違い');
   });
 });
 

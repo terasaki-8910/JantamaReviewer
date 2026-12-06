@@ -180,14 +180,14 @@ function RowItem({ row, showAnswers, today, onOpen }: { row: LogRow; showAnswers
         <span className="l-main">
           <span className="l-l1">
             <span className="l-t">{row.title}</span>
-            <span className="q-tag">{row.kindName}</span>
+            <span className="tag">{row.kindName}</span>
             {row.tags.map((tag) => (
-              <span className="q-tag" key={tag}>
+              <span className="tag" key={tag}>
                 {tag}
               </span>
             ))}
-            {row.markNumber !== null && <span className="q-tag doubt">迷い{row.markNumber}</span>}
-            {row.makaDiffers && <span className="q-tag maka">MAKA と食い違い</span>}
+            {row.markNumber !== null && <span className="tag doubt">迷い{row.markNumber}</span>}
+            {row.makaDiffers && <span className="tag maka">MAKA と食い違い</span>}
           </span>
           <span className="l-l2">
             <span className="nw">{row.where}</span>
@@ -196,7 +196,7 @@ function RowItem({ row, showAnswers, today, onOpen }: { row: LogRow; showAnswers
           {(row.causeLabels.length > 0 || row.principle !== '') && (
             <span className="l-l3">
               {row.causeLabels.map((label) => (
-                <span className="lchip" key={label}>
+                <span className="tag lchip" key={label}>
                   {label}
                 </span>
               ))}

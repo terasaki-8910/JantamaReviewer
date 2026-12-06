@@ -1,6 +1,8 @@
 /*
   log.css: 検討ログ（F5、U-29）。承認済みの見本（round11-samples/round11.css の log 節）の写しに、行の手牌（R11-11）を足したもの。
-  新しい色・部品は足さない。既存の部品（.btn.sm、.link-btn、.q-tag、.check、.quiet、牌 .tile、メニュー .pop）を言い換えて作る。
+  新しい色・部品は足さない。既存の部品（.btn.sm、.link-btn、.tag、.check、.quiet、牌 .tile、メニュー .pop）を言い換えて作る。
+  UI の一新（5.6）: 押せない札は共通の .tag（行の中の札・手牌の下の原因）。正解・不正解は縁の箱をやめて、アイコンと文字。
+  日付の列を細く（--l-when）。文字の大きさは --fs-* の段（12・13・16px）に寄せた。
 */
 
 .lfilters {
@@ -53,13 +55,13 @@
   flex: 1 1 22em;
   margin: 0;
   padding-top: 6px;
-  font-size: 13.5px;
+  font-size: var(--fs-2);
   line-height: 1.7;
 }
 
+/* 文の中の数なので、等幅にはしない（等幅は、桁をそろえる表の数と時刻だけ） */
 .lsum b {
-  font-family: var(--font-mono);
-  font-weight: 500;
+  font-weight: 700;
 }
 
 .lans {
@@ -80,6 +82,9 @@
 }
 
 .llist {
+  /* 行の日付の列の幅。いちばん長い中身（「12月31日」13px 等幅 約 57px・「解き直し」12px 48px）が収まる最小に近い値 */
+  --l-when: 4.5em;
+
   list-style: none;
   margin: 0;
   padding: 0;
@@ -89,7 +94,7 @@
 /* 1 行 = 1 問。押すと、保存した答えつきで開く */
 button.lrow {
   display: grid;
-  grid-template-columns: 6.2em minmax(0, 1fr) 16em;
+  grid-template-columns: var(--l-when) minmax(0, 1fr) 16em;
   grid-template-areas: "when main meta";
   gap: 6px var(--s4);
   align-items: start;
@@ -118,7 +123,7 @@ button.lrow:focus-visible {
 }
 
 .llist[data-ans="on"] button.lrow {
-  grid-template-columns: 6.2em minmax(0, 1fr) 11.5em 16em;
+  grid-template-columns: var(--l-when) minmax(0, 1fr) 11.5em 16em;
   grid-template-areas: "when main ans meta";
 }
 
@@ -130,13 +135,15 @@ button.lrow:focus-visible {
 
 .l-date {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--fs-2);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .l-mode {
-  font-size: 12px;
+  font-size: var(--fs-1);
   color: var(--muted);
+  white-space: nowrap;
 }
 
 /* 手牌の幅を、この列の幅から決めるために、列を寸法の入れ物にする（`cqw`） */
@@ -157,16 +164,24 @@ button.lrow:focus-visible {
 
 .l-t {
   margin-right: var(--s1);
-  font-size: 15px;
+  font-size: var(--fs-4);
   font-weight: 700;
 }
 
-.q-tag.maka {
-  border-style: dashed;
+/* 札（.tag。縁なし）の、行の中の使い方: 折り返さない */
+.l-l1 .tag,
+.l-l3 .tag {
+  white-space: nowrap;
+}
+
+/* 「MAKA と食い違い」は、ほかの札と性質が違う（MAKA の評価との比べ）ので、点線の縁を残して見分ける（形で分かる） */
+.l-l1 .tag.maka {
+  background: transparent;
+  border: 1px dashed var(--line-strong);
 }
 
 .l-l2 {
-  font-size: 12.5px;
+  font-size: var(--fs-2);
   color: var(--muted);
 }
 
@@ -188,7 +203,7 @@ button.lrow:focus-visible {
 }
 
 .l-hand[data-called] {
-  padding-top: 14px;
+  padding-top: 18px;
 }
 
 .l-hand .tile {
@@ -209,7 +224,7 @@ button.lrow:focus-visible {
   right: 0;
   bottom: 100%;
   margin-bottom: 3px;
-  font-size: 10.5px;
+  font-size: var(--fs-1);
   line-height: 1.2;
   color: var(--muted);
   white-space: nowrap;
@@ -222,27 +237,16 @@ button.lrow:focus-visible {
   gap: 6px var(--s2);
 }
 
-.lchip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 22px;
-  padding: 0 9px;
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  font-size: 12px;
-  line-height: 1.2;
-  white-space: nowrap;
-}
+/* 手牌の下の原因（打点・受け入れ枚数など）は、押せない札（.tag）。.lchip は、試験と行の中の場所を示すだけの名前 */
 
 .l-pr {
-  font-size: 13px;
+  font-size: var(--fs-2);
   overflow-wrap: anywhere;
 }
 
 .l-prl {
   margin-right: 6px;
-  font-size: 12px;
+  font-size: var(--fs-1);
   color: var(--muted);
 }
 
@@ -250,7 +254,7 @@ button.lrow:focus-visible {
   grid-area: ans;
   display: grid;
   gap: 2px;
-  font-size: 13px;
+  font-size: var(--fs-2);
   line-height: 1.5;
 }
 
@@ -258,7 +262,7 @@ button.lrow:focus-visible {
   display: inline-block;
   min-width: 4.6em;
   margin-right: 4px;
-  font-size: 12px;
+  font-size: var(--fs-1);
   font-weight: 700;
 }
 
@@ -278,17 +282,19 @@ button.lrow:focus-visible {
   text-align: right;
 }
 
+/*
+  正解・不正解: 縁の箱はやめて、アイコンと文字だけ。正解は緑（✓）、不正解は墨（✕）。
+  色だけに頼らず、アイコンの形（✓ と ✕）と文字でも見分ける。
+*/
 .l-res {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--s1);
   min-height: 24px;
-  padding: 0 8px 0 6px;
-  border: 1px solid var(--ink);
-  border-radius: var(--r1);
-  font-size: 12.5px;
+  font-size: var(--fs-2);
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .l-res .ic {
@@ -298,21 +304,24 @@ button.lrow:focus-visible {
 }
 
 .l-res.ok {
-  background: var(--accent-fill);
-  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.l-res.ng {
+  color: var(--ink);
 }
 
 .l-sub {
   display: grid;
   gap: 2px;
   justify-items: end;
-  font-size: 12.5px;
+  font-size: var(--fs-1);
   color: var(--muted);
 }
 
 .l-time {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-1);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -326,7 +335,7 @@ button.lrow:focus-visible {
 /* 答えの欄があって幅が足りないときは、答えを列から下の段に移す（手牌が列に収まる幅を保つ） */
 @container main (width < 940px) {
   .llist[data-ans="on"] button.lrow {
-    grid-template-columns: 6.2em minmax(0, 1fr) 16em;
+    grid-template-columns: var(--l-when) minmax(0, 1fr) 16em;
     grid-template-areas:
       "when main meta"
       "when ans meta";

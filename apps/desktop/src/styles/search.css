@@ -2,10 +2,12 @@
   search.css: サイドバーの見出し（アプリのアイコン・検索のアイコン・← →）と、検索の重ね表示。
   承認済みのサンプル（10回目のシートの round10-samples/round10.css）を、実際の画面の部品に合わせて移したもの。
   方針:
-  - 新しい見た目は足さない。既存の部品（.icon-btn、.link-btn、.btn、.q-tag、.grade、メニュー）を言い換えて作る。
+  - 新しい見た目は足さない。既存の部品（.icon-btn、.link-btn、.btn、.tag、.grade、メニュー）を言い換えて作る。
   - ここでは色を書かない。すべて tokens.css のトークンから。
   - accent は「選択・フォーカス」と当たった文字の印だけ。
   - 見出しの検索のアイコンは、枠の無いアイコンだけにして、右に寄せ、← → のすぐ左に置く（R10-5。サンプルの枠は外した）。
+  - UI の一新（5.8）: 重ね表示の文字を --fs-* の段（12・13・14・16px）に寄せ、行の札（迷いN）は共通の .tag に。
+    行の高さ（44px 以上）・選んだ行の塗りと輪・当たった文字の印・サイドバーの見出しの検索のアイコン（U-26）は変えない。
 */
 
 /* ================= サイドバーの見出し: アプリのアイコン + 検索 + ← → ================= */
@@ -91,7 +93,7 @@
   background: transparent;
   border: 0;
   color: var(--ink);
-  font-size: 16px;
+  font-size: var(--fs-4);
 }
 
 .sx-in::placeholder {
@@ -143,7 +145,7 @@
   border: 1px solid var(--line-strong);
   border-radius: var(--r1);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--fs-1);
   line-height: 1;
   color: var(--muted);
 }
@@ -167,7 +169,7 @@
 }
 
 .sx-fl {
-  font-size: 12px;
+  font-size: var(--fs-1);
   color: var(--muted);
 }
 
@@ -181,7 +183,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 999px;
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--fs-2);
   white-space: nowrap;
   transition:
     background-color 120ms ease,
@@ -242,13 +244,13 @@
   min-height: 44px;
   padding: 6px var(--s3);
   border-bottom: 1px solid var(--line);
-  font-size: 12.5px;
+  font-size: var(--fs-2);
   color: var(--muted);
 }
 
+/* 文の中の数なので、等幅にはしない（等幅は、桁をそろえる所だけ） */
 .sx-count b {
-  font-family: var(--font-mono);
-  font-weight: 500;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -279,7 +281,7 @@
   margin: 0;
   padding: 10px var(--s2) 4px;
   background: var(--surface);
-  font-size: 12px;
+  font-size: var(--fs-1);
   font-weight: 400;
   color: var(--muted);
   letter-spacing: 0.02em;
@@ -307,6 +309,7 @@
   padding: 6px var(--s2);
   border-radius: var(--r2);
   cursor: pointer;
+  transition: background-color 120ms ease;
 }
 
 .sx-row:hover {
@@ -332,14 +335,14 @@
 }
 
 .sx-main .t {
-  font-size: 14.5px;
+  font-size: var(--fs-3);
   font-weight: 700;
 }
 
 .sx-sub {
   grid-column: 1;
   min-width: 0;
-  font-size: 12.5px;
+  font-size: var(--fs-2);
   color: var(--muted);
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -356,7 +359,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 4px 8px;
-  font-size: 12.5px;
+  font-size: var(--fs-2);
   color: var(--muted);
   text-align: right;
 }
@@ -385,12 +388,12 @@
 
 .sx-empty p {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs-3);
   line-height: 1.7;
 }
 
 .sx-empty .quiet {
-  font-size: 12.5px;
+  font-size: var(--fs-2);
 }
 
 .sx-foot {
@@ -402,7 +405,7 @@
   min-height: 40px;
   padding: 6px var(--s3);
   border-top: 1px solid var(--line);
-  font-size: 12px;
+  font-size: var(--fs-1);
   color: var(--muted);
 }
 
