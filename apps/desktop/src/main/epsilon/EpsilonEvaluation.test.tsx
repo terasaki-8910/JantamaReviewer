@@ -271,6 +271,38 @@ describe('F26 リーチの判断（Mortal の RiichiEvaluation と同じ並び�
   });
 });
 
+/** a が b より前（文書の順）か。 */
+const precedes = (a: Element | null, b: Element | null): boolean => a !== null && b !== null && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+const mineSection = (): Element | null => document.querySelector('#reveal-h')?.closest('.q-sec') ?? null;
+
+describe('F26 答えたあとの欄の中の並び（docs/epsilon-ui.md の 9.3。R18-1 の「両方」: Mortal が先）', () => {
+  it('打牌: Mortal の一覧はこの欄に無い（手牌の上の棒）。Epsilon の欄は、判定・迷いの注のすぐ下、「自分の答え」の前', async () => {
+    await openRevealed({ report: 'fx4', index: 13, correct: false });
+    const panel = (section() as HTMLElement).closest('section.answer') as HTMLElement;
+    expect(panel.querySelector('[data-ai="eval"]')).toBeNull();
+    expect(precedes(panel.querySelector('[data-ai="verdict"]'), section())).toBe(true);
+    expect(precedes(section(), mineSection())).toBe(true);
+  });
+
+  it('鳴き: Mortal の一覧が先で、そのすぐ後ろに Epsilon の欄（「自分の答え」の後ろ）', async () => {
+    await openRevealed({ report: 'fx4', index: 2, correct: true });
+    const mortal = document.querySelector('section.answer [data-ai="eval"]');
+    expect(mortal).not.toBeNull();
+    expect(precedes(mortal, section())).toBe(true);
+    expect(precedes(mineSection(), mortal)).toBe(true);
+    expect(mortal?.nextElementSibling).toBe(section());
+  });
+
+  it('リーチの判断: Mortal の評価（1 行と一覧）が先で、そのあとに Epsilon の欄', async () => {
+    const decision = decisionOf('fx5', { find: (d) => d.kind === 'riichi' && d.declaration !== undefined });
+    await openRevealed({ report: 'fx5', index: decision.index, correct: true });
+    const mortal = [...document.querySelectorAll('section.answer [data-ai="eval"]')];
+    expect(mortal.length).toBeGreaterThan(0);
+    for (const block of mortal) expect(precedes(block, section())).toBe(true);
+    expect(precedes(mineSection(), section())).toBe(true);
+  });
+});
+
 describe('F26 解析を待つ間・結果が無いとき・答える前', () => {
   it('結果が無く、解析を待っている間は、欄の代わりに静かな 1 行（3/12）。札も行も無い', async () => {
     const mock = installTauriMock({ handlers: { read_epsilon_result: () => null } });

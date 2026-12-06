@@ -14,6 +14,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { fx4EpsilonText } from '../epsilon-fixtures';
 import { REPORT_TEXTS, local, seedSession } from '../fake-sessions';
+import { epsilonPanelGeometry, epsilonVisible } from './epsilon-panel';
+import { readsMockScript, type ReadsMockOptions } from './reads-mock';
+import { epsilonScenario, richReads } from './tour-scenarios';
 import {
   TINY_PNG,
   ensureSidebar,
@@ -202,10 +205,10 @@ function quizScenario(epsilon: Scenario['epsilon']): Scenario {
 
 async function openQuiz(
   epsilon: Scenario['epsilon'],
-  options: { width?: number; scheme?: (typeof SCHEMES)[number]; row?: number } = {},
+  options: { width?: number; height?: number; scheme?: (typeof SCHEMES)[number]; row?: number; scenario?: Scenario; reads?: ReadsMockOptions } = {},
 ): Promise<{ page: Page; problems: string[]; close: () => Promise<void> }> {
   const context = await browser.newContext({
-    viewport: { width: options.width ?? 1280, height: 900 },
+    viewport: { width: options.width ?? 1280, height: options.height ?? 900 },
     colorScheme: options.scheme ?? 'light',
     reducedMotion: 'reduce',
     deviceScaleFactor: 1,
@@ -217,7 +220,8 @@ async function openQuiz(
     if (message.type() === 'error') problems.push(`console.error: ${message.text()}`);
   });
   await page.clock.setFixedTime(NOW);
-  await page.addInitScript(tauriMockScript(quizScenario(epsilon)));
+  await page.addInitScript(tauriMockScript(options.scenario ?? quizScenario(epsilon)));
+  if (options.reads !== undefined) await page.addInitScript(readsMockScript(options.reads));
   await page.goto(new URL('index.html', server.url).toString());
   await waitForMainReady(page);
   await waitForSidebarCounts(page, 20_000);
@@ -340,10 +344,10 @@ describe('F26 答えの欄（実ブラウザ。docs/epsilon-ui.md の 3 章）',
 /** FX-4 の半荘のページを開く（サイドバーの 19:09）。 */
 async function openFx4Page(
   epsilon: Scenario['epsilon'],
-  options: { width?: number; scheme?: (typeof SCHEMES)[number]; hidden?: boolean } = {},
+  options: { width?: number; height?: number; scheme?: (typeof SCHEMES)[number]; hidden?: boolean; scenario?: Scenario; reads?: ReadsMockOptions } = {},
 ): Promise<{ page: Page; problems: string[]; close: () => Promise<void> }> {
   const context = await browser.newContext({
-    viewport: { width: options.width ?? 1280, height: 900 },
+    viewport: { width: options.width ?? 1280, height: options.height ?? 900 },
     colorScheme: options.scheme ?? 'light',
     reducedMotion: 'reduce',
     deviceScaleFactor: 1,
@@ -355,7 +359,8 @@ async function openFx4Page(
     if (message.type() === 'error') problems.push(`console.error: ${message.text()}`);
   });
   await page.clock.setFixedTime(NOW);
-  await page.addInitScript(tauriMockScript(quizScenario(epsilon)));
+  await page.addInitScript(tauriMockScript(options.scenario ?? quizScenario(epsilon)));
+  if (options.reads !== undefined) await page.addInitScript(readsMockScript(options.reads));
   if (options.hidden === true) await page.addInitScript(() => window.localStorage.setItem('jantama.aiHidden', '1'));
   await page.goto(new URL('index.html', server.url).toString());
   await waitForMainReady(page);
@@ -369,7 +374,7 @@ async function openFx4Page(
 /** FX-4 の半荘のページを開いて、通して見る画面にする。 */
 async function openReplayOf(
   epsilon: Scenario['epsilon'],
-  options: { width?: number; scheme?: (typeof SCHEMES)[number]; hidden?: boolean } = {},
+  options: { width?: number; height?: number; scheme?: (typeof SCHEMES)[number]; hidden?: boolean; scenario?: Scenario; reads?: ReadsMockOptions } = {},
 ): Promise<{ page: Page; problems: string[]; close: () => Promise<void> }> {
   const opened = await openFx4Page(epsilon, options);
   await opened.page.getByRole('button', { name: 'この半荘を通して見る' }).click();
@@ -545,6 +550,80 @@ describe('F26 通して見る画面（実ブラウザ。答える場面でない
       }
     });
   }
+});
+
+// ---- 画面（答えたあとの Epsilon の欄の位置。docs/epsilon-ui.md の 9.3）----
+
+/** 答えの欄の中で、Epsilon の欄が Mortal の一覧（この欄の中にあるとき）より後ろで、「自分の答え」の欄より前（打牌）か。 */
+const panelOrder = (page: Page) =>
+  page.evaluate(() => {
+    const panel = document.querySelector('section.answer');
+    const epsilon = panel?.querySelector('[data-ai="epsilon"]') ?? null;
+    const mortal = panel?.querySelector('[data-ai="eval"]') ?? null;
+    const mine = panel?.querySelector('#reveal-h')?.closest('.q-sec') ?? null;
+    const before = (a: Element | null, b: Element | null) => a !== null && b !== null && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    return {
+      hasEpsilon: epsilon !== null,
+      hasMortalList: mortal !== null,
+      mortalBeforeEpsilon: before(mortal, epsilon),
+      epsilonBeforeMine: before(epsilon, mine),
+    };
+  });
+
+// 見て回り（tour.browser.test.ts の 17 の場面）と同じ、豊富な場面（メモ・読みなどで、答えの欄が長い）と Epsilon の結果で測る
+const RICH = { scenario: epsilonScenario(true), reads: richReads(true) };
+
+describe('F26 答えたあとの Epsilon の欄の位置（実ブラウザ。1280×800 の窓。docs/epsilon-ui.md の 9.3）', () => {
+  for (const scheme of SCHEMES) {
+    it(`通して見る画面の悪手の場面（打牌）: 答えたあと、欄をスクロールしなくても、見出しと最初の行が見える（${scheme}）`, { timeout: 120_000 }, async () => {
+      const { page, problems, close } = await openReplayOf(undefined, { width: 1280, height: 800, scheme, ...RICH });
+      try {
+        await page
+          .getByRole('group', { name: '悪手の場面へ飛ぶ' })
+          .getByRole('button', { name: /^次の悪手へ/ })
+          .click();
+        await page.locator('.qz[data-state="answering"]').waitFor();
+        await answer(page);
+        await page.locator('[data-ai="epsilon"]').waitFor();
+        const geometry = await epsilonPanelGeometry(page);
+        console.log(`[9.3] 通して見る画面 ${scheme}: ${JSON.stringify(geometry)}`);
+        expect(geometry.scrollTop).toBe(0);
+        expect(geometry.rows).toBeGreaterThan(0);
+        expect(epsilonVisible(geometry), JSON.stringify(geometry)).toBe(true);
+        // Mortal の打牌の評価は手牌の上の棒で、この欄に一覧は無い。Epsilon は、判定のすぐ下（「自分の答え」の前）
+        const order = await panelOrder(page);
+        expect(order.hasMortalList).toBe(false);
+        expect(order.epsilonBeforeMine).toBe(true);
+        expect(problems).toEqual([]);
+      } finally {
+        await close();
+      }
+    });
+  }
+
+  it('今日の出題の答える前の 4 問（5 行目は、豊富な場面では答え済み）: 答えたあと、Mortal の一覧がこの欄にあるときは Mortal が先。打牌は、見出しと最初の行が、スクロールせずに見える', { timeout: 300_000 }, async () => {
+    const seen: string[] = [];
+    for (let row = 1; row <= DAILY.length - 1; row += 1) {
+      const { page, problems, close } = await openQuiz(undefined, { height: 800, row, ...RICH });
+      try {
+        await answer(page);
+        await page.locator('[data-ai="epsilon"]').waitFor();
+        const geometry = await epsilonPanelGeometry(page);
+        const order = await panelOrder(page);
+        seen.push(`行${row}: ${JSON.stringify({ ...order, headingMargin: geometry.headingMargin, firstRowMargin: geometry.firstRowMargin })}`);
+        expect(order.hasEpsilon, `行${row}`).toBe(true);
+        if (order.hasMortalList) expect(order.mortalBeforeEpsilon, `行${row}: Mortal の一覧が先`).toBe(true);
+        else {
+          expect(order.epsilonBeforeMine, `行${row}: 判定のすぐ下`).toBe(true);
+          expect(epsilonVisible(geometry), `行${row} ${JSON.stringify(geometry)}`).toBe(true);
+        }
+        expect(problems).toEqual([]);
+      } finally {
+        await close();
+      }
+    }
+    console.log(`[9.3] 今日の出題: ${seen.join(' / ')}`);
+  });
 });
 
 // ---- 画面（半荘のページの数の帯。docs/epsilon-ui.md の 5 章）----
