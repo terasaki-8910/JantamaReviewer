@@ -239,7 +239,7 @@ NAGA・MAKA・書き出しなど（今のまま）
 - `.sec-title` を 16px・墨にして、答えの欄（出題・解き直し・通して見る画面）とサイドバーの見出し（TSX の 20 か所）には `.compact` を付けた（`className` のみ）。`.sec-title.compact` は、大きさ・色・字間だけを元に戻す（余白は、どちらも同じ。`.sec-head .sec-title`・`.fallback .sec-title` などの余白の指定と、読み込みの順で競わないため）。半荘のページ・週の集計・成績・取り込み・NAGA の節の見出しは、TSX を触らずに、新しい 16px・墨になる（段階 B の画面の中身は、そのまま）。
 - 見出し `.page-head` には、設計に無い 2 つを足した。`.page-lead`（題・補足・題のそばの説明のアイコンをひとまとめにする入れ物。補足は、いつも題の次の行）と、`.narrow`（読むページの幅の上限 `--page-w-narrow`。`.page-head.narrow` と `.page.narrow` の組だけで使う）。`.page-head` のすぐ後ろの `.page` は、上の余白を 18px から `--s5`（24px）にする。
 - `.lede` は明朝 20px の細い字（400）。明朝の太字は 1 文を読むには重いため。字の太さは設計に無いので、ここで決めた。
-- 指標の帯 `.metric-strip` の欄は、`flex-wrap` で折り返す（`--ms-min` 8.5rem より狭くならない）。欄の間の罫は、欄ごとの `box-shadow`（左と上）で描き、外枠の `overflow: hidden` で端を切る。`.ms-unit` は `.ms-value` の中に置く。`.data-table` の見出しの行の高さは `--ctl-h-sm`（28px。設計に数が無かった）。
+- 指標の帯 `.metric-strip` の欄は、格子の列で並べる（修正 3 で、週の集計の並べ方を共通にした。5 列、本文の幅 700px 未満は 3 列、420px 未満は 2 列。空きのある行の上に罫。半荘のページの帯も同じ。段階 A の `flex-wrap` と `--ms-min` はやめた。`docs/ui-refresh-notes-b2.md` の「修正 1」）。欄の間の罫は、欄ごとの `box-shadow`（左と上）で描き、外枠の `overflow: hidden` で端を切る。`.ms-unit` は `.ms-value` の中に置く。`.data-table` の見出しの行の高さは `--ctl-h-sm`（28px。設計に数が無かった）。
 - `.list-row` は、`[aria-current]`（`false` 以外）・`[aria-selected=true]`・`.is-sel` を「選んだ行」とする。
 
 ### 段階 A で決めたこと（外枠）
