@@ -80,20 +80,20 @@ describe('F26 通して見る画面: 答える場面でない判断の Epsilon �
     expect(tags.some((tag) => tag?.startsWith('実戦'))).toBe(true);
     expect(tags.some((tag) => tag?.includes('自分'))).toBe(false);
     expect(panel().querySelector('[data-ai="epsilon-verdict"]')).toBeNull();
-    // Mortal の評価（Evaluation）の下にある
-    const evaluation = panel().querySelector('.q-sec:has(.bars)');
+    // Mortal の評価（Evaluation）の下にある。2 つの一覧は同じ部品（ul.bars）なので、Mortal の欄は data-ai="eval" で選ぶ
+    const evaluation = panel().querySelector('[data-ai="eval"]');
     expect(evaluation).not.toBeNull();
     expect((evaluation as HTMLElement).compareDocumentPosition(epsilon() as HTMLElement) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('リーチの判断・カンの判断にも出る（リーチは、リーチ/ダマの 2 行）', async () => {
+  it('リーチの判断・カンの判断にも出る（リーチは、Mortal の一覧と同じ「リーチ」「しない」の 2 行）', async () => {
     const part = partition('fx5', false);
     const riichi = part.browse('riichi');
     if (riichi === undefined) throw new Error('場面でないリーチの判断が無い');
     open('fx5', riichi);
     await waitFor(() => expect(epsilon()).not.toBeNull());
     const labels = Array.from((epsilon() as HTMLElement).querySelectorAll('[data-ai="epsilon-row"] .lab')).map((label) => label.textContent);
-    expect(labels).toEqual(expect.arrayContaining(['リーチ', 'ダマ']));
+    expect(labels).toEqual(expect.arrayContaining(['リーチ', 'しない']));
     cleanup();
     const kan = part.browse('kan');
     if (kan === undefined) throw new Error('場面でないカンの判断が無い');
@@ -124,7 +124,7 @@ describe('F26 通して見る画面: 答える場面でない判断の Epsilon �
     expect(document.body.textContent).not.toContain('Epsilon');
     await userEvent.setup().click(screen.getByRole('button', { name: '出す' }));
     await waitFor(() => expect(epsilon()).not.toBeNull());
-    expect(panel().querySelector('.q-sec:has(.bars)')).not.toBeNull();
+    expect(panel().querySelector('[data-ai="eval"]')).not.toBeNull();
   });
 
   it('解析を待っている間は、静かな 1 行（欄は出ない）。結果が無く待ちにも入っていないときは、何も出ない', async () => {

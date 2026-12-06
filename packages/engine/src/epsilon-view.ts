@@ -12,6 +12,10 @@
  *   （`epsilonActionKey`）より粗い（鳴きは赤五を区別せず、ポン・カンは牌を持たず、自分の手番の「しない」には「何もしない」の候補が無い）ので、
  *   指す候補が複数あるときは、いちばん損失の小さい（並びの先の）ものを取る
  * - 候補の一覧（設計 3.2。`epsilonListRows`）: 最善から最大 5 行。5 行に入らない自分の答えと実戦の手は、最後に足す。名札（自分・実戦・Mortal）つき
+ * - 一覧の書き方（Mortal の一覧と同じ。2026-12-06 の確認シート 18 回目 R18-4 の直し）: 行は、等級や損失ではなく、表示の確率（`EpsilonCandidate.prob`）で出す。
+ *   打牌は牌ごと（`epsilonListRows`）、打牌以外の判断（鳴き・和了・カン・リーチ）は、Mortal の答えのボタンと同じにまとめて確率を足す（`epsilonOptionRows`）。
+ *   リーチの判断の「リーチ xx%・ダマ xx%」の確率は `epsilonRiichiProbabilities`。等級（`epsilonGradeOf`）は、半荘の「Epsilon 悪手率」と
+ *   2 つの AI の判定の札が使うために残し、一覧の行には出さない
  */
 import type { Decision, DecisionKind } from './decision';
 import {
@@ -21,7 +25,7 @@ import {
   type EpsilonCandidate,
   type EpsilonJudgement,
 } from './epsilon';
-import type { QuizChoice } from './quiz-choice';
+import { optionIdOfAction, type QuizChoice } from './quiz-choice';
 import type { ReportEntry } from './report-types';
 import { type Tile, plainTile, sortTiles } from './tiles';
 
@@ -256,6 +260,83 @@ export function epsilonListRows(candidates: readonly EpsilonCandidate[], marks: 
     if (key === mortalKey) tags.push('Mortal');
     return { key, candidate, grade: epsilonGradeOf(candidate.loss), tags };
   });
+}
+
+// ---- 打牌以外の判断の一覧（Mortal の答えのボタンと同じまとめ方）----
+
+/** 打牌以外の判断の一覧の名札の付け方。どれも、答えのボタンの鍵（`optionIdOfAction`。chi:3s+5s・pon・kan・reach・hora・pass）で指す。 */
+export interface EpsilonOptionMarks {
+  /** 自分の答え（通して見る画面の答える場面でない手は null）。 */
+  answerId?: string | null;
+  /** 実戦の手。 */
+  actualId?: string | null;
+  /** Mortal の 1 位のボタン。 */
+  mortalId?: string | null;
+}
+
+export interface EpsilonOptionRow {
+  /** 答えのボタンの鍵。 */
+  id: string;
+  /**
+   * 行の代表の候補（まとめた候補の中で、損失がいちばん小さいもの）。名前と牌の描き方に使う
+   * （「スルー・しない・スキップ」の行では、「何もしない」の候補か、いちばんよい打牌）。
+   */
+  candidate: EpsilonCandidate;
+  /** 表示の確率（まとめた候補の合計）。 */
+  probability: number;
+  /** 名札（自分・実戦・Mortal の順）。 */
+  tags: EpsilonRowTag[];
+}
+
+/**
+ * 打牌以外の判断（鳴き・和了・カン・リーチ）の候補の一覧の行。Mortal の答えのボタン（`answerOptions`）と同じにまとめて、確率を足す:
+ * チーは組み合わせごと（赤五を区別しない）、ポン・カン・リーチ・和了は 1 つずつ、スルー・しない・スキップは「何もしない」の候補（無ければ、
+ * ほかの候補＝ふつうの打牌や九種九牌の合計）。確率の大きい順（同じなら、最善が先の並びのまま）に最大 5 行、5 行に入らない自分の答えと
+ * 実戦の手は最後に足す。`candidates` は最善が先（`EpsilonJudgement.candidates`）。
+ */
+export function epsilonOptionRows(candidates: readonly EpsilonCandidate[], marks: EpsilonOptionMarks = {}): EpsilonOptionRow[] {
+  const { answerId = null, actualId = null, mortalId = null } = marks;
+  const groups = new Map<string, { candidate: EpsilonCandidate; probability: number }>();
+  // 「何もしない」の候補があれば、それだけが「しない」の確率（Mortal の `answerOptions` と同じ）。無ければ、ほかの候補の合計
+  const none: { candidate: EpsilonCandidate | null; probability: number } = { candidate: null, probability: 0 };
+  const other: { candidate: EpsilonCandidate | null; probability: number } = { candidate: null, probability: 0 };
+  for (const candidate of candidates) {
+    const id = optionIdOfAction(candidate.action);
+    if (id === 'pass') {
+      const side = candidate.action.type === 'none' ? none : other;
+      side.candidate ??= candidate;
+      side.probability += candidate.prob;
+      continue;
+    }
+    const found = groups.get(id);
+    if (found === undefined) groups.set(id, { candidate, probability: candidate.prob });
+    else found.probability += candidate.prob;
+  }
+  const pass = none.candidate !== null ? none : other;
+  if (pass.candidate !== null) groups.set('pass', { candidate: pass.candidate, probability: pass.probability });
+  const sorted = [...groups.entries()]
+    .map(([id, group], index) => ({ id, ...group, index }))
+    .sort((a, b) => b.probability - a.probability || a.index - b.index);
+  const shown = sorted.filter((_, index) => index < EPSILON_LIST_LIMIT);
+  const extras = sorted.filter((row, index) => index >= EPSILON_LIST_LIMIT && (row.id === answerId || row.id === actualId));
+  return [...shown, ...extras].map(({ id, candidate, probability }) => {
+    const tags: EpsilonRowTag[] = [];
+    if (id === answerId) tags.push('自分');
+    if (id === actualId) tags.push('実戦');
+    if (id === mortalId) tags.push('Mortal');
+    return { id, candidate, probability, tags };
+  });
+}
+
+/** リーチの判断の、リーチの確率（リーチの候補）とダマの確率（打牌の候補の合計）。Mortal の `riichiProbabilities` と同じまとめ方。 */
+export function epsilonRiichiProbabilities(candidates: readonly EpsilonCandidate[]): { reach: number; dama: number } {
+  let reach = 0;
+  let dama = 0;
+  for (const candidate of candidates) {
+    if (candidate.action.type === 'reach') reach += candidate.prob;
+    else if (candidate.action.type === 'dahai') dama += candidate.prob;
+  }
+  return { reach, dama };
 }
 
 // ---- リーチの判断の 2 行 ----

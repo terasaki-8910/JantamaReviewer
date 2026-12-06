@@ -18,6 +18,15 @@ const PASS_LABEL: Readonly<Record<DecisionKind, string>> = {
   discard: 'しない',
 };
 
+/**
+ * 答えのボタンの鍵（`optionIdOfAction`）の行の、名前と牌。Mortal の答えのボタンが無い鍵のときだけ使う（ふだんは、Mortal の一覧と同じ名前と牌を
+ * `answerOptions` から引く）。「スルー・しない・スキップ」の行は、代表の候補が打牌でも、牌でなく名前を出す。
+ */
+export function epsilonOptionLabel(id: string, action: ActionEvent, kind: DecisionKind): CandidateLabel {
+  if (id === 'pass') return { text: PASS_LABEL[kind], tiles: [] };
+  return epsilonCandidateLabel(action, kind);
+}
+
 export function epsilonCandidateLabel(action: ActionEvent, kind: DecisionKind): CandidateLabel {
   switch (action.type) {
     case 'dahai':

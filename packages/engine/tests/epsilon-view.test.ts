@@ -14,6 +14,7 @@ import {
   EPSILON_NEAR_BELOW,
   actualChoice,
   alignEpsilon,
+  answerOptions,
   epsilonActionKey,
   epsilonAnswerLoss,
   epsilonChoiceIndex,
@@ -21,12 +22,15 @@ import {
   epsilonGradeOf,
   epsilonListRows,
   epsilonMetrics,
+  epsilonOptionRows,
+  epsilonRiichiProbabilities,
   epsilonRiichiSides,
   formatEpsilonLoss,
   importReportText,
   isEpsilonBadMove,
   isEpsilonGradeCorrect,
   mortalTopKeyOf,
+  optionIdOfAction,
   readEpsilonResultText,
   riichiTopSide,
   twoAiVerdict,
@@ -360,6 +364,126 @@ describe('F26 画面: 候補の一覧の行（設計 3.2）', () => {
       }
     });
   }
+});
+
+describe('F26 画面: 打牌以外の判断の一覧の行（Mortal の答えのボタンと同じまとめ方。R18-4 の直し）', () => {
+  const act = (action: unknown, loss: number | null, prob: number): EpsilonCandidate => ({ action: action as ActionEvent, loss, prob });
+  const chi = (consumed: string[], loss: number, prob: number) => act({ type: 'chi', actor: 0, target: 3, pai: '5s', consumed }, loss, prob);
+  const pass = (loss: number, prob: number) => act({ type: 'none' }, loss, prob);
+  const dahai = (pai: string, loss: number, prob: number) => act({ type: 'dahai', actor: 0, pai, tsumogiri: false }, loss, prob);
+
+  it('チーは組み合わせごと。赤五の違いは 1 行にまとめて確率を足し、代表は損失の小さいほう', () => {
+    const rows = epsilonOptionRows([chi(['4s', '6s'], 0, 0.3), chi(['4s', '6s'], 0.001, 0.2), chi(['3s', '4s'], 0.002, 0.1), pass(0.003, 0.4)]);
+    expect(rows.map((row) => row.id)).toEqual(['chi:4s+6s', 'pass', 'chi:3s+4s']);
+    expect(rows[0]?.probability).toBeCloseTo(0.5);
+    expect(rows[0]?.candidate.loss).toBe(0);
+    // 赤五を使うチーと、使わないチーは、赤を区別しない 1 つの鍵（chi:4s+5s）にまとまる
+    const withRed = epsilonOptionRows([act({ type: 'chi', actor: 0, target: 3, pai: '6s', consumed: ['4s', '5sr'] }, 0, 0.3), act({ type: 'chi', actor: 0, target: 3, pai: '6s', consumed: ['4s', '5s'] }, 0.001, 0.2)]);
+    expect(withRed.map((row) => [row.id, row.probability])).toEqual([['chi:4s+5s', expect.closeTo(0.5)]]);
+  });
+
+  it('カンは、どの形も 1 行（確率は足す）。ポン・リーチ・和了も 1 つずつ', () => {
+    const kan = (consumed: string[], loss: number, prob: number) => act({ type: 'ankan', actor: 0, consumed }, loss, prob);
+    const rows = epsilonOptionRows([kan(['7m', '7m', '7m', '7m'], 0, 0.2), act({ type: 'pon', actor: 0, target: 1, pai: '7m', consumed: ['7m', '7m'] }, 0.001, 0.3), pass(0.002, 0.5)]);
+    expect(rows.map((row) => row.id)).toEqual(['pass', 'pon', 'kan']);
+    expect(epsilonOptionRows([act({ type: 'hora', actor: 0, target: 0 }, 0, 0.9), dahai('1m', 0.1, 0.1)]).map((row) => row.id)).toEqual(['hora', 'pass']);
+    expect(epsilonOptionRows([act({ type: 'reach', actor: 0 }, 0, 0.6), dahai('1m', 0.01, 0.2), dahai('2m', 0.02, 0.2)]).map((row) => [row.id, row.probability])).toEqual([
+      ['reach', 0.6],
+      ['pass', expect.closeTo(0.4)],
+    ]);
+  });
+
+  it('スルー・しない・スキップ: 「何もしない」の候補があれば、それだけの確率。無ければ、ほかの候補（打牌など）の合計。代表は最善のもの', () => {
+    const withNone = epsilonOptionRows([chi(['4s', '6s'], 0, 0.4), pass(0.001, 0.3), dahai('1m', 0.002, 0.3)]);
+    expect(withNone.find((row) => row.id === 'pass')?.probability).toBe(0.3);
+    expect(withNone.find((row) => row.id === 'pass')?.candidate.action.type).toBe('none');
+    const withoutNone = epsilonOptionRows([act({ type: 'hora', actor: 0, target: 0 }, 0, 0.5), dahai('1m', 0.01, 0.3), dahai('2m', 0.02, 0.2)]);
+    const passRow = withoutNone.find((row) => row.id === 'pass');
+    expect(passRow?.probability).toBeCloseTo(0.5);
+    expect(passRow?.candidate.action).toMatchObject({ type: 'dahai', pai: '1m' });
+  });
+
+  it('確率の大きい順（損失の順ではなく、足した確率で並べる）。同じなら最善が先', () => {
+    // 損失は「カン」が最小でも、「しない」にまとめた確率のほうが大きい
+    const kan = act({ type: 'ankan', actor: 0, consumed: ['1m', '1m', '1m', '1m'] }, 0, 0.45);
+    const rows = epsilonOptionRows([kan, dahai('2m', 0.001, 0.3), dahai('3m', 0.002, 0.25)]);
+    expect(rows.map((row) => row.id)).toEqual(['pass', 'kan']);
+    expect(rows[0]?.probability).toBeCloseTo(0.55);
+    const tie = epsilonOptionRows([chi(['4s', '6s'], 0, 0.5), pass(0.001, 0.5)]);
+    expect(tie.map((row) => row.id)).toEqual(['chi:4s+6s', 'pass']);
+  });
+
+  it('名札: 自分・実戦・Mortal は、ボタンの鍵で付く。最大 5 行に、5 行に入らない自分の答えと実戦の手が最後に足される', () => {
+    const many = [
+      chi(['1s', '2s'], 0, 0.3),
+      chi(['2s', '3s'], 0.001, 0.2),
+      chi(['3s', '4s'], 0.002, 0.15),
+      chi(['4s', '6s'], 0.003, 0.1),
+      act({ type: 'pon', actor: 0, target: 3, pai: '5s', consumed: ['5s', '5s'] }, 0.004, 0.08),
+      act({ type: 'ankan', actor: 0, consumed: ['9m', '9m', '9m', '9m'] }, 0.005, 0.07),
+      pass(0.006, 0.12),
+    ];
+    expect(EPSILON_LIST_LIMIT).toBe(5);
+    const plain = epsilonOptionRows(many);
+    expect(plain).toHaveLength(5);
+    expect(plain.every((row) => row.tags.length === 0)).toBe(true);
+    const marked = epsilonOptionRows(many, { answerId: 'kan', actualId: 'pon', mortalId: 'chi:1s+2s' });
+    expect(marked.map((row) => row.id)).toEqual(['chi:1s+2s', 'chi:2s+3s', 'chi:3s+4s', 'pass', 'chi:4s+6s', 'pon', 'kan']);
+    expect(marked.map((row) => row.tags.join('・'))).toEqual(['Mortal', '', '', '', '', '実戦', '自分']);
+    expect(epsilonOptionRows(many, { answerId: 'pon', actualId: 'pon' }).find((row) => row.id === 'pon')?.tags).toEqual(['自分', '実戦']);
+    expect(epsilonOptionRows([])).toEqual([]);
+  });
+
+  for (const id of EPSILON_FIXTURE_IDS) {
+    it(`${id}: 実際の判断では、行は Mortal の答えのボタンのどれかで、確率は大きい順。最大 5 + 2 行`, () => {
+      const { game, alignment } = loadAlignment(id);
+      let seen = 0;
+      for (const decision of game.decisions) {
+        if (decision.kind === 'discard') continue;
+        const judgement = alignment.byDecision.get(decision.index);
+        if (judgement === undefined) continue;
+        const buttons = new Set(answerOptions(decision).map((option) => option.id));
+        const actualId = optionIdOfAction(judgement.logged);
+        const rows = epsilonOptionRows(judgement.candidates, { actualId });
+        expect(rows.length).toBeGreaterThan(0);
+        expect(rows.length).toBeLessThanOrEqual(EPSILON_LIST_LIMIT + 1);
+        for (const row of rows) expect(buttons.has(row.id), `${decision.index} ${row.id}`).toBe(true);
+        const head = rows.slice(0, EPSILON_LIST_LIMIT).map((row) => row.probability);
+        expect(head).toEqual([...head].sort((a, b) => b - a));
+        // まとめても、確率の合計は元の候補の合計（ほぼ 1）を超えない
+        expect(rows.reduce((sum, row) => sum + row.probability, 0)).toBeLessThanOrEqual(1.0001);
+        expect(rows.filter((row) => row.tags.includes('実戦'))).toHaveLength(1);
+        seen += 1;
+      }
+      expect(seen).toBeGreaterThan(0);
+    });
+  }
+});
+
+describe('F26 画面: リーチの判断の「リーチ」の確率とダマの確率（Mortal の一覧の 1 行と同じまとめ方）', () => {
+  it('リーチはリーチの候補、ダマは打牌の候補の合計。ほかの行動は足さない', () => {
+    const reach = { action: { type: 'reach', actor: 0 } as ActionEvent, loss: 0.002, prob: 0.3 };
+    expect(epsilonRiichiProbabilities([discard('4p', 0, 0.5), reach, discard('7s', 0.004, 0.2)])).toEqual({ reach: 0.3, dama: 0.7 });
+    expect(epsilonRiichiProbabilities([])).toEqual({ reach: 0, dama: 0 });
+  });
+
+  it('実際のリーチの判断: Mortal の「リーチ」「ダマ」と同じ決まりで足すと、足して 1 以下', () => {
+    let seen = 0;
+    for (const id of EPSILON_FIXTURE_IDS) {
+      const { game, alignment } = loadAlignment(id);
+      for (const decision of game.decisions) {
+        if (decision.kind !== 'riichi') continue;
+        const judgement = alignment.byDecision.get(decision.index) as EpsilonJudgement;
+        const { reach, dama } = epsilonRiichiProbabilities(judgement.candidates);
+        expect(reach).toBeGreaterThanOrEqual(0);
+        expect(dama).toBeGreaterThanOrEqual(0);
+        expect(reach + dama).toBeLessThanOrEqual(1.0001);
+        expect(reach + dama).toBeGreaterThan(0.9);
+        seen += 1;
+      }
+    }
+    expect(seen).toBeGreaterThan(10);
+  });
 });
 
 describe('F26 画面: リーチの判断の「リーチ」「ダマ」の 2 行', () => {

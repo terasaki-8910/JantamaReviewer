@@ -269,10 +269,11 @@ describe('F26 答えの欄（実ブラウザ。docs/epsilon-ui.md の 3 章）',
       const labels = await page.locator('[data-ai="verdict"] [data-ai="epsilon-verdict"] .tag').allTextContents();
       expect(labels).toHaveLength(1);
       expect(['両AIとも正解', '両AIとも不正解', 'AIで判定が割れた']).toContain(labels[0]);
-      // 欄は、最善（損失 0）の行から始まる
+      // 欄は、Mortal の一覧と同じ書き方（名札・牌・棒・確率）。確率は 97.72% の書き方で、等級と損失は出ない
       const first = page.locator('[data-ai="epsilon-row"]').first();
-      expect(await first.locator('.eps-grade').textContent()).toBe('最善');
-      expect(await first.locator('.v').textContent()).toBe('0');
+      expect(await first.locator('.v').textContent()).toMatch(/^(\d{1,3}\.\d{2}%|<0\.01%)$/);
+      expect(await first.locator('.track .fill').count()).toBe(1);
+      expect(await page.locator('[data-ai="epsilon"]').textContent()).not.toMatch(/最善|ほぼ同等|やや損|悪手|損失/);
       expect(problems).toEqual([]);
     } finally {
       await close();
@@ -383,7 +384,8 @@ async function toBrowseCall(page: Page): Promise<void> {
     const here = await page.evaluate(() => ({
       browse: document.querySelector('.qz[data-state="browse"]') !== null,
       note: document.querySelector('.now-d')?.textContent ?? '',
-      list: document.querySelector('section.answer .q-sec .bars') !== null,
+      // Mortal の一覧（Epsilon の一覧も同じ ul.bars なので、data-ai="eval" の中だけ）
+      list: document.querySelector('section.answer [data-ai="eval"] .bars') !== null,
     }));
     if (here.browse && here.list) return;
   }
@@ -405,7 +407,7 @@ describe('F26 通して見る画面（実ブラウザ。答える場面でない
       expect(tags.some((tag) => tag.includes('自分'))).toBe(false);
       // Mortal の一覧の下にある（縦の位置が、Mortal の一覧より下）
       const order = await page.evaluate(() => {
-        const mortal = document.querySelector('section.answer .q-sec:has(.bars)')?.getBoundingClientRect();
+        const mortal = document.querySelector('section.answer [data-ai="eval"]')?.getBoundingClientRect();
         const eps = document.querySelector('[data-ai="epsilon"]')?.getBoundingClientRect();
         return { mortalBottom: mortal?.bottom ?? 0, epsTop: eps?.top ?? 0 };
       });

@@ -17,6 +17,7 @@ import type { Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { FX4_ID as FX4_REPORT_ID } from '../import-fixtures';
+import { epsilonPanelGeometry } from './epsilon-panel';
 import { ensureSidebar } from './harness';
 import { MAIN_SIZES, startTour, stopTour, runTour, type TourEnv, type TourStep } from './tour-runner';
 import {
@@ -534,7 +535,7 @@ function epsilonSteps(reads: ReturnType<typeof richReads>): TourStep[] {
         for (let count = 0; count < 60 && !found; count += 1) {
           await page.keyboard.press('ArrowRight');
           found = await page.evaluate(
-            () => document.querySelector('.qz[data-state="browse"]') !== null && document.querySelector('section.answer .q-sec .bars') !== null,
+            () => document.querySelector('.qz[data-state="browse"]') !== null && document.querySelector('section.answer [data-ai="eval"] .bars') !== null,
           );
         }
         if (found) {
@@ -551,6 +552,8 @@ function epsilonSteps(reads: ReturnType<typeof richReads>): TourStep[] {
         await answerCurrent(page);
         await page.locator('[data-ai="epsilon"]').waitFor();
         await shot('answer', '半荘を通して見る（悪手の場面の答え合わせのあと。札と Epsilon の欄）');
+        // 欄をスクロールしていない状態の、Epsilon の見出しと最初の行の位置（9 章の測り。manifest.json の notes に残る）
+        note(`answer の位置: ${JSON.stringify(await epsilonPanelGeometry(page))}`);
         await page.locator('[data-ai="epsilon"]').scrollIntoViewIfNeeded();
         await shot('answer-eps', '半荘を通して見る（悪手の場面の答え合わせのあと。Epsilon の欄まで進めた）', { full: 'never' });
       },
