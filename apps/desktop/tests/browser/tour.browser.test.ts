@@ -551,6 +551,8 @@ function epsilonSteps(reads: ReturnType<typeof richReads>): TourStep[] {
         await answerCurrent(page);
         await page.locator('[data-ai="epsilon"]').waitFor();
         await shot('answer', '半荘を通して見る（悪手の場面の答え合わせのあと。札と Epsilon の欄）');
+        await page.locator('[data-ai="epsilon"]').scrollIntoViewIfNeeded();
+        await shot('answer-eps', '半荘を通して見る（悪手の場面の答え合わせのあと。Epsilon の欄まで進めた）', { full: 'never' });
       },
     },
     {
