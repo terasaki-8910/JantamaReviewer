@@ -78,14 +78,18 @@ export function ReplayScreen({ session, game, startKey }: ReplayScreenProps) {
   );
   // この半荘で解決した局面の鍵（F16）。解決した場面は、場面の一覧と位置の帯には薄く残り、前・次の移動では止まらない
   const resolvedKeys = useMemo(() => new Set(Object.keys(session.resolved.decisions)), [session.resolved]);
+  // 判定に使う AI が Epsilon で、この半荘に Epsilon の結果があるとき（R19）、悪手・細かいミスの飛び先は Epsilon の判定で決める（手牌の上の棒は Mortal のまま）
+  const mainState = study.mainAi === 'epsilon' ? study.mainFor?.(session.id) : undefined;
+  const mainJudge = mainState !== undefined && mainState.status === 'ready' ? mainState.judge : undefined;
   const scenes = useMemo(
     () =>
       listReplayScenes(timeline, game.decisions, {
         markKeys,
         includeAll: settings.showAllMismatches,
         resolvedKeys,
+        ...(mainJudge === undefined ? {} : { main: mainJudge }),
       }),
-    [timeline, game.decisions, markKeys, settings.showAllMismatches, resolvedKeys],
+    [timeline, game.decisions, markKeys, settings.showAllMismatches, resolvedKeys, mainJudge],
   );
   // 「細かいミスだけ」（F17）。入れると、前・次の迷いと迷いの数が、細かいミスだけになる
   const [fineMissOnly, setFineMissOnly] = useFineMissOnly();

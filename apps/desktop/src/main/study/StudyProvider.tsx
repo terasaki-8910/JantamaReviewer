@@ -18,10 +18,12 @@ import {
   DEFAULT_DISAGREEMENT_THRESHOLD,
   findDecisionByKey,
   normalizeCloseCallRatio,
+  normalizeMainAi,
   problemId,
   studyDate,
   type Decision,
   type ImportedGame,
+  type MainAi,
 } from '@jantama/engine';
 import {
   createContext,
@@ -35,9 +37,11 @@ import {
   type ReactNode,
 } from 'react';
 
+import { epsilonApi, onEpsilonProgress } from '../../api/epsilon';
 import { api, errorMessage, onSettingsChanged } from '../../api/tauri';
 import type { AnswerMode, AnswerNotes, AnswerRow, NewAnswer, SessionRecord, Settings, StoredProblemRef } from '../../api/types';
 import { useUndo } from '../undo/UndoProvider';
+import { EpsilonMainStore, mainJudgeOf, type EpsilonMainState } from './epsilonMainStore';
 import { GameStore, type GameState } from './gameStore';
 import { resolveCommand } from './resolveEdits';
 import {
@@ -153,6 +157,13 @@ export interface StudyValue {
   locate: (sessionId: string, key: string) => Located | null;
   gameState: (sessionId: string) => GameState | undefined;
   session: (sessionId: string) => SessionRecord | undefined;
+  /**
+   * 判定に使う AI（設定の `main_ai`。R19 の見本）。無いとき・`mortal` のときは、いままでどおり Mortal で判定する。
+   * `epsilon` のときは、Epsilon の結果を読み終えるまで `ready` は false。
+   */
+  mainAi?: MainAi;
+  /** 半荘の Epsilon の判定の状態（`mainAi` が `epsilon` のときだけ。結果が読めた半荘は `ready`、無い半荘は `none`）。 */
+  mainFor?: (sessionId: string) => EpsilonMainState | undefined;
   recordAnswer: (answer: NewAnswer) => Promise<AnswerRow>;
   /** 答え合わせのあとに直す欄を直す。渡した欄だけを替え、ほかは、いまの保存の値のまま。 */
   updateNotes: (id: number, patch: Partial<AnswerNotes>) => Promise<AnswerRow>;
@@ -232,6 +243,14 @@ export function useDoubtOnly(): boolean {
 }
 
 /**
+ * 判定に使う AI（設定の `main_ai`）。`StudyProvider` の外・値の無い試験の部品では `mortal`。
+ * 答え合わせの欄の部品など、判定の中身までは要らず、どちらの AI が判定するかだけを知りたい部品が使う。
+ */
+export function useMainAi(): MainAi {
+  return useContext(StudyContext)?.mainAi ?? 'mortal';
+}
+
+/**
  * 出題のデータを作る（検討画面のシェルが 1 回だけ呼び、結果を `StudyProvider` で配る）。
  * `sessions` は、消していない半荘（一覧に出ているもの）。読み込み前は null。
  */
@@ -274,16 +293,56 @@ export function useStudyData(sessions: readonly SessionRecord[] | null, reloadSe
   const dailyCount = settings?.daily_count ?? 5;
   const closeCallRatio = normalizeCloseCallRatio(settings?.close_call_ratio);
 
+  // 判定に使う AI（R19）。`epsilon` のときだけ、Epsilon の結果を、再生した半荘ごとに先に読む（`mortal` は、何も読まない）
+  const mainAi = normalizeMainAi(settings?.main_ai);
+  const epsilonModel = settings?.epsilon_model ?? '';
+  const [mainStore] = useState(() => new EpsilonMainStore((id) => epsilonApi.readResult(id)));
+  useEffect(() => {
+    if (mainAi === 'epsilon') mainStore.sync(games, epsilonModel);
+    else mainStore.clear();
+  }, [mainStore, mainAi, games, epsilonModel]);
+  useEffect(() => {
+    if (mainAi !== 'epsilon') return undefined;
+    let alive = true;
+    let dispose: (() => void) | null = null;
+    // 解析が終わった半荘は、結果を読み直す。受け手の登録が約束を返さない環境（画面の試験の偽物）でも、画面を壊さない
+    void Promise.resolve(
+      onEpsilonProgress((event) => {
+        if (alive && event.state === 'done') mainStore.reload(event.sessionId);
+      }),
+    )
+      .then((stop) => {
+        if (alive) dispose = stop ?? null;
+        else stop?.();
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+      dispose?.();
+    };
+  }, [mainStore, mainAi]);
+  const mainStates = useSyncExternalStore(mainStore.subscribe, mainStore.getSnapshot);
+  const mainStatesInUse = mainAi === 'epsilon' ? mainStates : undefined;
+
   const settled =
     sessions !== null &&
     sessions.every((s) => s.report_path === null || (games.get(s.id) !== undefined && games.get(s.id)?.status !== 'loading'));
-  const ready = settings !== null && answers !== null && settled;
+  // Epsilon を主にするときは、再生できた半荘の Epsilon の結果を、読み終えてから（結果の有無は問わない）
+  const mainSettled =
+    mainAi !== 'epsilon' ||
+    (sessions !== null &&
+      sessions.every((s) => {
+        if (games.get(s.id)?.status !== 'ready') return true;
+        const state = mainStates.get(s.id);
+        return state !== undefined && state.status !== 'loading';
+      }));
+  const ready = settings !== null && answers !== null && settled && mainSettled;
 
   const sessionList = useMemo(() => sessions ?? NO_SESSIONS, [sessions]);
   const resolvedIds = useMemo(() => resolvedIdsOf(sessionList), [sessionList]);
   const collected = useMemo(
-    () => (ready ? collectProblems(sessionList, games, closeCallRatio) : null),
-    [ready, sessionList, games, closeCallRatio],
+    () => (ready ? collectProblems(sessionList, games, closeCallRatio, mainJudgeOf(mainStatesInUse)) : null),
+    [ready, sessionList, games, closeCallRatio, mainStatesInUse],
   );
 
   // 今日の組を、まだ無ければ作って保存する（作ったら入れ替えない。保存先の側でも、その日の組があれば入れ替えない）
@@ -331,10 +390,11 @@ export function useStudyData(sessions: readonly SessionRecord[] | null, reloadSe
         resolved: resolvedIds,
         dailyCount,
         closeCallRatio,
+        mainJudge: mainJudgeOf(mainStatesInUse),
       },
       collected,
     );
-  }, [ready, collected, sessionList, games, answers, threshold, daily, studyDay, resolvedIds, dailyCount, closeCallRatio]);
+  }, [ready, collected, sessionList, games, answers, threshold, daily, studyDay, resolvedIds, dailyCount, closeCallRatio, mainStatesInUse]);
 
   // 「もう N 問」: 今日の組を全部答えたあと、同じ選び方で選んだ問題を、保存した組の後ろに足す（U-62）
   const appending = useRef(false);
@@ -478,6 +538,10 @@ export function useStudyData(sessions: readonly SessionRecord[] | null, reloadSe
 
   const gameState = useCallback((sessionId: string) => games.get(sessionId), [games]);
   const session = useCallback((sessionId: string) => sessionList.find((s) => s.id === sessionId), [sessionList]);
+  const mainFor = useCallback(
+    (sessionId: string): EpsilonMainState | undefined => (mainStatesInUse === undefined ? undefined : mainStatesInUse.get(sessionId)),
+    [mainStatesInUse],
+  );
 
   const highlightDora = settings?.highlight_dora ?? false;
   const doubtOnly = settings?.doubt_only === true;
@@ -501,6 +565,8 @@ export function useStudyData(sessions: readonly SessionRecord[] | null, reloadSe
       locate,
       gameState,
       session,
+      mainAi,
+      mainFor,
       recordAnswer,
       updateNotes,
       setResolved,
@@ -526,6 +592,8 @@ export function useStudyData(sessions: readonly SessionRecord[] | null, reloadSe
       locate,
       gameState,
       session,
+      mainAi,
+      mainFor,
       recordAnswer,
       updateNotes,
       setResolved,

@@ -29,6 +29,7 @@ import { doraKinds } from './dora';
 import type { HandItem, HandMark } from './Hand';
 import { buildHandItems, handMarks, usedIndices } from './handMarks';
 import { relationName } from './labels';
+import type { RevealMain } from './reveal';
 import { useStudy } from './StudyProvider';
 import { useQuizAnswer, type QuizAnswer, type QuizAnswerOptions, type QuizDraftStore } from './useQuizAnswer';
 
@@ -122,6 +123,14 @@ export function useQuizWork({
   practice,
 }: QuizWorkParams): QuizWorkState {
   const study = useStudy();
+  // 判定に使う AI が Epsilon のとき、この判断を Epsilon で読んだ形（結果が無い半荘・評価が当てはまらない判断は、Mortal で判定する。そのわけも持つ）
+  const mainState = study.mainAi === 'epsilon' ? study.mainFor?.(sessionId) : undefined;
+  const main = useMemo<RevealMain | undefined>(() => {
+    if (study.mainAi !== 'epsilon') return undefined;
+    if (mainState === undefined || mainState.status !== 'ready') return { view: null, note: 'no-result' };
+    const view = mainState.judge(decision);
+    return { view, note: 'no-eval' };
+  }, [study.mainAi, mainState, decision]);
   const quiz = useQuizAnswer({
     decision,
     sessionId,
@@ -132,6 +141,7 @@ export function useQuizWork({
     draft,
     onAnswered,
     practice,
+    main,
   });
 
   const options = useMemo(() => answerOptions(decision), [decision]);

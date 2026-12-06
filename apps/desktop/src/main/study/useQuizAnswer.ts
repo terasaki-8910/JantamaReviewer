@@ -13,7 +13,6 @@
 import {
   isFirstTryCorrect,
   keyOfDecision,
-  matchesTopChoice,
   plainTile,
   scheduleFirstReview,
   scheduleReview,
@@ -25,7 +24,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 
 import { errorMessage } from '../../api/tauri';
 import type { AnswerMode, AnswerRow, NewAnswer } from '../../api/types';
-import { buildReveal, type RevealModel } from './reveal';
+import { buildReveal, type RevealMain, type RevealModel } from './reveal';
 
 export type QuizStage = 'answering' | 'saving' | 'revealed';
 
@@ -61,6 +60,11 @@ export interface QuizAnswerOptions {
   onAnswered?: (row: AnswerRow) => void;
   /** もう一度の問題（U-55）。答えを保存せず、正解かどうかだけを知らせる。間隔も期限も変えない。 */
   practice?: { onSettled: (correct: boolean) => void };
+  /**
+   * 「Epsilon を主にする」設定（R19）のときの、判定の材料。渡さなければ（設定が `mortal`）、いままでどおり Mortal で判定する。
+   * 保存する正誤・一発正解（E-57）・次の予定は、ここで決めた AI の判定で決める（保存した答えは、あとで主の AI を替えても、そのまま）。
+   */
+  main?: RevealMain;
 }
 
 /** 答え合わせの結果（E-5・E-57・R8-6）。 */
@@ -116,7 +120,7 @@ function keyOf(choice: QuizChoice): string {
 }
 
 export function useQuizAnswer(options: QuizAnswerOptions): QuizAnswer {
-  const { decision, sessionId, mode, previousIntervalDays, existing, record, draft, onAnswered, practice } = options;
+  const { decision, sessionId, mode, previousIntervalDays, existing, record, draft, onAnswered, practice, main } = options;
   // 前に預けた下書き（すでに答えた問題では使わない）
   const [restored] = useState(() => (existing === null ? (draft?.initial ?? null) : null));
   // この画面で答える問題か（答えを保存すると、呼ぶ側の `existing` は埋まるので、最初の値を覚えておく）
@@ -162,9 +166,9 @@ export function useQuizAnswer(options: QuizAnswerOptions): QuizAnswer {
     if (!canReveal || choice === null) return false;
     const answeredAt = Date.now();
     const durationMs = Math.max(0, answeredAt - shownAt.current);
-    const model = buildReveal(decision, choice);
+    const model = buildReveal(decision, choice, main);
     const today = studyDate(new Date(answeredAt));
-    const firstTry = isFirstTryCorrect(model.correct, reselects, matchesTopChoice(decision, choice));
+    const firstTry = isFirstTryCorrect(model.correct, reselects, model.matchesTop);
     const schedule =
       mode === 'quiz'
         ? scheduleFirstReview(today, firstTry)
@@ -208,11 +212,11 @@ export function useQuizAnswer(options: QuizAnswerOptions): QuizAnswer {
       setError(`答えを保存できませんでした: ${errorMessage(failure)}`);
       return false;
     }
-  }, [canReveal, choice, decision, mode, onAnswered, practice, previousIntervalDays, reason, record, reselects, sessionId]);
+  }, [canReveal, choice, decision, main, mode, onAnswered, practice, previousIntervalDays, reason, record, reselects, sessionId]);
 
   const model = useMemo(
-    () => (stage === 'revealed' && choice !== null ? buildReveal(decision, choice) : null),
-    [stage, choice, decision],
+    () => (stage === 'revealed' && choice !== null ? buildReveal(decision, choice, main) : null),
+    [stage, choice, decision, main],
   );
 
   const verdict = useMemo<Verdict | null>(() => {

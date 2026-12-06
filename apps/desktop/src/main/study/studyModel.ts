@@ -31,6 +31,7 @@ import {
   type AnswerLike,
   type Decision,
   type ImportedGame,
+  type MainJudge,
   type Problem,
   type ProblemRef,
   type ProblemSource,
@@ -107,6 +108,11 @@ export interface StudyInput {
   dailyCount?: number;
   /** 僅差の局面の割合（設定「僅差の局面」。解き直しに出す条件に使う）。省略時は 1/4。 */
   closeCallRatio?: number;
+  /**
+   * 「Epsilon を主にする」設定のとき、半荘の名前から、その半荘の判断を Epsilon で読む関数を引く（結果の無い半荘は undefined。Mortal で判定する）。
+   * 省略時は、いままでどおり（Mortal で判定する）。
+   */
+  mainJudge?: (sessionId: string) => MainJudge | undefined;
 }
 
 const NO_RESOLVED: ReadonlySet<string> = new Set();
@@ -126,7 +132,11 @@ export function toAnswerLike(row: AnswerRow): AnswerLike & { row: AnswerRow } {
 }
 
 /** 結果を読み終えた半荘（問題を数える相手）と、迷いマークごとの結びつけ。 */
-function sourcesOf(sessions: readonly SessionRecord[], games: GameMap): { sources: ProblemSource[]; undecided: number } {
+function sourcesOf(
+  sessions: readonly SessionRecord[],
+  games: GameMap,
+  mainJudge?: (sessionId: string) => MainJudge | undefined,
+): { sources: ProblemSource[]; undecided: number } {
   const sources: ProblemSource[] = [];
   let undecided = 0;
   for (const session of sessions) {
@@ -135,18 +145,20 @@ function sourcesOf(sessions: readonly SessionRecord[], games: GameMap): { source
     const resolved = resolveMarks(state.game.report, session);
     // 判断が決まっていない迷い: 手で選ぶものと、局だけ分かって巡目が決まらないもの（E-30。選ぶまでは問題に入らない）
     for (const mark of resolved) if (mark.resolution.kind !== 'linked') undecided++;
+    const main = mainJudge?.(session.id);
     sources.push({
       sessionId: session.id,
       startedMs: session.started_ms,
       game: state.game,
       markKeys: resolved.map((mark) => (mark.resolution.kind === 'linked' ? mark.resolution.ref.key : null)),
+      ...(main === undefined ? {} : { main }),
     });
   }
   return { sources, undecided };
 }
 
 /** 問題の一覧に無い判断（基準を変えた・結びつけを変えたあとの、その日の組の問題）を、問題として作る。 */
-function problemOf(session: SessionRecord, game: ImportedGame, key: string): Problem | null {
+function problemOf(session: SessionRecord, game: ImportedGame, key: string, main?: MainJudge): Problem | null {
   const decision = findDecisionByKey(game, key);
   if (decision === undefined) return null;
   return {
@@ -155,7 +167,7 @@ function problemOf(session: SessionRecord, game: ImportedGame, key: string): Pro
     kind: 'disagreement',
     markNumber: null,
     startedMs: session.started_ms,
-    probability: actualProbability(decision.entry),
+    probability: main?.(decision)?.actualProbability ?? actualProbability(decision.entry),
     fineMiss: false,
     decision,
   };
@@ -212,8 +224,9 @@ export function collectProblems(
   sessions: readonly SessionRecord[],
   games: GameMap,
   closeCallRatio: number = DEFAULT_CLOSE_CALL_RATIO,
+  mainJudge?: (sessionId: string) => MainJudge | undefined,
 ): CollectedProblems {
-  const { sources, undecided } = sourcesOf(sessions, games);
+  const { sources, undecided } = sourcesOf(sessions, games, mainJudge);
   return {
     problems: listProblems(sources, { closeCallRatio }),
     closeCalls: listCloseCallProblems(sources, closeCallRatio),
@@ -261,7 +274,8 @@ export function buildStudyModel(input: StudyInput, collected?: CollectedProblems
   const resolved = input.resolved ?? NO_RESOLVED;
   const dailyCount = input.dailyCount ?? 5;
   const closeCallRatio = input.closeCallRatio ?? DEFAULT_CLOSE_CALL_RATIO;
-  const { problems, undecided } = collected ?? collectProblems(sessions, games, closeCallRatio);
+  const mainJudge = input.mainJudge;
+  const { problems, undecided } = collected ?? collectProblems(sessions, games, closeCallRatio, mainJudge);
   const byId = new Map(problems.map((p) => [problemId(p), p] as const));
   const sessionById = new Map(sessions.map((s) => [s.id, s] as const));
   const quiz = latestQuizAnswers(answers);
@@ -276,7 +290,7 @@ export function buildStudyModel(input: StudyInput, collected?: CollectedProblems
       const session = sessionById.get(ref.sessionId);
       const state = games.get(ref.sessionId);
       if (session !== undefined && state !== undefined && state.status === 'ready') {
-        problem = problemOf(session, state.game, ref.key);
+        problem = problemOf(session, state.game, ref.key, mainJudge?.(ref.sessionId));
       }
     }
     if (problem !== null) items.push({ problem, answer: quiz.get(id) ?? null, resolved: resolved.has(id) });
@@ -317,7 +331,9 @@ export function buildStudyModel(input: StudyInput, collected?: CollectedProblems
       reselectCount: row.reselect_count,
       choice: row.choice,
     }));
-    if (!belongsInReview(decision, outcomes, closeCallRatio)) return null;
+    // 「Epsilon を主にする」設定のとき、一発正解（AI の1位と同じ答え）と僅差の局面は、Epsilon の判断で決める（保存してある正誤は、そのまま）
+    const judged = mainJudge?.(entry.sessionId)?.(decision)?.decision ?? decision;
+    if (!belongsInReview(judged, outcomes, closeCallRatio)) return null;
     return {
       sessionId: entry.sessionId,
       key: entry.key,

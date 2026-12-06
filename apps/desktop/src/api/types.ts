@@ -78,6 +78,16 @@ export interface Settings {
   epsilon_engine_dir?: string | null;
   /** 取り込みに成功した半荘を、Epsilon でも自動で解析するか（F26。既定は入（R18-3）。無ければ入）。この PC だけの値。 */
   epsilon_auto?: boolean;
+  /**
+   * 判定（正解・悪手・細かいミス・僅差の局面）に使う AI（R19 の見本。既定は `mortal`。無ければ `mortal`）。`epsilon` のとき、Epsilon の結果がある
+   * 半荘だけ Epsilon で判定する。この PC だけの値で、同期にも書き出しにも入れない。
+   */
+  main_ai?: 'mortal' | 'epsilon';
+  /**
+   * 解析と画面に使う Epsilon のモデル（`<モデル>@<版>`。R19）。選んでいなければ null か無しで、エンジンの `defaultModel`。この PC だけの値で、
+   * 同期にも書き出しにも入れない。画面は、受け取ったものをそのまま返すだけ（選ぶときは設定の保存）。
+   */
+  epsilon_model?: string | null;
 }
 
 /** idle =半荘がまだ始まっていない、recording = 記録中、error = 保存先を開けない。 */
