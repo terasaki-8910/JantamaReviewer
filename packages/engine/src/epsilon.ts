@@ -1,5 +1,5 @@
 /**
- * Epsilon-Prism の解析結果（Epsilon AI Reviewer の結果文書）の読み取りと、JantamaReviewer の判断（`Decision`）への当てはめ（F26。試作・未承認）。
+ * Epsilon-Prism の解析結果（Epsilon AI Reviewer の結果文書）の読み取りと、JantamaReviewer の判断（`Decision`）への当てはめ（F26。確認シート 18 回目で承認）。
  *
  * 結果文書は、インストール済みの Epsilon AI Reviewer の解析エンジンが書き（本体の Rust が、エンジンの返したままの gzip で保存する）、
  * 画面は gunzip した文字（Rust の `read_epsilon_result`）をここに渡す。ここは、純粋な計算だけ（ファイル・gzip・時計には触れない）。

@@ -634,7 +634,7 @@ async function toBrowseDecision(page: Page, want: 'discard' | 'other'): Promise<
 }
 
 /**
- * 確認シート 18 回目 R18-4 の直し（docs/epsilon-ui.md の 9 章）の見本。幅 1280 のライトとダーク、幅 390 のライト。
+ * 確認シート 18 回目 R18-4 の直し（docs/epsilon-ui.md の 9 章。確認シート 19 回目 R19-1・R19-3・R19-4 で承認）の場面。幅 1280 のライトとダーク、幅 390 のライト。
  * - 18-epsilon-list-quiz: 出題の答え合わせのあと（Mortal の書き方になった一覧）
  * - 18-epsilon-list-rows: 今日の出題の 4 問（答える前の問題。打牌・鳴き・リーチなど）を答えたあと。1280 のライトだけ
  * - 18-epsilon-list-replay: 通して見る画面。答える場面でない打牌（9.2）・鳴き、悪手の場面を答えたあと（9.3。欄の位置を note に残す）

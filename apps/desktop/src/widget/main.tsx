@@ -1,4 +1,5 @@
 import '@fontsource/ibm-plex-mono/latin-500.css';
+import '../assets/fonts/fonts.css';
 import '../styles/tokens.css';
 import '../styles/native.css';
 import '../styles/error-screen.css';

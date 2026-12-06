@@ -1,5 +1,5 @@
 /**
- * 「Epsilon を主にする」設定（`main_ai = "epsilon"`。docs/epsilon-ui.md の 10 章。試作・未承認）のとき、半荘ごとの Epsilon の結果を、判定のために先に読んでおく。
+ * 「Epsilon を主にする」設定（`main_ai = "epsilon"`。docs/epsilon-ui.md の 10 章。確認シート 19 回目 R19-5 で承認）のとき、半荘ごとの Epsilon の結果を、判定のために先に読んでおく。
  * 判定は答えを保存するとき（答え合わせ）と、今日の出題・解き直しの問題の一覧を作るときに要る。そのどちらも、画面が Epsilon の結果を
  * 読む（答え合わせのあとに、判断の表示のために読む。`useEpsilonView`）より前なので、設定が `epsilon` のときだけ、出題のデータ（`StudyProvider`）が
  * この置き場で、再生した半荘ごとに 1 回ずつ読み、判断への当てはめ（`alignEpsilon`）と判定の関数（`createEpsilonMain`）まで作っておく。

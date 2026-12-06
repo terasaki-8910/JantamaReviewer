@@ -903,7 +903,7 @@ describe('F26 設定の「Epsilon の解析」の欄（実ブラウザ）', () =
   }
 });
 
-// ---- 画面（設定のページの「判定に使う AI」と「モデル」。docs/epsilon-ui.md の 10 章。見本・未承認）----
+// ---- 画面（設定のページの「判定に使う AI」と「モデル」。docs/epsilon-ui.md の 10 章。確認シート 19 回目 R19-5・R19-6 で承認）----
 
 const PRISM = { id: 'epsilon-prism', revision: 'v760', displayName: 'Epsilon-Prism', version: 'v760' };
 const NEXT = { id: 'epsilon-prism', revision: 'v800', displayName: 'Epsilon-Prism', version: 'v800' };

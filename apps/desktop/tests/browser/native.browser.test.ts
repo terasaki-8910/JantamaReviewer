@@ -578,7 +578,7 @@ describe('N-5: エラー画面（ブラウザのエラーページの代わり�
         probe.remove();
         return { titleFont: title.fontFamily, buttonBorder: button.borderTopColor, accent, buttonCursor: button.cursor };
       });
-      expect(look.titleFont).toContain('Zen Old Mincho');
+      expect(look.titleFont).toContain('Zen Maru Gothic');
       expect(look.buttonBorder).toBe(look.accent);
       expect(look.buttonCursor).toBe('pointer');
       // 直っていないので、押しても同じエラー画面。ページは再読み込みされない。
