@@ -1,7 +1,7 @@
 /**
- * F26 半荘を通して見る画面の、答える場面でない自分の判断の右の欄（docs/epsilon-ui.md の 4 章）。Mortal の評価（`Evaluation`）が出る手番だけ、その下に
- * 「AIの評価（Epsilon）」の欄を出す。札（3.1）は出さない。「AI を隠す」の設定（`useAiHidden`）に、Mortal の評価と同じに従う。
- * 打牌の判断は、Mortal の評価も手牌の上の棒で、右の欄には出さない（設計の 4 章どおり。打牌には Epsilon を出さない。8 章）。
+ * F26 半荘を通して見る画面の、答える場面でない自分の判断の右の欄（docs/epsilon-ui.md の 4 章・9.2）。Mortal の評価（`Evaluation`）が出る手番（鳴き・リーチ・和了・カン）は、
+ * その下に「AIの評価（Epsilon）」の欄を出す。打牌の判断は、Mortal の評価が手牌の上の棒（右の欄に一覧が無い）ので、右の欄に Epsilon の欄だけを出す（9.2。
+ * 以前は、打牌には出さない決まりだった）。札（3.1）は出さない。「AI を隠す」の設定（`useAiHidden`）に、Mortal の評価と同じに従う。
  */
 import { keyOfDecision, type Decision } from '@jantama/engine';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -101,15 +101,40 @@ describe('F26 通して見る画面: 答える場面でない判断の Epsilon �
     await waitFor(() => expect(epsilon()).not.toBeNull());
   });
 
-  it('打牌の判断には、右の欄の Epsilon は出ない（Mortal の評価も、手牌の上の棒で、右の欄には無い）', async () => {
+  it('打牌の判断: 右の欄に Epsilon の欄（Mortal の欄は無い。Mortal の打牌の評価は手牌の上の棒）。名札は「実戦」だけで、札は無い', async () => {
     const part = partition('fx4', false);
     const decision = part.browse('discard');
     if (decision === undefined) throw new Error('場面でない打牌の判断が無い');
     open('fx4', decision);
+    await waitFor(() => expect(epsilon()).not.toBeNull());
+    const section = within(epsilon() as HTMLElement);
+    expect(section.getByRole('heading', { name: 'AIの評価（Epsilon）' })).toBeInTheDocument();
+    // Mortal の一覧は右の欄に無い（棒は手牌の上）。Epsilon の欄は、Mortal の評価の下ではなく、「いまの一手」の下に出る
+    expect(panel().querySelector('[data-ai="eval"]')).toBeNull();
+    const rows = Array.from((epsilon() as HTMLElement).querySelectorAll('[data-ai="epsilon-row"]'));
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.length).toBeLessThanOrEqual(6);
+    // Mortal の一覧と同じ部品: 打牌は牌ごとの行（名札・牌・棒・確率）
+    expect((epsilon() as HTMLElement).querySelector('ul')?.className).toBe('bars');
+    for (const row of rows) expect(row.querySelector('.v')?.textContent).toMatch(/^(\d{1,3}\.\d{2}%|<0\.01%)$/);
+    const tags = Array.from((epsilon() as HTMLElement).querySelectorAll('.btag')).map((tag) => tag.textContent);
+    expect(tags.some((tag) => tag?.startsWith('実戦'))).toBe(true);
+    expect(tags.some((tag) => tag?.includes('自分'))).toBe(false);
+    expect(panel().querySelector('[data-ai="epsilon-verdict"]')).toBeNull();
+    // 手牌の上の棒（Mortal の打牌の評価）は、そのまま出ている
+    expect(document.querySelector('.hand')).not.toBeNull();
+  });
+
+  it('打牌の判断で Epsilon の結果が無いとき・待ちにも入っていないときは、右の欄に何も足さない', async () => {
+    const part = partition('fx4', false);
+    const decision = part.browse('discard');
+    if (decision === undefined) throw new Error('場面でない打牌の判断が無い');
+    open('fx4', decision, { read_epsilon_result: () => null });
     await waitFor(() => expect(document.querySelector('.qz[data-state="browse"]')).not.toBeNull());
     await new Promise((done) => setTimeout(done, 30));
     expect(document.querySelector('[data-ai="epsilon"]')).toBeNull();
     expect(document.body.textContent).not.toContain('Epsilon');
+    expect(document.querySelector('.ai-off-note')).toBeNull();
   });
 
   it('「AI を隠す」を入れているとき、Epsilon の欄は、DOM に無い（Mortal の一覧と同じ）。「出す」で、両方が出る', async () => {
@@ -125,6 +150,21 @@ describe('F26 通して見る画面: 答える場面でない判断の Epsilon �
     await userEvent.setup().click(screen.getByRole('button', { name: '出す' }));
     await waitFor(() => expect(epsilon()).not.toBeNull());
     expect(panel().querySelector('[data-ai="eval"]')).not.toBeNull();
+  });
+
+  it('打牌の判断で「AI を隠す」を入れているとき: Epsilon の欄は DOM に無く、Mortal の一覧と同じ 1 行と「出す」。「出す」で Epsilon の欄が出る', async () => {
+    const part = partition('fx4', false);
+    const decision = part.browse('discard');
+    if (decision === undefined) throw new Error('場面でない打牌の判断が無い');
+    window.localStorage.setItem(AI_HIDDEN_KEY, '1');
+    open('fx4', decision);
+    await screen.findByText(/AI の評価を隠しています/);
+    await new Promise((done) => setTimeout(done, 30));
+    expect(document.querySelector('[data-ai="epsilon"]')).toBeNull();
+    expect(document.body.innerHTML).not.toMatch(/data-ai="epsilon|Epsilon/);
+    await userEvent.setup().click(screen.getByRole('button', { name: '出す' }));
+    await waitFor(() => expect(epsilon()).not.toBeNull());
+    expect(document.querySelector('.ai-off-note')).toBeNull();
   });
 
   it('解析を待っている間は、静かな 1 行（欄は出ない）。結果が無く待ちにも入っていないときは、何も出ない', async () => {

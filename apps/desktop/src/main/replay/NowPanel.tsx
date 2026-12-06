@@ -4,11 +4,13 @@
  * 局の終わりでは、「この局が終わりました」と、結果（和了・放銃・流局）と点の増減を出す。
  * 答える場面ではない自分の判断の手番は、AI の評価を出す: 打牌以外の判断は、ここに一覧（打牌の判断は、手牌の上の棒。U-43）。
  * 隠す切り替え（F25、U-66）を入れているときは、一覧の代わりに、静かな 1 行と「出す」。
- * Epsilon の評価（F26）は、Mortal の一覧の下に、同じ手番・同じ隠す設定で出す（docs/epsilon-ui.md の 4 章）。
+ * Epsilon の評価（F26）は、自分の判断の手番に、同じ隠す設定で出す（docs/epsilon-ui.md の 4 章・9 章）。打牌以外の判断は Mortal の一覧の下、
+ * 打牌の判断は、Mortal の評価が手牌の上の棒で、右の欄に一覧が無いので、右の欄の Epsilon の一覧だけ（9.2）。
  */
-import type { ReplayScene, ReplayTimeline, TimelineStep } from '@jantama/engine';
+import type { Decision, ReplayScene, ReplayTimeline, TimelineStep } from '@jantama/engine';
 import type { ReactNode } from 'react';
 
+import { useEpsilonFor } from '../epsilon/EpsilonContext';
 import { EpsilonEvaluation } from '../epsilon/EpsilonEvaluation';
 import { Icon } from '../Icon';
 import { InfoTip } from '../InfoTip';
@@ -37,11 +39,45 @@ interface NowPanelProps {
   dora?: ReadonlySet<number> | null;
 }
 
+/** AI の評価を隠しているときの、一覧の代わりの静かな 1 行と「出す」（Mortal の一覧と Epsilon の一覧で同じ）。 */
+function AiOffNote({ onShow }: { onShow?: () => void }) {
+  return (
+    <p className="ai-off-note">
+      AI の評価を隠しています。
+      <button type="button" className="link-btn" onClick={onShow}>
+        出す
+      </button>
+    </p>
+  );
+}
+
+interface BrowseEpsilonProps {
+  decision: Decision;
+  dora: ReadonlySet<number> | null;
+  hidden: boolean;
+  /** Mortal の一覧（右の欄）があり、隠しているときの 1 行を、そちらが出すか。 */
+  mortalListShown: boolean;
+  onShow?: () => void;
+}
+
+/**
+ * 答える場面でない自分の判断の、Epsilon の評価。隠していなければ、一覧（Epsilon の結果が無い・使えないときは、何も出さない）。
+ * 隠しているときは、Epsilon の一覧を DOM に出さない。Mortal の一覧が右の欄にあれば、その 1 行が隠したことを伝える。
+ * 打牌の判断は Mortal の一覧が右の欄に無い（手牌の上の棒）ので、Epsilon の評価があるときだけ、同じ 1 行を出す。
+ */
+function BrowseEpsilon({ decision, dora, hidden, mortalListShown, onShow }: BrowseEpsilonProps) {
+  const found = useEpsilonFor(decision);
+  if (!hidden) return <EpsilonEvaluation decision={decision} choice={null} dora={dora} />;
+  if (mortalListShown || found === null) return null;
+  return <AiOffNote onShow={onShow} />;
+}
+
 export function NowPanel({ timeline, step, scenes, answered, go, above, evaluation = null, aiHidden = false, onShowAi, dora = null }: NowPanelProps) {
   const kyoku = timeline.kyokus[step.kyokuPosition];
   const me = timeline.playerId;
   const end = step.kind === 'end' && kyoku !== undefined ? kyoku.end : null;
   const doneCount = scenes.filter((scene) => answered.has(scene.key)).length;
+  const mortalListShown = evaluation !== null && evaluation.length > 0;
   return (
     <section className="answer" aria-label="いまの一手と、この半荘の場面">
       {above}
@@ -67,19 +103,12 @@ export function NowPanel({ timeline, step, scenes, answered, go, above, evaluati
           </div>
         )}
       </div>
-      {evaluation !== null && evaluation.length > 0 && !aiHidden && <Evaluation bars={evaluation} discard={false} dora={dora} />}
-      {/* Epsilon（F26）の評価: Mortal の一覧の下。同じ手番で、同じ隠す設定に従う（結果が無い・使えないときは何も出さない） */}
-      {evaluation !== null && evaluation.length > 0 && !aiHidden && step.decision !== null && (
-        <EpsilonEvaluation decision={step.decision} choice={null} dora={dora} />
+      {mortalListShown && !aiHidden && <Evaluation bars={evaluation} discard={false} dora={dora} />}
+      {/* Epsilon（F26）の評価: 自分の判断の手番で、同じ隠す設定に従う（結果が無い・使えないときは何も出さない）。打牌の判断にも出す（9.2） */}
+      {step.decision !== null && (
+        <BrowseEpsilon decision={step.decision} dora={dora} hidden={aiHidden} mortalListShown={mortalListShown} onShow={onShowAi} />
       )}
-      {evaluation !== null && evaluation.length > 0 && aiHidden && (
-        <p className="ai-off-note">
-          AI の評価を隠しています。
-          <button type="button" className="link-btn" onClick={onShowAi}>
-            出す
-          </button>
-        </p>
-      )}
+      {mortalListShown && aiHidden && <AiOffNote onShow={onShowAi} />}
       <div className="scenes-h">
         <div className="sec-head">
           <h2 className="sec-title compact">この半荘の場面</h2>
