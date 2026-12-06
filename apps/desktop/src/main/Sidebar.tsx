@@ -162,9 +162,8 @@ interface SidebarProps extends HeaderToolsProps {
   sideRef: Ref<HTMLElement>;
   onImport: () => void;
   /**
-   * 「検討結果を取り込む」を塗りの主なボタンにするか。半荘がまだ 1 つも無い（初めて起動した）あいだだけ true。
-   * そのあいだは、どの画面にも塗りのボタンが無いので、ここが唯一の主な操作になる。取り込みのページを開いているあいだは、いまのページの印（縁）にする。
-   * 半荘が 1 つでもあれば縁のボタン（ページの主な操作と競わない。取り込み前の半荘のページには、塗りの「この半荘に検討結果を取り込む」がある）。
+   * 「検討結果を取り込む」を塗りの主なボタンにするか。結果を取り込んだ半荘がまだ 1 つも無く、いまのページに塗りの取り込みの操作が無いときだけ true
+   * （取り込みのページと、取り込み前の半荘のページでは false）。1 つでも取り込んだあとは縁のボタン（ページの主な操作と競わない）。
    */
   importPrimary: boolean;
   onSettings: () => void;
@@ -251,7 +250,7 @@ export function Sidebar({
         <div className="side-top">
           <button
             type="button"
-            className={importPrimary && view.kind !== 'import' ? 'btn primary import' : 'btn import'}
+            className={importPrimary ? 'btn primary import' : 'btn import'}
             aria-current={view.kind === 'import' ? 'page' : undefined}
             title="検討結果を取り込む"
             onClick={onImport}

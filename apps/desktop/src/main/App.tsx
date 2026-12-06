@@ -153,10 +153,6 @@ function Shell({ solvedProblems, recordsNotice, startOnSettings, onRecordsReplac
   );
   const rows = useMemo(() => buildListRows(sessions ?? [], summaries), [sessions, summaries]);
   const sessionIds = useMemo(() => new Set(rows.map((row) => row.id)), [rows]);
-  // 半荘がまだ 1 つも無い（初めて起動した）あいだは、サイドバーの「検討結果を取り込む」を塗りにする（どの画面にも塗りのボタンが無いため）。
-  // 「取り込み前」の半荘があるときは、その半荘のページに塗りの「この半荘に検討結果を取り込む」があるので、縁のまま。
-  // 半荘の一覧を読むまでは決めない（半荘のある人に、起動のたびに塗りが一瞬出ないように）
-  const noSessionsYet = sessions !== null && sessions.length === 0;
   const available = useCallback((candidate: View) => isViewAvailable(candidate, sessionIds), [sessionIds]);
   const canGoBack = stepTarget(nav, -1, available) !== null;
   const canGoForward = stepTarget(nav, 1, available) !== null;
@@ -498,6 +494,12 @@ function Shell({ solvedProblems, recordsNotice, startOnSettings, onRecordsReplac
   };
 
   const selectedSession = view.kind === 'session' ? (sessions?.find((s) => s.id === view.id) ?? null) : null;
+  // 結果を取り込んだ半荘がまだ 1 つも無い（初めて起動した・全部が「取り込み前」）あいだは、サイドバーの「検討結果を取り込む」を塗りにする
+  // （そのあいだ、今日の出題・ログなどの画面には塗りのボタンが無いため）。ただし、取り込みのページと、取り込み前の半荘のページでは縁のまま
+  // （そのページに塗りの主な操作があり、塗りが 2 つ並ばないように）。半荘の一覧を読むまでは決めない（取り込み済みの人に、起動のたびに塗りが一瞬出ないように）
+  const nothingImportedYet = sessions !== null && sessions.every((s) => s.report_path === null);
+  const pageHasImportAction = view.kind === 'import' || selectedSession?.report_path === null;
+  const importPrimary = nothingImportedYet && !pageHasImportAction;
   const currentId = view.kind === 'session' ? view.id : view.kind === 'replay' ? view.sessionId : null;
   const solvedLine = solvedProblemsLine(solved);
 
@@ -519,7 +521,7 @@ function Shell({ solvedProblems, recordsNotice, startOnSettings, onRecordsReplac
           toggleRef={sidebar.sideToggleRef}
           sideRef={sidebar.sideRef}
           onImport={choose(openImport)}
-          importPrimary={noSessionsYet}
+          importPrimary={importPrimary}
           onSettings={choose(() => push({ kind: 'settings' }))}
           onToggleTheme={toggleTheme}
           todayCount={study.todayUnanswered}
