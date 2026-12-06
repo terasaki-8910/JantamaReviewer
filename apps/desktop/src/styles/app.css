@@ -909,7 +909,7 @@ fieldset.setting.split:not(:first-child) {
   gap: var(--s3);
 }
 
-/* サイドバーの「検討結果を取り込む」: 副のボタン（縁あり・塗りなし）に、緑のアイコン。ページの主な操作と競わない（UI の一新 5.1）。高さは項目の行と同じ 36px */
+/* サイドバーの「検討結果を取り込む」: 副のボタン（縁あり・塗りなし）に、緑のアイコン。ページの主な操作と競わない（UI の一新 5.1。例外は下の、取り込んだ半荘がまだ無いあいだ）。高さは項目の行と同じ 36px */
 .import {
   width: 100%;
   justify-content: flex-start;
@@ -920,6 +920,11 @@ fieldset.setting.split:not(:first-child) {
 
 .btn.import .ic {
   color: var(--accent);
+}
+
+/* 結果を取り込んだ半荘がまだ無いあいだは、塗りの主なボタン（.btn.primary）。塗りの上で緑のアイコンは見えないので、文字と同じ色にする */
+.btn.primary.import .ic {
+  color: inherit;
 }
 
 .import-flow {
