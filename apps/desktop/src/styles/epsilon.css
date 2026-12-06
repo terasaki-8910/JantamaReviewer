@@ -1,0 +1,112 @@
+/*
+  epsilon.css: Epsilon の評価の画面（F26。docs/epsilon-ui.md）。色は書かない（トークンだけ）。
+  - 答えの欄と、通して見る画面の右の欄の「AIの評価（Epsilon）」: Mortal の一覧（quiz.css の .bars・.bar）と、名札・牌・（棒の代わりに）等級・損失の列の幅をそろえる。
+    Mortal の一覧と同じ class（.bar など）は使わない（試験が数える、Mortal の一覧の行と混ざらないように）
+  - 判定の札の行（.eps-agree）: 答え合わせの判定（.verdict）のすぐ下の 1 行。札は共通の .tag（中立の灰色）
+  - 半荘のページの帯の Epsilon の欄・設定の欄は、この下に足す
+*/
+.eps-bars {
+  --lbl: 20px;
+
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.eps-bars.call {
+  --lbl: 6.6em;
+}
+
+.eps-row {
+  display: grid;
+  grid-template-columns: 5.6em var(--lbl) minmax(0, 1fr) 4.4em;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 27px;
+}
+
+.eps-row .tile {
+  --tw: 17px;
+}
+
+.eps-row .btag {
+  font-size: var(--fs-1);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+
+  /* 自分・実戦・Mortal が同じ手のとき、名札が長くなる。列に収まらなければ折り返す */
+  white-space: normal;
+}
+
+/* 自分の答えの行の名札は、Mortal の一覧と同じく「あなたの手」の色 */
+.eps-row[data-you="1"] .btag {
+  color: var(--you);
+}
+
+.eps-row .lab {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.eps-row .lab b {
+  margin-right: 4px;
+  font-weight: 700;
+}
+
+/* 等級: 色だけで分けない（文字で読める）。最善だけ緑、悪手は墨の太字、あとは薄墨 */
+.eps-grade {
+  font-size: 12.5px;
+  color: var(--muted);
+  min-width: 0;
+}
+
+.eps-row[data-grade="best"] .eps-grade {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.eps-row[data-grade="bad"] .eps-grade {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.eps-row .v {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2);
+  color: var(--muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (width < 640px) {
+  .eps-row {
+    grid-template-columns: 4.6em var(--lbl) minmax(0, 1fr) 4.2em;
+    gap: 6px;
+  }
+
+  .eps-bars.call {
+    --lbl: 5.4em;
+  }
+}
+
+/* 2 つの AI の判定の札の行 */
+.eps-agree {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--s2);
+  min-width: 0;
+}
+
+.eps-agree-note {
+  font-size: 12.5px;
+  color: var(--muted);
+}

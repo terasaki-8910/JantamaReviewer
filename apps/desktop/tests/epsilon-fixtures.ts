@@ -9,6 +9,7 @@ import { gunzipSync } from 'node:zlib';
 
 import { importReportText, type ImportedGame } from '@jantama/engine';
 
+import type { ReportKey } from './fake-sessions';
 import { FX4_ID, FX4_TEXT } from './import-fixtures';
 
 const FIXTURES = resolve(import.meta.dirname, '../../../packages/engine/tests/fixtures');
@@ -16,6 +17,22 @@ const FIXTURES = resolve(import.meta.dirname, '../../../packages/engine/tests/fi
 /** 結果の文書の文字（FX-4 の判断 70 が全部入っている）。 */
 export function fx4EpsilonText(): string {
   return gunzipSync(readFileSync(resolve(FIXTURES, 'epsilon', `${FX4_ID}.json.gz`))).toString('utf8');
+}
+
+/** 半荘の見本（`REPORT_TEXTS` の名前）の、結果の JSON の名前。Epsilon の結果の固定データも、同じ名前で置いてある。 */
+const REPORT_IDS: Readonly<Record<ReportKey, string>> = {
+  fx4: FX4_ID,
+  fx5: '20261011-153540',
+  fx1a: 'f9da87cbcd7af5e9',
+  fx1b: 'f738896995c33fed',
+  fx1c: 'be0a2a523fdd7758',
+  fx1d: '002ca97adccc486d',
+  fx1e: '3a36dac7c7fc18ce',
+};
+
+/** 半荘の見本ごとの、結果の文書の文字（7 つの半荘とも、判断が全部入っている）。 */
+export function epsilonTextOf(report: ReportKey): string {
+  return gunzipSync(readFileSync(resolve(FIXTURES, 'epsilon', `${REPORT_IDS[report]}.json.gz`))).toString('utf8');
 }
 
 /** FX-4 の取り込み済みの半荘。 */

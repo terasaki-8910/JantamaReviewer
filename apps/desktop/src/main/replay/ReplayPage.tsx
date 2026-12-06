@@ -2,6 +2,7 @@
  * 半荘を通して見る画面（F12）のページ。取り込んだ半荘の再生した結果が読めてから、画面（`ReplayScreen`）を出す。
  * 半荘を消した・結果を読み出せなかったときは、その旨を出す。
  */
+import { EpsilonScope } from '../epsilon/EpsilonScope';
 import { ReplayScreen } from './ReplayScreen';
 import { StudyNotice } from '../study/StudyNotice';
 import { useStudy } from '../study/StudyProvider';
@@ -32,5 +33,10 @@ export function ReplayPage({ sessionId, startKey }: ReplayPageProps) {
       </StudyNotice>
     );
   }
-  return <ReplayScreen key={`${sessionId}/${startKey ?? ''}`} session={session} game={state.game} startKey={startKey} />;
+  // Epsilon（F26）の結果は、半荘ごとに 1 回だけ読む（答え合わせの欄と、答える場面でない判断の右の欄が使う）
+  return (
+    <EpsilonScope sessionId={sessionId} game={state.game}>
+      <ReplayScreen key={`${sessionId}/${startKey ?? ''}`} session={session} game={state.game} startKey={startKey} />
+    </EpsilonScope>
+  );
 }

@@ -86,14 +86,17 @@ export function useEpsilonView(sessionId: string, game: ImportedGame | null, ena
     if (!active) return;
     let current = true;
     let dispose: (() => void) | null = null;
-    void onEpsilonProgress((event) => {
-      if (!current || event.sessionId !== sessionId) return;
-      setProgress(event);
-      if (event.state === 'done') setAttempt((count) => count + 1);
-    })
+    // 受け手の登録が約束を返さない環境（画面の試験の、返り値の無い偽物）でも、画面を壊さない
+    void Promise.resolve(
+      onEpsilonProgress((event) => {
+        if (!current || event.sessionId !== sessionId) return;
+        setProgress(event);
+        if (event.state === 'done') setAttempt((count) => count + 1);
+      }),
+    )
       .then((stop) => {
-        if (current) dispose = stop;
-        else stop();
+        if (current) dispose = stop ?? null;
+        else stop?.();
       })
       .catch(() => undefined);
     return () => {
