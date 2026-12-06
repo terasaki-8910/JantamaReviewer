@@ -578,6 +578,20 @@ fieldset.setting:not(:first-child) {
   accent-color: var(--accent);
 }
 
+/* 使えない選択肢（R19: Epsilon が使えないときの「判定に使う AI」）。ボタンの使えない形（.btn:disabled）と同じ色で、禁止の形 */
+.pill input:disabled {
+  cursor: not-allowed;
+}
+
+.pill input:disabled + span {
+  color: var(--muted);
+}
+
+.pill input:disabled:not(:checked) + span {
+  background: var(--hover);
+  border-color: var(--line);
+}
+
 /*
   設定の行（UI の一新 5.8）。
   複数の部品を持つ欄（迷いマークのボタン・データの保存先・記録の書き出し・同期・窓を探す語・読み取りモデル・更新）の題は、
