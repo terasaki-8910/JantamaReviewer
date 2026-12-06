@@ -9,12 +9,20 @@
 
 /* stylelint-disable no-descending-specificity -- 局面の種類の表（.wk-tbl）と「表で見る」の表（.wk-table）は、同じ th・td に別々の見た目を付ける 2 つの表。承認済みの見本の並びのまま使う */
 
-.wk-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+/* 見出しの右（.page-actions）: 週の切り替え（← 範囲 →）と、今週の札 */
+.wk-actions {
   gap: var(--s2) var(--s4);
+}
+
+/* ひとこと（.lede。明朝 20px）: 折り返すときは文の切れ目で（文ごとの .wk-lede-s は、1 つの塊）。すぐ下の数の帯とは --s5 あける */
+.wk-lede {
+  max-width: 44em;
   margin: 0 0 var(--s5);
+  word-break: auto-phrase;
+}
+
+.wk-lede-s {
+  display: inline-block;
 }
 
 .wk-switch {
@@ -38,7 +46,7 @@
 .wk-range {
   min-width: 14.5em;
   text-align: center;
-  font-size: 15px;
+  font-size: var(--fs-3);
   font-weight: 700;
 }
 
@@ -835,7 +843,11 @@
 
   .wk-range {
     min-width: 0;
-    font-size: 14px;
+  }
+
+  /* 見出しの下の行に折り返したとき、切り替えは左に寄せる（右に寄せると、題との間が離れすぎる） */
+  .wk-actions {
+    margin-left: 0;
   }
 
   .dp {
