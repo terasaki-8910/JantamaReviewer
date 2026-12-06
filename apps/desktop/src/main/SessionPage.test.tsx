@@ -205,7 +205,7 @@ describe('U-8 半荘のページの見出し', () => {
     expect(document.querySelector('.grade')).toBeNull();
   });
 
-  it('取り込み済みは、見出しに卓、右に段階の印（大）と Rating。「5局 · 東3局1本場で終了」', async () => {
+  it('取り込み済みは、見出しに卓、帯に段階の印（大）と Rating。「5局 · 東3局1本場で終了」', async () => {
     setup();
     await tableReady();
     expect(screen.getByRole('heading', { level: 1, name: '10月9日(金) 19:09 · 玉の間・南' })).toBeInTheDocument();
@@ -215,7 +215,7 @@ describe('U-8 半荘のページの見出し', () => {
     expect(badge).not.toBeNull();
     expect(badge?.textContent).toBe(summary.status === 'ready' ? summary.summary.grade : '');
     expect(screen.getByText('93.0', { selector: '.rate-num' })).toBeInTheDocument();
-    expect(screen.getByText('Rating')).toBeInTheDocument();
+    expect(screen.getByText('段階・Rating')).toBeInTheDocument();
   });
 
   it('結果を読んでいる間は、迷いと評価の数。読めなかったときは、理由を添える。どちらも段階の印は出さない', () => {

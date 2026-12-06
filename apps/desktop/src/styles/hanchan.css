@@ -12,6 +12,43 @@
 */
 
 /*
+  ================= 半荘のページの見出し: この半荘の数の帯（UI の一新 3.3・5.2。U-48 の 1 行を帯にした形） =================
+  見出し（.head.session-head）の中の、題と主な操作の下の全幅。作りは app.css の .metric-strip（1 枚の面を縦の罫で区切る）。
+  欄は 段階・Rating / AI 一致率 / 類似度 / 悪手率 / 迷い。AI との比べの 3 つの欄は、AI を隠す検査のために 1 つの div.head-metrics の中に
+  置いてあるので（AiMetricsLine）、その箱は作らず（display: contents）、3 つの欄を帯の欄として並べる。
+  説明のアイコン（InfoTip）も同じ div の中にあるので、帯の欄としては数えず（幅 0）、悪手率の欄の右下に重ねて置く
+  （説明の重なりは、アイコンの上に出て、上に入らないときだけ下に出る。右下に置くと、広い幅（上に入らない）では帯の下に出て、数にかからない）。
+  狭いとき（本文 600px 未満）は右上に置く（見出しが縦に伸びて、上に入るので、帯にかからない）。
+*/
+.session-strip {
+  position: relative;
+  flex: 1 0 100%;
+  margin-top: var(--s2);
+}
+
+.session-strip .head-metrics {
+  display: contents;
+}
+
+.session-strip .head-score .ms-value {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.session-strip .infotip {
+  align-self: flex-end;
+  margin: 0 var(--s2) var(--s2) calc(-28px - var(--s2));
+}
+
+@container main (width < 600px) {
+  .session-strip .infotip {
+    align-self: flex-start;
+    margin: var(--s2) var(--s2) 0 calc(-28px - var(--s2));
+  }
+}
+
+/*
   迷いの見出しと同じ行に、静かな状態の 1 行を添える（前の作り方で読んだ半荘を読み直している間。F11）。
   出入りしても、カードの位置は動かない。狭い幅では、見出しの下の行に回る。見出しの下の余白は、この行が持つ
 */
