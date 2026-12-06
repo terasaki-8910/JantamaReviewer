@@ -152,12 +152,12 @@ describe('U-8: 半荘の一覧', () => {
     expect(rowOf('a')).not.toHaveAttribute('aria-current');
     const main = screen.getByRole('main');
     expect(within(main).getByText('86.7', { selector: '.rate-num' })).toBeInTheDocument();
-    expect(within(main).getByText('Rating')).toBeInTheDocument();
+    expect(within(main).getByText('段階・Rating')).toBeInTheDocument();
     // 取り込み前の半荘。
     await user.click(rowOf('d'));
     expect(await screen.findByRole('heading', { level: 1, name: /10月7日\(水\) 22:10/ })).toBeInTheDocument();
     expect(within(main).getByText('取り込み前 · 迷い 2 · 評価 0')).toBeInTheDocument();
-    expect(within(main).queryByText('Rating')).toBeNull();
+    expect(within(main).queryByText('段階・Rating')).toBeNull();
   });
 
   it('一覧を読み終えるまでは、「半荘がありません」と出さない（読んだあとに半荘があるのに、一瞬そう見えないように）', async () => {

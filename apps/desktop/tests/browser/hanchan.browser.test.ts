@@ -371,13 +371,24 @@ describe('F9 迷いのカードの形（実ブラウザ）', () => {
     }
   });
 
-  it('1280px では 3 列、390px では 1 列。画像のない迷いも、同じ大きさの箱', async () => {
+  it('どの幅でも 1 行 1 枚（1 列）。1280px では写真が左・本文が右の横長のカード、390px では写真が上。画像のない迷いも、同じ大きさの箱', async () => {
     const wide = await open();
     try {
-      const xs = await wide.page.evaluate(() =>
-        Array.from(document.querySelectorAll('.mcard')).map((el) => Math.round(el.getBoundingClientRect().left)),
+      const cards = await wide.page.evaluate(() =>
+        Array.from(document.querySelectorAll('.mcard')).map((el) => {
+          const c = el.getBoundingClientRect();
+          const thumb = el.querySelector('.mthumb')?.getBoundingClientRect();
+          const body = el.querySelector('.mbody')?.getBoundingClientRect();
+          return {
+            left: Math.round(c.left),
+            top: Math.round(c.top),
+            sideBySide: thumb !== undefined && body !== undefined && thumb.right <= body.left + 0.5 && thumb.top >= c.top - 0.5 && thumb.bottom <= c.bottom + 0.5,
+          };
+        }),
       );
-      expect(new Set(xs).size).toBe(3);
+      expect(new Set(cards.map((card) => card.left)).size).toBe(1);
+      expect(new Set(cards.map((card) => card.top)).size).toBe(cards.length);
+      expect(cards.every((card) => card.sideBySide)).toBe(true);
     } finally {
       await wide.context.close();
     }
@@ -389,6 +400,15 @@ describe('F9 迷いのカードの形（実ブラウザ）', () => {
         Array.from(document.querySelectorAll('.mcard')).map((el) => Math.round(el.getBoundingClientRect().left)),
       );
       expect(new Set(xs).size).toBe(1);
+      // 写真は本文の上（狭い幅）
+      const stacked = await narrow.page.evaluate(() =>
+        Array.from(document.querySelectorAll('.mcard')).every((el) => {
+          const thumb = (el.querySelector('.mthumb') ?? el.querySelector('.mthumb-empty'))?.getBoundingClientRect();
+          const body = el.querySelector('.mbody')?.getBoundingClientRect();
+          return thumb !== undefined && body !== undefined && thumb.bottom <= body.top + 0.5;
+        }),
+      );
+      expect(stacked).toBe(true);
       const empty = await narrow.page.locator('.mthumb-empty').boundingBox();
       const full = await narrow.page.locator('.mthumb').first().boundingBox();
       expect(Math.round(empty?.width ?? 0)).toBe(Math.round(full?.width ?? -1));
@@ -404,7 +424,7 @@ describe('F9 迷いのカードの形（実ブラウザ）', () => {
       const places = await page.evaluate(() =>
         [1, 2, 3].map((n) => {
           const cardEl = Array.from(document.querySelectorAll<HTMLElement>('article.mcard'))[n - 1] as HTMLElement;
-          const button = cardEl.querySelector('.msub .link-btn') as HTMLElement;
+          const button = cardEl.querySelector('.msub .btn.quiet') as HTMLElement;
           const c = cardEl.getBoundingClientRect();
           const b = button.getBoundingClientRect();
           return { right: Math.round((c.right - b.right) * 10) / 10, top: Math.round((b.top - c.top) * 10) / 10 };
@@ -1348,8 +1368,8 @@ describe('E-27 離れている（実ブラウザ。読み直したあとの FX-4
           expect(shape.iconStroke).toBe(shape.textColor);
           expect(shape.iconFill).toBe('none');
           expect(shape.order).toEqual(['msub', 'mfar', 'malt']);
-          // 文は長いので、カードの幅（390px の 1 列でも、1280px の 3 列でも）では 2 行に折り返す。
-          expect(shape.lines).toBeGreaterThanOrEqual(2);
+          // 文は長いので、幅 390px（写真が上で、本文がカードの幅いっぱい）では 2 行に折り返す。1280px の横長のカードは本文が広く、1 行に収まってよい。
+          expect(shape.lines).toBeGreaterThanOrEqual(width === 390 ? 2 : 1);
 
           const m = await overflow(page);
           expect(m.scroll, `scrollWidth ${m.scroll} > clientWidth ${m.client}`).toBeLessThanOrEqual(m.client);
@@ -1605,13 +1625,14 @@ describe('U-31 段階の区切りと MAKA の評価の一致（実ブラウザ�
   }
 });
 
-describe('U-48: AI 一致率・類似度・悪手率の1行（実ブラウザ。半荘のページの見出し）', () => {
-  const LINE = 'AI 一致率 88.6% · 類似度 93.0 · 悪手率 7.1%';
+describe('U-48: AI 一致率・類似度・悪手率（実ブラウザ。半荘のページの見出しの、この半荘の数の帯）', () => {
+  /** 帯の欄の文字（段階・Rating → AI 一致率 → 類似度 → 悪手率 → 迷い の順。迷いは FX-4 の 6）。 */
+  const CELLS = ['段階・Rating S 93.0', 'AI 一致率 88.6%', '類似度 93.0', '悪手率 7.1%', '迷い 6'];
   const HINT =
     'AI（Mortal）と比べた数です。AI 一致率は、自分の判断のうち、AI の1位と同じだった割合（62/70）。類似度は、Mortal の Rating と同じ値で、AI の1位なら満点、違えば AI の評価に応じた部分点です（NAGA の類似度に当たります）。悪手率は、実戦の行動の AI の確率が 5% より低かった判断（悪手）の割合（5/70）で、NAGA の悪手と同じ線です。';
 
-  /** 見出しの箱（題・副題・1 行・右の操作）の位置と、1 行の文字・色・数字の形。 */
-  const measureHead = (page: Page) =>
+  /** 見出しの箱（題・副題・主な操作・帯）の位置と、帯の欄の文字・色・数字の形。 */
+  const measureStrip = (page: Page) =>
     page.evaluate(() => {
       const box = (el: Element | null): BoxRect | null => {
         if (el === null) return null;
@@ -1626,63 +1647,76 @@ describe('U-48: AI 一致率・類似度・悪手率の1行（実ブラウザ。
         probe.remove();
         return color;
       };
-      const label = document.querySelector('.metric-lbl') as HTMLElement;
-      const value = document.querySelector('.metric-val') as HTMLElement;
-      const list = document.querySelector('.metric-list') as HTMLElement;
+      const cells = Array.from(document.querySelectorAll<HTMLElement>('.session-strip .ms-cell'));
+      const metricsCells = cells.filter((cell) => cell.parentElement?.className === 'head-metrics');
+      const label = metricsCells[0]?.querySelector('.ms-label') as HTMLElement;
+      const value = metricsCells[0]?.querySelector('.ms-value') as HTMLElement;
+      const rating = document.querySelector('.head-score .ms-value') as HTMLElement;
       return {
         client: document.documentElement.clientWidth,
         scroll: document.documentElement.scrollWidth,
         body: document.body.scrollWidth,
-        text: (list.textContent ?? '').replace(/\s+/g, ' ').trim(),
+        texts: cells.map((cell) => (cell.textContent ?? '').replace(/\s+/g, ' ').trim()),
+        header: box(document.querySelector('.head.session-head')),
         left: box(document.querySelector('.head-l')),
         title: box(document.querySelector('.head-l .title')),
         subtitle: box(document.querySelector('.head-l > p.quiet')),
-        row: box(document.querySelector('.head-metrics')),
-        list: box(list),
         actions: box(document.querySelector('.head-actions')),
-        items: Array.from(list.querySelectorAll('li')).map((li) => box(li) as BoxRect),
+        strip: box(document.querySelector('.session-strip')),
+        cells: cells.map((cell) => box(cell) as BoxRect),
+        metricsDisplay: getComputedStyle(document.querySelector('.head-metrics') as HTMLElement).display,
         labelColor: getComputedStyle(label).color,
         valueColor: getComputedStyle(value).color,
         muted: colorOf('--muted'),
         ink: colorOf('--ink'),
+        valueSize: getComputedStyle(value).fontSize,
+        valueWeight: Number(getComputedStyle(value).fontWeight),
         valueFamily: getComputedStyle(value).fontFamily,
         valueNumeric: getComputedStyle(value).fontVariantNumeric,
+        ratingFamily: getComputedStyle(document.querySelector('.rate-num') as HTMLElement).fontFamily,
+        ratingBox: box(rating),
       };
     });
 
   for (const scheme of SCHEMES) {
     for (const width of [390, 768, 1280] as const) {
-      it(`幅 ${width}px ${scheme}: 題と副題の下に 1 行（承認済みの文のとおり）。窓に収まり、横スクロールが無く、右の操作と重ならない。ラベルは静かな色、値は文字の色の等幅の数字。axe の重大な違反が 0 件`, async () => {
+      it(`幅 ${width}px ${scheme}: 題・副題・主な操作の下に、全幅の帯（段階・Rating → AI 一致率 → 類似度 → 悪手率 → 迷い）。窓に収まり、横スクロールが無く、欄は重ならない。ラベルは静かな色、値は文字の色の太字。axe の重大な違反が 0 件`, async () => {
         const { context, page, problems, external } = await open({ width, scheme });
         try {
-          const m = await measureHead(page);
-          expect(m.text).toBe(LINE);
-          const left = m.left as BoxRect;
-          const list = m.list as BoxRect;
-          const row = m.row as BoxRect;
-          const actions = m.actions as BoxRect;
-          // 題 → 副題 → この 1 行の順で、見出しの左の欄の中に収まる
-          expect(list.top).toBeGreaterThanOrEqual((m.subtitle as BoxRect).bottom - 1);
+          const m = await measureStrip(page);
+          expect(m.texts).toEqual(CELLS);
+          const header = m.header as BoxRect;
+          const strip = m.strip as BoxRect;
+          // 題 → 副題 → 帯の順（主な操作の下にも）。帯は見出しの全幅（1 枚の面）で、窓に収まる
           expect((m.subtitle as BoxRect).top).toBeGreaterThanOrEqual((m.title as BoxRect).bottom - 1);
-          expect(row.left).toBeGreaterThanOrEqual(left.left - 0.5);
-          expect(row.right).toBeLessThanOrEqual(left.right + 0.5);
-          for (const item of m.items) expect(item.right).toBeLessThanOrEqual(m.client);
-          expect(row.right).toBeLessThanOrEqual(m.client);
-          // 項目の途中では折り返さない（狭い幅では、項目の間で 2 行になってもよい。広い幅では 1 行）
-          for (const item of m.items) expect(item.bottom - item.top).toBeLessThan(26);
-          if (width >= 768) expect(new Set(m.items.map((item) => Math.round(item.top))).size).toBe(1);
-          // 横スクロールが無い。見出しの右の操作（通して見る・段階の印と Rating）と重ならない
+          expect(strip.top).toBeGreaterThanOrEqual((m.subtitle as BoxRect).bottom - 1);
+          expect(strip.top).toBeGreaterThanOrEqual((m.actions as BoxRect).bottom - 1);
+          expect(Math.abs(strip.left - header.left)).toBeLessThanOrEqual(1);
+          expect(Math.abs(strip.right - header.right)).toBeLessThanOrEqual(1);
+          expect(strip.right).toBeLessThanOrEqual(m.client);
+          // 欄は帯の中に収まり、重ならない。広い幅（1280px）では 1 行に 5 つ
+          for (const [i, cell] of m.cells.entries()) {
+            expect(cell.left).toBeGreaterThanOrEqual(strip.left - 0.5);
+            expect(cell.right).toBeLessThanOrEqual(strip.right + 0.5);
+            for (const other of m.cells.slice(i + 1)) expect(boxesOverlap(cell, other)).toBe(false);
+          }
+          if (width === 1280) expect(new Set(m.cells.map((cell) => Math.round(cell.top))).size).toBe(1);
+          // AI との比べの箱は、箱を作らない（3 つの欄が、帯の欄として並ぶ）
+          expect(m.metricsDisplay).toBe('contents');
+          // 横スクロールが無い。見出しの主な操作（通して見る・NAGA）と重ならない
           expect(m.scroll, `scrollWidth ${m.scroll} > clientWidth ${m.client}`).toBeLessThanOrEqual(m.client);
           expect(m.body).toBeLessThanOrEqual(m.client);
-          expect(boxesOverlap(left, actions)).toBe(false);
-          expect(boxesOverlap(row, actions)).toBe(false);
-          // 色はトークンだけ: ラベルは --muted、値は --ink。値は等幅の数字（IBM Plex Mono・tabular-nums）
+          expect(boxesOverlap(strip, m.actions as BoxRect)).toBe(false);
+          // 色はトークンだけ: ラベルは --muted、値は --ink。値は本文の書体の太字 26px（等幅にしない。Rating も同じ）
           expect(m.labelColor).toBe(m.muted);
           expect(m.valueColor).toBe(m.ink);
-          expect(m.valueFamily).toContain('IBM Plex Mono');
+          expect(m.valueSize).toBe('26px');
+          expect(m.valueWeight).toBeGreaterThanOrEqual(700);
+          expect(m.valueFamily).not.toContain('IBM Plex Mono');
+          expect(m.ratingFamily).not.toContain('IBM Plex Mono');
           expect(m.valueNumeric).toContain('tabular-nums');
 
-          // axe: 全体で重大な違反が無い。この 1 行だけに絞っても、違反が無く、色のコントラストの規則が実際にこの 1 行に働いている
+          // axe: 全体で重大な違反が無い。帯だけに絞っても、違反が無く、色のコントラストの規則が実際に帯に働いている
           const axe = await runAxe(page);
           expect(seriousViolations(axe)).toEqual([]);
           const scoped = await page.evaluate(async () => {
@@ -1692,7 +1726,7 @@ describe('U-48: AI 一致率・類似度・悪手率の1行（実ブラウザ。
               nodes: unknown[];
             }
             const axeCore = (window as unknown as { axe: { run: (context: unknown) => Promise<{ violations: Rule[]; passes: Rule[] }> } }).axe;
-            const result = await axeCore.run({ include: [['.head-metrics']] });
+            const result = await axeCore.run({ include: [['.session-strip']] });
             return {
               violations: result.violations.map((v) => `${v.id} (${v.impact ?? ''})`),
               contrast: result.passes.find((p) => p.id === 'color-contrast')?.nodes.length ?? 0,
@@ -1701,8 +1735,9 @@ describe('U-48: AI 一致率・類似度・悪手率の1行（実ブラウザ。
           expect(scoped.violations).toEqual([]);
           expect(scoped.contrast).toBeGreaterThanOrEqual(3);
 
-          // 一覧は名前つきで、項目が 3 つ
-          expect(await page.getByRole('list', { name: 'AI との比べ' }).getByRole('listitem').count()).toBe(3);
+          // 帯は名前つきのまとまり。段階の印は帯の中に 1 つ
+          expect(await page.getByRole('group', { name: 'この半荘の数' }).count()).toBe(1);
+          expect(await page.locator('.session-strip .grade').count()).toBe(1);
           expect(problems).toEqual([]);
           expect(external).toEqual([]);
         } finally {
@@ -1710,17 +1745,17 @@ describe('U-48: AI 一致率・類似度・悪手率の1行（実ブラウザ。
         }
       });
 
-      it(`幅 ${width}px ${scheme}: 説明のアイコンに乗せるか、キーボードで選ぶと、3 つの意味の文が、窓の中に、1 行にもアイコンにもかからずに重なって出る。Esc で閉じる`, async () => {
+      it(`幅 ${width}px ${scheme}: 説明のアイコンに乗せるか、キーボードで選ぶと、3 つの意味の文が、窓の中に、アイコンにかからずに重なって出る。Esc で閉じる`, async () => {
         const { context, page, problems } = await open({ width, scheme });
         try {
           const icon = page.getByRole('button', { name: 'AI 一致率・類似度・悪手率の説明' });
           await icon.waitFor();
           // 見える文字には、説明が無い（閉じている間は hidden）
-          expect(await page.locator('.head-l').evaluate((el) => (el as HTMLElement).innerText)).not.toContain('AI（Mortal）と比べた数です');
+          expect(await page.locator('.session-strip').evaluate((el) => (el as HTMLElement).innerText)).not.toContain('AI（Mortal）と比べた数です');
           expect(await page.getByRole('tooltip').count()).toBe(0);
           await icon.hover();
           await page.getByRole('tooltip').waitFor();
-          let m = await measureInfoTip(page, '.metric-list');
+          let m = await measureInfoTip(page, '.session-strip');
           expect(m, `${width} ${scheme}`).not.toBeNull();
           expect(m!.text).toBe(HINT);
           expect(m!.tip.left).toBeGreaterThanOrEqual(7);
@@ -1728,7 +1763,8 @@ describe('U-48: AI 一致率・類似度・悪手率の1行（実ブラウザ。
           expect(m!.tip.top).toBeGreaterThanOrEqual(0);
           expect(m!.tip.bottom).toBeLessThanOrEqual(m!.innerHeight);
           expect(boxesOverlap(m!.tip, m!.icon)).toBe(false);
-          expect(boxesOverlap(m!.tip, m!.explained as BoxRect)).toBe(false);
+          // 広い幅（1280px）では、帯の下に出て、帯にかからない。狭い幅では、アイコンが帯の中の欄の右上にあるので、上の欄に重なってよい（アイコンにはかからない）
+          if (width === 1280) expect(boxesOverlap(m!.tip, m!.explained as BoxRect), `${width} ${scheme}: 重なりが帯にかかる`).toBe(false);
           expect(seriousViolations(await runAxe(page)), `${width} ${scheme}`).toEqual([]);
           await page.keyboard.press('Escape');
           expect(await page.getByRole('tooltip').count()).toBe(0);
@@ -1739,9 +1775,10 @@ describe('U-48: AI 一致率・類似度・悪手率の1行（実ブラウザ。
           await page.keyboard.press('Tab');
           expect(await isFocused(icon)).toBe(true);
           await page.getByRole('tooltip').waitFor();
-          m = await measureInfoTip(page, '.metric-list');
+          m = await measureInfoTip(page, '.session-strip');
           expect(m!.text).toBe(HINT);
-          expect(boxesOverlap(m!.tip, m!.explained as BoxRect)).toBe(false);
+          expect(boxesOverlap(m!.tip, m!.icon)).toBe(false);
+          if (width === 1280) expect(boxesOverlap(m!.tip, m!.explained as BoxRect)).toBe(false);
           await page.keyboard.press('Escape');
           expect(await page.getByRole('tooltip').count()).toBe(0);
           expect(problems).toEqual([]);
@@ -1752,11 +1789,12 @@ describe('U-48: AI 一致率・類似度・悪手率の1行（実ブラウザ。
     }
   }
 
-  it('取り込む前の半荘には、1 行も説明のアイコンも無い（見出しは、題と「取り込み前」の副題だけ）', async () => {
+  it('取り込む前の半荘には、帯も説明のアイコンも無い（見出しは、題と「取り込み前」の副題だけ）', async () => {
     const { context, page } = await open({ session: 'older' });
     try {
+      expect(await page.locator('.session-strip').count()).toBe(0);
       expect(await page.locator('.head-metrics').count()).toBe(0);
-      expect(await page.getByRole('list', { name: 'AI との比べ' }).count()).toBe(0);
+      expect(await page.getByRole('group', { name: 'この半荘の数' }).count()).toBe(0);
       expect(await page.getByRole('button', { name: 'AI 一致率・類似度・悪手率の説明' }).count()).toBe(0);
       expect(await page.locator('.head-l > *').count()).toBe(2);
     } finally {
@@ -1764,11 +1802,123 @@ describe('U-48: AI 一致率・類似度・悪手率の1行（実ブラウザ。
     }
   });
 
-  it('迷いだけの設定が入でも、1 行と説明のアイコンが出る（幅 390px）', async () => {
+  it('迷いだけの設定が入でも、帯（AI との比べの欄と説明のアイコンを含む）が出る（幅 390px）', async () => {
     const { context, page, problems } = await open({ width: 390, scenario: scenario({ settings: { ...settings, doubt_only: true } }) });
     try {
-      expect((await measureHead(page)).text).toBe(LINE);
+      expect((await measureStrip(page)).texts).toEqual(CELLS);
       expect(await page.getByRole('button', { name: 'AI 一致率・類似度・悪手率の説明' }).count()).toBe(1);
+      expect(problems).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+describe('見る順（実ブラウザ。半荘のページの、迷いのカードの上の一覧）', () => {
+  /** 見る順の行（先頭から 5 つまで）の箱と、ページの横の幅。 */
+  const measureOrder = (page: Page) =>
+    page.evaluate(() => {
+      const box = (el: Element | null) => {
+        if (el === null) return null;
+        const r = el.getBoundingClientRect();
+        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+      };
+      const rows = Array.from(document.querySelectorAll<HTMLElement>('.review-order .ro-row'));
+      return {
+        client: document.documentElement.clientWidth,
+        scroll: document.documentElement.scrollWidth,
+        strip: box(document.querySelector('.session-strip')),
+        heading: box(document.querySelector('.review-order .sec-title')),
+        marksHeading: box(Array.from(document.querySelectorAll('h2.sec-title')).find((h) => /^迷い（/.test(h.textContent ?? '')) ?? null),
+        list: box(document.querySelector('.review-order .ro-list')),
+        rows: rows.map((row) => ({
+          box: box(row) as { left: number; right: number; top: number; bottom: number },
+          clipped: row.scrollWidth > row.clientWidth + 1,
+          text: (row.textContent ?? '').replace(/\s+/g, ' ').trim(),
+          tags: Array.from(row.querySelectorAll('.tag')).map((tag) => tag.textContent),
+        })),
+        more: (document.querySelector('.review-order .ro-more')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      };
+    });
+
+  for (const scheme of SCHEMES) {
+    for (const width of [390, 768, 1280] as const) {
+      it(`幅 ${width}px ${scheme}: 帯と迷いの節の間に、5 行までの一覧。行は押せる高さ（40px 以上）で、重ならず、横にはみ出さない。細かいミス → 悪手 → 迷い の順。axe の重大な違反が 0 件`, async () => {
+        const { context, page, problems, external } = await open({ width, scheme });
+        try {
+          const m = await measureOrder(page);
+          expect(m.rows.length).toBeGreaterThan(0);
+          expect(m.rows.length).toBeLessThanOrEqual(5);
+          // 帯 → 見る順 → 迷い（縦の並び）
+          expect((m.heading as BoxRect).top).toBeGreaterThanOrEqual((m.strip as BoxRect).bottom);
+          expect((m.marksHeading as BoxRect).top).toBeGreaterThanOrEqual((m.list as BoxRect).bottom);
+          // 行: 高さ 40px 以上、上から順に並んで重ならず、本文の幅に収まる。文字は切れない
+          for (const [i, row] of m.rows.entries()) {
+            expect(row.box.bottom - row.box.top, `${row.text}`).toBeGreaterThanOrEqual(40);
+            expect(row.box.right).toBeLessThanOrEqual(m.client);
+            expect(row.clipped, `${row.text}: 文字が切れている`).toBe(false);
+            if (i > 0) expect(row.box.top).toBeGreaterThanOrEqual((m.rows[i - 1]?.box.bottom ?? 0) - 1);
+          }
+          // 広い幅では、行の高さがそろう（札の数が違っても。1 行に収まる）
+          if (width === 1280) expect(new Set(m.rows.map((row) => Math.round(row.box.bottom - row.box.top))).size).toBe(1);
+          // 段の順（細かいミス → 悪手 → 迷い）
+          const rank = (tags: Array<string | null>) => (tags.includes('細かいミス') ? 0 : tags.includes('悪手') ? 1 : 2);
+          const ranks = m.rows.map((row) => rank(row.tags));
+          expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+          expect(m.scroll, `scrollWidth ${m.scroll} > clientWidth ${m.client}`).toBeLessThanOrEqual(m.client);
+          // 見える文字に、割合・確率・順位が無い（行の中）
+          for (const row of m.rows) expect(row.text).not.toMatch(/\d\s*[%％]|確率|順位|rank/i);
+
+          expect(seriousViolations(await runAxe(page)), `${width} ${scheme}`).toEqual([]);
+          expect(problems).toEqual([]);
+          expect(external).toEqual([]);
+        } finally {
+          await context.close();
+        }
+      });
+    }
+  }
+
+  it('「ほか N 件」を押すと全部が出て、そのボタンは無くなり、キーボードの位置は最初に増えた行へ移る。行を押すと、通して見る画面のその場面が開く', async () => {
+    const { context, page, problems } = await open({ width: 1280 });
+    try {
+      const before = await measureOrder(page);
+      expect(before.rows).toHaveLength(5);
+      expect(before.more).toMatch(/^ほか \d+ 件$/);
+      const extra = Number(/\d+/.exec(before.more)?.[0]);
+      await page.getByRole('button', { name: before.more }).click();
+      const after = await measureOrder(page);
+      expect(after.rows).toHaveLength(5 + extra);
+      expect(after.more).toBe('');
+      expect(await page.evaluate(() => document.activeElement?.classList.contains('ro-row'))).toBe(true);
+      expect(
+        await page.evaluate(() => Array.from(document.querySelectorAll('.review-order .ro-row')).indexOf(document.activeElement as Element)),
+      ).toBe(5);
+      // 先頭の行を押す: 通して見る画面が開く（半荘のページの表は無くなる）
+      await page.locator('.review-order .ro-row').first().click();
+      await page.getByRole('table', { name: '局の評価' }).waitFor({ state: 'detached' });
+      expect(await page.locator('.review-order').count()).toBe(0);
+      expect(problems).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('取り込む前の半荘には出ない', async () => {
+    const { context, page } = await open({ session: 'older' });
+    try {
+      expect(await page.locator('.review-order').count()).toBe(0);
+      expect(await page.getByRole('heading', { name: '見る順' }).count()).toBe(0);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('迷いだけの設定が入のときも出る（幅 390px）', async () => {
+    const { context, page, problems } = await open({ width: 390, scenario: scenario({ settings: { ...settings, doubt_only: true } }) });
+    try {
+      expect(await page.getByRole('heading', { level: 2, name: '見る順' }).count()).toBe(1);
+      expect((await measureOrder(page)).rows.length).toBeGreaterThan(0);
       expect(problems).toEqual([]);
     } finally {
       await context.close();
