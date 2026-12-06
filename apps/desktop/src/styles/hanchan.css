@@ -545,31 +545,15 @@
   overflow-x: auto;
 }
 
-.tbl {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-}
-
+/*
+  作りは app.css の .data-table（table 要素に .tbl と .data-table の両方を付ける）: 見出しの行は 12px 薄墨・行の高さ 40px・罫は --line・
+  数の列（.num）は右寄せの等幅。ここは、この表だけの違い（折り返さない・両端の余白・半荘全体の行の罫・狭いときの 2 行のかたまり）
+*/
 .tbl th,
 .tbl td {
-  height: 42px;
-  padding: 0 var(--s3);
-  border-top: 1px solid var(--line);
-  text-align: left;
   white-space: nowrap;
 }
 
-.tbl thead th {
-  height: 32px;
-  border-top: 0;
-  border-bottom: 1px solid var(--line-strong);
-  color: var(--muted);
-  font-size: 12.5px;
-  font-weight: 700;
-}
-
-.tbl tbody th,
 .tbl tfoot th {
   font-weight: 400;
 }
@@ -588,12 +572,6 @@
 .tbl td:last-child {
   padding-right: 0;
   text-align: right;
-}
-
-.tbl .num {
-  text-align: right;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
 }
 
 .self {
@@ -704,10 +682,10 @@
 .tbl-note {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
   max-width: 760px;
   margin: var(--s3) 0 0;
-  font-size: 12.5px;
+  font-size: var(--fs-2);
   color: var(--muted);
 }
 
@@ -765,11 +743,17 @@
     min-height: 0;
     padding: 0;
     border-top: 0;
+    border-bottom: 0;
   }
 
   .tbl tfoot th,
   .tbl tfoot td {
     border-top: 0;
+  }
+
+  /* .data-table の tbody th（高さ 40px）は、見出し 1 つぶんの詳しさが上なので、同じ詳しさで高さを戻す */
+  .tbl tbody th {
+    height: auto;
   }
 
   .tbl tbody th,
@@ -964,12 +948,12 @@ body.lb-open {
   white-space: normal;
 }
 
-/* 札が 1 行に収まる局は、札の無い局と同じ行の高さ（42px）にする: 札 28px + 上下 6px + 罫線 1px */
+/* 札が 1 行に収まる局は、札の無い局と同じ行の高さ（--row-h の 40px）にする: 札 28px + 上下 5px + 罫線 1px */
 .mk-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 6px 0;
+  padding: 5px 0;
 }
 
 .mk-chip {
@@ -1540,7 +1524,7 @@ body.lb-open {
   overflow: hidden;
   color: var(--ink);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--fs-2);
   line-height: 28px;
   text-decoration: underline;
   text-decoration-color: var(--line-strong);

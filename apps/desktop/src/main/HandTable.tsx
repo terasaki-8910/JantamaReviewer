@@ -120,7 +120,7 @@ export function HandTable({
             {OPEN_ROW_HINT}
           </p>
         )}
-        <table className="tbl" aria-describedby={withChips ? MARK_CHIPS_HINT_ID : undefined}>
+        <table className="tbl data-table" aria-describedby={withChips ? MARK_CHIPS_HINT_ID : undefined}>
           <caption className="sr-only">局の評価</caption>
           <thead>
             <tr>
