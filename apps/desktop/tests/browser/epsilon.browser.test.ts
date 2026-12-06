@@ -336,8 +336,8 @@ describe('F26 答えの欄（実ブラウザ。docs/epsilon-ui.md の 3 章）',
 
 // ---- 画面（通して見る画面の、答える場面でない判断。docs/epsilon-ui.md の 4 章）----
 
-/** FX-4 の半荘のページを開いて、通して見る画面にする。 */
-async function openReplayOf(
+/** FX-4 の半荘のページを開く（サイドバーの 19:09）。 */
+async function openFx4Page(
   epsilon: Scenario['epsilon'],
   options: { width?: number; scheme?: (typeof SCHEMES)[number]; hidden?: boolean } = {},
 ): Promise<{ page: Page; problems: string[]; close: () => Promise<void> }> {
@@ -362,9 +362,18 @@ async function openReplayOf(
   await ensureSidebar(page);
   await page.getByRole('navigation', { name: '半荘の一覧' }).getByText('19:09').click();
   await page.getByRole('heading', { level: 1, name: /19:09/ }).waitFor();
-  await page.getByRole('button', { name: 'この半荘を通して見る' }).click();
-  await page.locator('.pbar').waitFor();
   return { page, problems, close: () => context.close() };
+}
+
+/** FX-4 の半荘のページを開いて、通して見る画面にする。 */
+async function openReplayOf(
+  epsilon: Scenario['epsilon'],
+  options: { width?: number; scheme?: (typeof SCHEMES)[number]; hidden?: boolean } = {},
+): Promise<{ page: Page; problems: string[]; close: () => Promise<void> }> {
+  const opened = await openFx4Page(epsilon, options);
+  await opened.page.getByRole('button', { name: 'この半荘を通して見る' }).click();
+  await opened.page.locator('.pbar').waitFor();
+  return opened;
 }
 
 /** 「次の自分の判断」（→）で、答える場面でない鳴きの判断（右の欄に Mortal の一覧が出る手番）まで進む。 */
@@ -452,6 +461,166 @@ describe('F26 通して見る画面（実ブラウザ。答える場面でない
           expect(problems).toEqual([]);
         } finally {
           await close();
+        }
+      }
+    });
+  }
+});
+
+// ---- 画面（半荘のページの数の帯。docs/epsilon-ui.md の 5 章）----
+
+const ENGINE_OK = { available: true, engineDir: 'C:\\engine', source: 'env' as const, model: { id: 'epsilon-prism', revision: 'v760', displayName: 'Epsilon-Prism', version: 'v760' }, reason: null };
+
+/** 帯の欄（段階・Mortal の 3 つ・Epsilon・迷い）の、ラベルと値の文字。 */
+const stripCells = (page: Page) =>
+  page.evaluate(() =>
+    Array.from(document.querySelectorAll('.session-strip .ms-cell')).map((cell) => (cell.textContent ?? '').replace(/\s+/g, ' ').trim()),
+  );
+
+/** 半荘のページの、AI の答えを出さない検査（hanchan.browser.test.ts の「U-1」と同じ 2 つの調べ方）。 */
+const hanchanScan = (page: Page) =>
+  page.evaluate(() => {
+    const html = document.body.innerHTML
+      .replace(/ src="[^"]*"/g, '')
+      .replace(/<p class="tbl-note fit"[\s\S]*?<\/p>/g, '')
+      .replace(/<div class="head-metrics">[\s\S]*?<\/div>/g, '')
+      .replace(/<span class="infotip-pop"[^>]*>AI（Mortal）と比べた数です[\s\S]*?<\/span>/g, '');
+    const attrs = Array.from(document.querySelectorAll('*')).flatMap((el) => el.getAttributeNames());
+    return {
+      dataAi: /data-ai/i.test(html) || attrs.some((a) => /^data-ai/i.test(a)),
+      probability: /\d\s*[%％]|確率|順位|probab|\bprob\b|q_value/i.test(html),
+    };
+  });
+
+describe('F26 半荘のページの帯（実ブラウザ）', () => {
+  it('結果がある: Mortal の 3 つのあとに Epsilon 一致率・Epsilon 悪手率。説明は別のアイコン。AI を隠さない検査（data-ai・確率の文字）に引っかからない（説明を開いても）', { timeout: 90_000 }, async () => {
+    const { page, problems, close } = await openFx4Page({ results: READY, status: ENGINE_OK });
+    try {
+      await page.getByRole('button', { name: 'Epsilon 一致率・悪手率の説明' }).waitFor();
+      expect(await stripCells(page)).toEqual([
+        expect.stringMatching(/^段階・Rating /),
+        'AI 一致率 88.6%',
+        '類似度 93.0',
+        '悪手率 7.1%',
+        'Epsilon 一致率 75.7%',
+        'Epsilon 悪手率 5.7%',
+        '迷い 1',
+      ]);
+      expect(await hanchanScan(page)).toEqual({ dataAi: false, probability: false });
+      // 説明を開く（本文の下に描かれる重なりも、検査の対象）
+      await page.getByRole('button', { name: 'Epsilon 一致率・悪手率の説明' }).click();
+      const pop = page.getByRole('tooltip').filter({ hasText: 'Epsilon-Prism（v760）と比べた数です' });
+      await pop.waitFor();
+      expect(await pop.textContent()).toBe(
+        'Epsilon-Prism（v760）と比べた数です。一致率は、自分の判断のうち、Epsilon の最善と同じだった割合（53/70）。悪手率は、実戦の手の損失が 0.005 以上だった判断の割合（4/70）。損失は、最善の手と比べた、着順の価値の差です。',
+      );
+      expect(await hanchanScan(page)).toEqual({ dataAi: false, probability: false });
+      // div.head-metrics は class だけで、中に div が無い（検査が最初の </div> までを外すため）
+      expect(
+        await page.evaluate(() => {
+          const box = document.querySelector('.head-metrics') as HTMLElement;
+          return { attrs: box.getAttributeNames(), divs: box.querySelectorAll('div').length };
+        }),
+      ).toEqual({ attrs: ['class'], divs: 0 });
+      // 1280px（サイドバーあり）では、7 つの欄が 1 行に並ぶ
+      const tops = await page.evaluate(() => Array.from(document.querySelectorAll('.session-strip .ms-cell')).map((cell) => Math.round(cell.getBoundingClientRect().top)));
+      expect(new Set(tops).size).toBe(1);
+      expect(problems).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  it('結果が無いときの状態: 解析する（この半荘だけを頼む）→ 解析中 → 失敗ともう一度。使えないときは何も足さない', { timeout: 90_000 }, async () => {
+    const waiting = await openFx4Page({ results: {}, status: ENGINE_OK });
+    try {
+      const { page } = waiting;
+      const button = page.getByRole('button', { name: '解析する' });
+      await button.waitFor();
+      expect((await stripCells(page)).slice(4)).toEqual(['Epsilon 解析する', '迷い 1']);
+      expect(await button.getAttribute('class')).toContain('quiet');
+      expect(await hanchanScan(page)).toEqual({ dataAi: false, probability: false });
+      await button.click();
+      const calls = await page.evaluate(() =>
+        (window as unknown as { __jrCalls: Array<{ cmd: string; args: unknown }> }).__jrCalls.filter((c) => c.cmd === 'epsilon_analyze'),
+      );
+      expect(calls).toEqual([{ cmd: 'epsilon_analyze', args: { sessionIds: [FX4.session.id] } }]);
+      const emit = (state: string, done: number, total: number, error: string | null) =>
+        page.evaluate(
+          ([sessionId, st, d, t, err]) =>
+            (window as unknown as { __jrEmit: (event: string, payload: unknown) => void }).__jrEmit('epsilon-progress', {
+              sessionId,
+              state: st,
+              done: d,
+              total: t,
+              error: err,
+            }),
+          [FX4.session.id, state, done, total, error] as const,
+        );
+      await emit('queued', 0, 1, null);
+      await page.waitForFunction(() => document.querySelector('.session-strip')?.textContent?.includes('解析中') === true);
+      expect((await stripCells(page))[4]).toBe('Epsilon 解析中');
+      await emit('failed', 1, 1, 'java が止まりました');
+      const again = page.getByRole('button', { name: 'もう一度' });
+      await again.waitFor();
+      expect(await again.getAttribute('title')).toBe('java が止まりました');
+      expect((await stripCells(page))[4]).toMatch(/^Epsilon 失敗/);
+      expect(await hanchanScan(page)).toEqual({ dataAi: false, probability: false });
+      await again.click();
+      expect(
+        await page.evaluate(() => (window as unknown as { __jrCalls: Array<{ cmd: string }> }).__jrCalls.filter((c) => c.cmd === 'epsilon_analyze').length),
+      ).toBe(2);
+      expect(waiting.problems).toEqual([]);
+    } finally {
+      await waiting.close();
+    }
+    for (const status of [{}, { ...ENGINE_OK, auto: false }, { supported: false }]) {
+      const none = await openFx4Page({ results: {}, status });
+      try {
+        await none.page.locator('.session-strip .ms-label', { hasText: 'AI 一致率' }).waitFor();
+        await none.page.waitForFunction(() => (window as unknown as { __jrCalls: Array<{ cmd: string }> }).__jrCalls.some((c) => c.cmd === 'epsilon_status'));
+        expect((await stripCells(none.page)).map((cell) => cell.split(' ')[0])).toEqual(['段階・Rating', 'AI', '類似度', '悪手率', '迷い']);
+        expect(await none.page.locator('.session-strip').getByRole('button').count()).toBe(1);
+      } finally {
+        await none.close();
+      }
+    }
+  });
+
+  for (const width of [390, 768, 1280]) {
+    it(`幅 ${width}px: 帯が窓に収まり、横スクロールが出ない。Epsilon の欄・説明のアイコンは帯の中（ライト・ダーク。段階あり・なし。axe の重大な違反が 0 件）`, { timeout: 180_000 }, async () => {
+      for (const scheme of SCHEMES) {
+        for (const withoutGrade of [false, true]) {
+          const { page, problems, close } = await openFx4Page({ results: READY, status: ENGINE_OK }, { width, scheme });
+          try {
+            await page.getByRole('button', { name: 'Epsilon 一致率・悪手率の説明' }).waitFor();
+            // 段階が無い半荘の並びは、段階の欄を外して確かめる（`:has(> .head-score)` で並びが替わる）
+            if (withoutGrade) await page.evaluate(() => document.querySelector('.session-strip .head-score')?.remove());
+            const o = await page.evaluate(() => {
+              const strip = document.querySelector('.session-strip') as HTMLElement;
+              const box = strip.getBoundingClientRect();
+              const inside = (el: Element) => {
+                const r = el.getBoundingClientRect();
+                return r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5;
+              };
+              return {
+                scroll: document.documentElement.scrollWidth,
+                client: document.documentElement.clientWidth,
+                cells: Array.from(strip.querySelectorAll('.ms-cell')).every(inside),
+                tips: Array.from(strip.querySelectorAll('.infotip')).every(inside),
+                valuesFit: Array.from(strip.querySelectorAll('.ms-cell')).every((cell) => cell.scrollWidth <= cell.clientWidth + 1),
+              };
+            });
+            const name = `@${width} ${scheme}${withoutGrade ? ' 段階なし' : ''}`;
+            expect(o.scroll, name).toBeLessThanOrEqual(o.client);
+            expect(o.cells, `${name} 欄`).toBe(true);
+            expect(o.tips, `${name} 説明のアイコン`).toBe(true);
+            expect(o.valuesFit, `${name} 欄の中身`).toBe(true);
+            if (!withoutGrade) expect(seriousViolations(await runAxe(page)), name).toEqual([]);
+            expect(problems).toEqual([]);
+          } finally {
+            await close();
+          }
         }
       }
     });

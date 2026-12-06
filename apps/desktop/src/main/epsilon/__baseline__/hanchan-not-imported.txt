@@ -1,0 +1,87 @@
+<div>
+<header class="head session-head">
+<div class="head-l">
+<h1 class="title" id="<id0>" tabindex="-1">10月9日(金) 19:09</h1>
+<p class="quiet">取り込み前 · 迷い 2 · 評価 0</p>
+</div>
+</header>
+<div class="page">
+<div class="detail">
+<section aria-labelledby="<id1>">
+<div class="sec-head">
+<h2 class="sec-title" id="<id1>">迷い（2）</h2>
+<span class="infotip">
+<button type="button" class="infotip-btn" aria-label="終局直後のメモの説明" aria-describedby="<id2>">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10">
+</circle>
+<path d="M12 16v-4">
+</path>
+<path d="M12 8h.01">
+</path>
+</svg>
+</button>
+</span>
+</div>
+<ul class="marks" aria-label="迷いマークの一覧">
+<li>
+<article class="mcard" id="mark-card-1" tabindex="-1" aria-labelledby="<id3>">
+<div class="mthumb-empty" title="試験の画像なし">画像なし</div>
+<div class="mbody">
+<div class="mtop">
+<h3 class="mlabel" id="<id3>">迷い1</h3>
+<span class="mclock">19:10:00</span>
+</div>
+<div class="memo" role="group" aria-label="迷い1のメモ">
+<div class="field">
+<label for="<id4>">候補</label>
+<input class="input sm" id="<id4>" autocomplete="off" spellcheck="false" maxlength="40" enterkeyhint="done" placeholder="例: 3m・6p" type="text" value="">
+</div>
+<div class="field">
+<label for="<id5>">理由（1行）</label>
+<input class="input sm" id="<id5>" autocomplete="off" spellcheck="false" maxlength="80" enterkeyhint="done" placeholder="考えたことを1行で" type="text" value="">
+</div>
+</div>
+</div>
+</article>
+</li>
+<li>
+<article class="mcard" id="mark-card-2" tabindex="-1" aria-labelledby="<id6>">
+<div class="mthumb-empty" title="試験の画像なし">画像なし</div>
+<div class="mbody">
+<div class="mtop">
+<h3 class="mlabel" id="<id6>">迷い2</h3>
+<span class="mclock">19:11:00</span>
+</div>
+<div class="memo" role="group" aria-label="迷い2のメモ">
+<div class="field">
+<label for="<id7>">候補</label>
+<input class="input sm" id="<id7>" autocomplete="off" spellcheck="false" maxlength="40" enterkeyhint="done" placeholder="例: 3m・6p" type="text" value="">
+</div>
+<div class="field">
+<label for="<id8>">理由（1行）</label>
+<input class="input sm" id="<id8>" autocomplete="off" spellcheck="false" maxlength="80" enterkeyhint="done" placeholder="考えたことを1行で" type="text" value="">
+</div>
+</div>
+</div>
+</article>
+</li>
+</ul>
+<div class="memo-foot">
+<button type="button" class="btn sm">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14">
+</path>
+<path d="M12 5v14">
+</path>
+</svg>迷いマークの無い迷いを足す</button>
+</div>
+</section>
+<section aria-labelledby="<id9>">
+<h2 class="sec-title" id="<id9>">評価（0）</h2>
+<p class="empty">評価はまだありません。</p>
+</section>
+</div>
+</div>
+</div>
+<span class="infotip-pop" id="<id2>" role="tooltip" hidden="">AI の答えを見る前に、そのとき考えたことを書き留めます。局と巡目は、検討結果を取り込むときに画像から読むので、書かなくて構いません。</span>

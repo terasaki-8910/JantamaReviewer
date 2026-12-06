@@ -110,3 +110,219 @@
   font-size: 12.5px;
   color: var(--muted);
 }
+
+/*
+  ================= 半荘のページの数の帯: Epsilon の欄（docs/epsilon-ui.md の 5 章） =================
+  帯の作りは hanchan.css（.session-strip。欄を列にそろえる。AI との比べの欄は div.head-metrics の中で display: contents）。
+  Epsilon の欄も同じ div の中の、Mortal の 3 つの欄と説明のあとに置くので、帯の欄として並ぶ。説明のアイコンは、Mortal のは 悪手率 の欄の角、
+  Epsilon のは Epsilon 悪手率 の欄の角に重ねる（--tip-col・--tip-row と、--tip2-col・--tip2-row）。
+
+  欄の数は 4 通り。余りが出ない列の数にする。本文の幅（container main の幅）は、段階の欄（バッジと点数で 134px）が要る幅で決める
+  （7 つ並べるには 940px 以上。実測: 7 つ並べて 134px 未満の欄は、段階の中身がはみ出し、Epsilon のラベルが折り返す）:
+  - A 段階あり・結果あり（7 欄: 段階・一致率・類似度・悪手率・Epsilon の 2 つ・迷い）: 940px 以上は 7 列、536〜940px は 4 列（右下に 1 つ空く）、
+    420〜536px は 3 列（右下に 2 つ空く）、420px 未満は 2 列（右下に 1 つ空く）。4 列に要る幅は 134px × 4 = 536px
+  - B 段階なし・結果あり（6 欄）: 760px 以上は 6 列、それより狭いと 3 列、420px 未満は 2 列
+  - C 段階あり・Epsilon は 1 欄（解析中・解析する・失敗）（6 欄）: 810px 以上は 6 列、それより狭いと 3 列、420px 未満は 2 列
+  - D 段階なし・Epsilon は 1 欄（5 欄）: 700px 以上は 5 列、それより狭いと 3 列（右下に 1 つ空く）、420px 未満は 2 列（右下に 1 つ空く）
+  空きを持つ列の数では、空いた所の上の欄に、下の罫を足す（hanchan.css の「空いた所の上の欄」と同じ規則を、欄の位置で書く。説明のアイコンも子に数える:
+  Mortal のが 4 つ目、Epsilon のが Epsilon 悪手率のあと）。
+  Epsilon が何も足さないとき（使えない）は、この節の規則は何も当たらず、帯は今までのまま。
+*/
+.session-strip .eps-infotip {
+  grid-column: var(--tip2-col) / span 1;
+  grid-row: var(--tip2-row) / span 1;
+}
+
+/* 解析中・解析する・失敗の欄: 値の行は、静かな文字（数ではないので 26px にしない）に、ボタンを並べる */
+.session-strip .eps-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--muted);
+  font-size: var(--fs-3);
+  font-weight: 400;
+  white-space: normal;
+}
+
+/* ボタンだけの値の行（「解析する」）: ボタンの文字を、ラベルの左端にそろえる（ボタンの左の余白ぶん戻す） */
+.session-strip .eps-note.eps-solo > .btn {
+  margin-inline-start: calc(var(--s3) * -1);
+}
+
+.session-strip .eps-note.eps-failed {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* A: 段階あり・結果あり（7 欄） */
+.session-strip:has(> .head-score):has(> .head-metrics .eps-ready) {
+  --cols: 7;
+  --cols-mid: 4;
+  --cols-sm: 2;
+  --tip-col: 4;
+  --tip-row: 1;
+  --tip2-col: 6;
+  --tip2-row: 1;
+}
+
+/* B: 段階なし・結果あり（6 欄） */
+.session-strip:not(:has(> .head-score)):has(> .head-metrics .eps-ready) {
+  --cols: 6;
+  --cols-mid: 3;
+  --cols-sm: 2;
+  --tip-col: 3;
+  --tip-row: 1;
+  --tip2-col: 5;
+  --tip2-row: 1;
+}
+
+/* C: 段階あり・Epsilon は 1 欄（6 欄） */
+.session-strip:has(> .head-score):has(> .head-metrics .eps-state) {
+  --cols: 6;
+  --cols-mid: 3;
+  --cols-sm: 2;
+}
+
+/* D: 段階なし・Epsilon は 1 欄（5 欄） */
+.session-strip:not(:has(> .head-score)):has(> .head-metrics .eps-state) {
+  --cols: 5;
+  --cols-mid: 3;
+  --cols-sm: 2;
+  --tip-col: 3;
+  --tip-row: 1;
+}
+
+/* 中くらいの幅（欄を折り返す）。--cols を、その列の数にして、700px 以上でも折り返す（700px 未満は、--cols-mid が同じ値） */
+@container main (width < 940px) {
+  .session-strip:has(> .head-score):has(> .head-metrics .eps-ready) {
+    --cols: 4;
+    --tip-col: 4;
+    --tip-row: 1;
+    --tip2-col: 2;
+    --tip2-row: 2;
+  }
+
+  /* A（4 列）: 右下の空きの上は 悪手率（3 つ目の欄）。hanchan.css が 5 欄のために 2 つ目に足す罫は外す */
+  .session-strip:has(> .head-score):has(> .head-metrics .eps-ready) .head-metrics > .ms-cell:nth-child(2) {
+    box-shadow: -1px -1px 0 0 var(--line);
+  }
+
+  .session-strip:has(> .head-score):has(> .head-metrics .eps-ready) .head-metrics > .ms-cell:nth-child(3) {
+    box-shadow:
+      -1px -1px 0 0 var(--line),
+      inset 0 -1px 0 0 var(--line);
+  }
+}
+
+@container main (width < 536px) {
+  .session-strip:has(> .head-score):has(> .head-metrics .eps-ready) {
+    --cols: 3;
+    --cols-mid: 3;
+    --tip-col: 1;
+    --tip-row: 2;
+    --tip2-col: 3;
+    --tip2-row: 2;
+  }
+
+  /* A（3 列）: 行は 段階・一致率・類似度 / 悪手率・Epsilon 一致率・Epsilon 悪手率 / 迷い。右下の空き 2 つの上は、Epsilon の 2 つの欄（5・6 つ目の子） */
+  .session-strip:has(> .head-score):has(> .head-metrics .eps-ready) .head-metrics > .ms-cell:nth-child(3) {
+    box-shadow: -1px -1px 0 0 var(--line);
+  }
+
+  .session-strip:has(> .head-score):has(> .head-metrics .eps-ready) .head-metrics > .ms-cell:nth-child(5),
+  .session-strip:has(> .head-score):has(> .head-metrics .eps-ready) .head-metrics > .ms-cell:nth-child(6) {
+    box-shadow:
+      -1px -1px 0 0 var(--line),
+      inset 0 -1px 0 0 var(--line);
+  }
+}
+
+@container main (width < 810px) {
+  .session-strip:has(> .head-score):has(> .head-metrics .eps-state) {
+    --cols: 3;
+    --tip-col: 1;
+    --tip-row: 2;
+  }
+
+  /* C（3 列）: 余りが出ないので、hanchan.css が 5 欄のために 2 つ目に足す罫は外す */
+  .session-strip:has(> .head-score):has(> .head-metrics .eps-state) .head-metrics > .ms-cell:nth-child(2) {
+    box-shadow: -1px -1px 0 0 var(--line);
+  }
+}
+
+@container main (width < 760px) {
+  .session-strip:not(:has(> .head-score)):has(> .head-metrics .eps-ready) {
+    --cols: 3;
+    --tip-col: 3;
+    --tip-row: 1;
+    --tip2-col: 2;
+    --tip2-row: 2;
+  }
+}
+
+@container main (width < 700px) {
+  .session-strip:not(:has(> .head-score)):has(> .head-metrics .eps-state) {
+    --tip-col: 3;
+    --tip-row: 1;
+  }
+
+  /* D（3 列）: 右下の空きの上は 悪手率（3 つ目の欄） */
+  .session-strip:not(:has(> .head-score)):has(> .head-metrics .eps-state) .head-metrics > .ms-cell:nth-child(3) {
+    box-shadow:
+      -1px -1px 0 0 var(--line),
+      inset 0 -1px 0 0 var(--line);
+  }
+}
+
+@container main (width < 420px) {
+  .session-strip:has(> .head-score):has(> .head-metrics .eps-cell) .head-metrics > .ms-cell:nth-child(3) {
+    box-shadow: -1px -1px 0 0 var(--line);
+  }
+
+  .session-strip:has(> .head-score):has(> .head-metrics .eps-ready) {
+    --tip-col: 2;
+    --tip-row: 2;
+    --tip2-col: 2;
+    --tip2-row: 3;
+  }
+
+  /* A（2 列）: 右下の空きの上は Epsilon 悪手率（6 つ目の子。説明のアイコンが 4 つ目と 7 つ目） */
+  .session-strip:has(> .head-score):has(> .head-metrics .eps-ready) .head-metrics > .ms-cell:nth-child(5) {
+    box-shadow: -1px -1px 0 0 var(--line);
+  }
+
+  .session-strip:has(> .head-score):has(> .head-metrics .eps-ready) .head-metrics > .ms-cell:nth-child(6) {
+    box-shadow:
+      -1px -1px 0 0 var(--line),
+      inset 0 -1px 0 0 var(--line);
+  }
+
+  .session-strip:has(> .head-score):has(> .head-metrics .eps-state) {
+    --tip-col: 2;
+    --tip-row: 2;
+  }
+
+  .session-strip:not(:has(> .head-score)):has(> .head-metrics .eps-ready) {
+    --tip-col: 1;
+    --tip-row: 2;
+    --tip2-col: 1;
+    --tip2-row: 3;
+  }
+
+  .session-strip:not(:has(> .head-score)):has(> .head-metrics .eps-state) {
+    --tip-col: 1;
+    --tip-row: 2;
+  }
+
+  /* D（2 列）: 右下の空きの上は Epsilon の欄（5 つ目の子） */
+  .session-strip:not(:has(> .head-score)):has(> .head-metrics .eps-state) .head-metrics > .ms-cell:nth-child(3) {
+    box-shadow: -1px -1px 0 0 var(--line);
+  }
+
+  .session-strip:not(:has(> .head-score)):has(> .head-metrics .eps-state) .head-metrics > .ms-cell:nth-child(5) {
+    box-shadow:
+      -1px -1px 0 0 var(--line),
+      inset 0 -1px 0 0 var(--line);
+  }
+}
