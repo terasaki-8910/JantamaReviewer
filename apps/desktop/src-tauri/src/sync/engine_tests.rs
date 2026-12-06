@@ -29,6 +29,10 @@ const T0: i64 = 1_760_000_000_123;
 const REPORT_SENTINEL: &str = "REPORT-SENTINEL-4f2a";
 const OCR_SENTINEL: &str = "OCR-SENTINEL-9b1c";
 const READS_SENTINEL: &str = "READS-SENTINEL-7d3e";
+/// Epsilon の結果（F26）の置き場に入れる、同期に出てはいけない目印。
+const EPSILON_SENTINEL: &str = "EPSILON-SENTINEL-5c1f";
+/// 半荘のフォルダの中の、Epsilon の結果のファイル（半荘のフォルダからの道）。
+const EPSILON_RESULT: &str = "epsilon/epsilon-prism@v760.json.gz";
 const PNG: [u8; 7] = [0x89, b'P', b'N', b'G', 9, 9, 9];
 
 fn shot() -> Result<Screenshot, CaptureError> {
@@ -98,6 +102,10 @@ fn populate(dev: &Dev) -> (String, String) {
         format!("{{\"format\":\"jantama-reads/1\",\"note\":\"{READS_SENTINEL}\"}}"),
     )
     .unwrap();
+    // Epsilon の結果（F26）。どの端末でも作り直せるので、同期しない
+    let epsilon = store.session_folder(&a).unwrap().join(EPSILON_RESULT);
+    fs::create_dir_all(epsilon.parent().unwrap()).unwrap();
+    fs::write(&epsilon, EPSILON_SENTINEL).unwrap();
 
     let mut links = Links::default();
     links.marks.insert("1".into(), "k0h0e3".into());
@@ -363,6 +371,10 @@ fn d4_records_round_trip_through_the_sync_rows_into_another_local_db_identically
     assert!(!folder.join(EVENTS_FILE).exists());
     assert!(!folder.join(OCR_FILE).exists());
     assert!(!folder.join(READS_FILE).exists());
+    assert!(
+        !folder.join("epsilon").exists(),
+        "Epsilon の結果は同期しない"
+    );
     assert!(!folder.join("marks").exists());
     assert!(!folder.join("ratings").exists());
     // 取り込んだ半荘は、一覧に出て、開ける（結果がある半荘として）
@@ -473,7 +485,9 @@ fn d4_screenshots_widget_records_and_ocr_copies_never_reach_the_sync_db() {
         for forbidden in [
             OCR_SENTINEL,
             READS_SENTINEL,
+            EPSILON_SENTINEL,
             "jantama-reads",
+            "epsilon",
             "events",
             "marks/",
             "ratings/",
@@ -491,6 +505,7 @@ fn d4_screenshots_widget_records_and_ocr_copies_never_reach_the_sync_db() {
         let text = String::from_utf8_lossy(&bytes);
         assert!(!text.contains(OCR_SENTINEL), "{key}");
         assert!(!text.contains(READS_SENTINEL), "{key}");
+        assert!(!text.contains(EPSILON_SENTINEL), "{key}");
         assert!(
             text.contains(REPORT_SENTINEL),
             "結果のファイルは入る: {key}"
@@ -1359,7 +1374,7 @@ fn d4_syncing_never_touches_local_files_it_does_not_own() {
     let dir = session_dir(&a, &sa);
     let snapshot = |d: &PathBuf| -> BTreeMap<String, Vec<u8>> {
         let mut out = BTreeMap::new();
-        for name in [EVENTS_FILE, OCR_FILE, READS_FILE] {
+        for name in [EVENTS_FILE, OCR_FILE, READS_FILE, EPSILON_RESULT] {
             out.insert(name.to_string(), fs::read(d.join(name)).unwrap());
         }
         for entry in fs::read_dir(d.join("marks")).unwrap().flatten() {

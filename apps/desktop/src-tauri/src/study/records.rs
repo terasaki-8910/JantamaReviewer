@@ -115,6 +115,9 @@ impl PortableSettings {
             skipped_update_version: current.skipped_update_version.clone(),
             // 盤面の「読み」の入切（F23）も、この PC だけの値（書き出しに入れず、いまのまま）
             reads_visible: current.reads_visible,
+            // Epsilon の解析エンジンのフォルダと自動解析の入切（F26）も、この PC だけの値（書き出しに入れず、いまのまま）
+            epsilon_engine_dir: current.epsilon_engine_dir.clone(),
+            epsilon_auto: current.epsilon_auto,
         }
         .normalized()
     }
@@ -664,6 +667,8 @@ mod tests {
     const REPORT_SENTINEL: &str = "REPORT-SENTINEL-4f2a";
     const OCR_SENTINEL: &str = "OCR-SENTINEL-9b1c";
     const READS_SENTINEL: &str = "READS-SENTINEL-7d3e";
+    /// Epsilon の結果（F26）の置き場に入れる、書き出しに出てはいけない目印。
+    const EPSILON_SENTINEL: &str = "EPSILON-SENTINEL-5c1f";
     const RECORD_FILES: [&str; 6] = [
         "links.json",
         "self-ratings.json",
@@ -749,6 +754,8 @@ mod tests {
             replay_keys_revision: replay_keys::KEYS_REVISION,
             skipped_update_version: None,
             reads_visible: false,
+            epsilon_engine_dir: None,
+            epsilon_auto: true,
         }
         .normalized()
     }
@@ -792,6 +799,14 @@ mod tests {
             format!("{{\"format\":\"jantama-reads/1\",\"note\":\"{READS_SENTINEL}\"}}"),
         )
         .unwrap();
+        // Epsilon の結果（F26）。どの端末でも作り直せるので、書き出しにも同期にも入らず、読み込みでも消えない
+        let epsilon = store
+            .session_folder(&a)
+            .unwrap()
+            .join("epsilon")
+            .join("epsilon-prism@v760.json.gz");
+        fs::create_dir_all(epsilon.parent().unwrap()).unwrap();
+        fs::write(&epsilon, EPSILON_SENTINEL).unwrap();
 
         // 半荘 a: 全種類の記録
         let mut links = Links::default();
@@ -1122,6 +1137,30 @@ mod tests {
     }
 
     #[test]
+    fn f26_the_epsilon_settings_are_not_exported_and_an_import_keeps_the_current_ones() {
+        let fx = fixture();
+        let text = fx.export_text();
+        assert!(!text.contains("epsilon"), "{text}");
+        let mine = Settings {
+            epsilon_engine_dir: Some(fx.data.join("engine")),
+            epsilon_auto: false,
+            ..fx.settings.clone()
+        };
+        let exported = build_export(&fx.data, &fx.db, &mine, "2026-12-06T10:00:00+09:00").unwrap();
+        assert!(!to_text(&exported).unwrap().contains("epsilon"));
+        // 読み込むと、いまの設定のまま（ファイルの側に値が無いので、どの値でも、そのまま）
+        let kept = exported.settings.applied_to(&mine);
+        assert_eq!(kept.epsilon_engine_dir, mine.epsilon_engine_dir);
+        assert!(!kept.epsilon_auto);
+        let defaults = exported.settings.applied_to(&Settings::default());
+        assert_eq!(defaults.epsilon_engine_dir, None);
+        assert!(defaults.epsilon_auto);
+        let portable = serde_json::to_value(PortableSettings::from_settings(&mine)).unwrap();
+        assert!(portable.get("epsilon_engine_dir").is_none(), "{portable}");
+        assert!(portable.get("epsilon_auto").is_none(), "{portable}");
+    }
+
+    #[test]
     fn d2_the_file_lists_the_kinds_of_records_and_nothing_else() {
         let fx = fixture();
         let value: Value = serde_json::from_str(&fx.export_text()).unwrap();
@@ -1202,6 +1241,9 @@ mod tests {
         assert!(!text.contains(READS_SENTINEL));
         assert!(!text.contains("jantama-reads"));
         assert!(!text.contains(READS_FILE));
+        // Epsilon の結果（F26）の中身と名前
+        assert!(!text.contains(EPSILON_SENTINEL));
+        assert!(!text.to_lowercase().contains("epsilon"));
         // 画像のパス・ウィジェットの記録（events.jsonl）の項目
         for needle in [
             "screenshot",

@@ -4606,6 +4606,64 @@ mod tests {
         assert!(session_dir_of(&store, &id).join(READS_FILE).is_file());
     }
 
+    // ---- F26・D-8: Epsilon の結果（epsilon/）は、記録に入らず、半荘のフォルダと一緒に動く ----
+
+    /// 半荘のフォルダに、Epsilon の結果のファイルを置く。置いたファイルの場所を返す。
+    fn put_epsilon_result(store: &Store, id: &str, content: &str) -> PathBuf {
+        let path = session_dir_of(store, id)
+            .join("epsilon")
+            .join("epsilon-prism@v760.json.gz");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, content).unwrap();
+        path
+    }
+
+    #[test]
+    fn f26_the_epsilon_results_move_with_the_session_folder_when_it_is_deleted_and_restored() {
+        let (_tmp, mut store) = open_store();
+        let (older, newer) = two_sessions(&mut store);
+        put_epsilon_result(&store, &older, "older-result");
+        put_epsilon_result(&store, &newer, "newer-result");
+        store.delete_sessions(std::slice::from_ref(&older)).unwrap();
+        let file = Path::new("epsilon").join("epsilon-prism@v760.json.gz");
+        assert!(!store.root().join(GAMES_DIR).join(&older).exists());
+        assert_eq!(
+            fs::read_to_string(store.root().join(TRASH_DIR).join(&older).join(&file)).unwrap(),
+            "older-result"
+        );
+        assert!(session_dir_of(&store, &newer).join(&file).is_file());
+        store
+            .restore_sessions(std::slice::from_ref(&older))
+            .unwrap();
+        assert_eq!(
+            fs::read_to_string(session_dir_of(&store, &older).join(&file)).unwrap(),
+            "older-result"
+        );
+    }
+
+    #[test]
+    fn f26_the_epsilon_results_are_not_records_and_never_reach_the_records_of_a_session() {
+        let (_tmp, mut store) = open_store();
+        let id = session_with_records(&mut store);
+        let marker = "EPSILON-SENTINEL-9b2e";
+        let path = put_epsilon_result(&store, &id, marker);
+        let records = store.session_records().unwrap();
+        assert!(records[&id].is_empty());
+        let text = serde_json::to_string(&records).unwrap();
+        assert!(
+            !text.contains(marker) && !text.contains("epsilon"),
+            "{text}"
+        );
+        let listed = serde_json::to_string(&store.list_sessions().unwrap()).unwrap();
+        assert!(
+            !listed.contains(marker) && !listed.to_lowercase().contains("epsilon"),
+            "{listed}"
+        );
+        // 空の記録を書き直しても（読み込みと同じ動き）、結果は消えない
+        write_session_records(&session_dir_of(&store, &id), &SessionRecords::default()).unwrap();
+        assert!(path.is_file());
+    }
+
     // ---- U-28: 終局直後のメモの保存（memos.json） ----
 
     fn memo(candidates: &str, reason: &str) -> MemoText {

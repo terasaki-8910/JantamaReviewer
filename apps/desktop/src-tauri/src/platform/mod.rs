@@ -39,9 +39,9 @@ use mac as native;
 use win as native;
 
 pub use native::{
-    harden_webview, hide_console_window, mjai_user_agent, on_run_event, read_clipboard_string,
-    recycler, start_input_hook, style_window, with_app_menu, with_webview_options,
-    NAVIGATION_SEES_SUBFRAMES,
+    background_process, harden_webview, hide_console_window, mjai_user_agent, on_run_event,
+    programs_dir, read_clipboard_string, recycler, start_input_hook, style_window, with_app_menu,
+    with_webview_options, EPSILON_SUPPORTED, NAVIGATION_SEES_SUBFRAMES,
 };
 
 /// OS の名前（画面の出し分けに使う）。

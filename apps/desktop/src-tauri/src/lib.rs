@@ -10,6 +10,7 @@ pub mod capture;
 pub mod clipboard;
 pub mod clock;
 pub mod commands;
+pub mod epsilon;
 pub mod evaluation;
 pub mod external;
 pub mod ids;
@@ -105,6 +106,11 @@ pub fn run() {
             reads::commands::read_reads,
             reads::commands::compute_reads,
             reads::commands::set_reads_visible,
+            epsilon::commands::epsilon_status,
+            epsilon::commands::choose_epsilon_engine_dir,
+            epsilon::commands::epsilon_analyze,
+            epsilon::commands::epsilon_cancel,
+            epsilon::commands::read_epsilon_result,
             import::commands::read_clipboard_text,
             import::commands::open_mjai_window,
             import::commands::close_mjai_window,
@@ -181,6 +187,8 @@ pub(crate) fn flush_before_exit(app: &tauri::AppHandle) {
     if let Some(sync) = app.try_state::<sync::service::SyncService>() {
         sync.shutdown();
     }
+    // 動いている Epsilon の解析を止める（エンジンのプロセスは、標準入力が閉じて終わる）。
+    epsilon::commands::cancel_before_exit(app);
     recycle_deleted_sessions(app);
 }
 
@@ -267,6 +275,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn Error>> {
     app.manage(update::PendingUpdate::default());
     // 読み（F23）の動いている処理（モデルを取っている最中か・半荘ごとの計算）。
     app.manage(reads::ReadsState::default());
+    // Epsilon の解析（F26）の待ち行列と、動いている処理。
+    app.manage(epsilon::EpsilonState::default());
     commands::allow_asset_dir(&handle, &settings.data_dir);
     // 記録の同期（F15）。使わない設定なら、裏のスレッドは何もしない。
     sync::commands::start(&handle, config_dir(app)?);
