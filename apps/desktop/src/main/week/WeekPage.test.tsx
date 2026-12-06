@@ -224,6 +224,25 @@ describe('U-30 今週の数・差の原因の割合（局面に対する割合�
     expect(lede()).toBe('この週は3問を解き、正解は2問でした。差の原因は「打点」が多めです。');
   });
 
+  it('今週の数は、カードを並べず、1 枚の面を縦の罫で区切る指標の帯（.metric-strip）。5 欄とも、ラベル・数（単位つき）・補足の行。見出しは見た目では隠す', async () => {
+    const { user } = setup();
+    await openWeek(user);
+    const strip = screen.getByRole('list', { name: '今週の数' });
+    expect(strip).toHaveClass('metric-strip');
+    expect(document.querySelectorAll('.metric-strip')).toHaveLength(1);
+    const cells = [...strip.querySelectorAll('li')];
+    expect(cells).toHaveLength(5);
+    for (const cell of cells) {
+      expect(cell).toHaveClass('ms-cell');
+      expect([...cell.children].map((child) => child.className)).toEqual(['ms-label', 'ms-value', 'ms-sub']);
+    }
+    // 数の単位は、数の中の .ms-unit
+    expect(cells.map((cell) => textOf(cell.querySelector('.ms-value')))).toEqual(['4問', '50%', '100%', '6', '1']);
+    expect(cells.map((cell) => textOf(cell.querySelector('.ms-unit')))).toEqual(['問', '%', '%', '', '']);
+    // 見出し（読み上げ・区画の目印）は残るが、見た目では隠す
+    expect(screen.getByRole('heading', { level: 2, name: '今週の数' })).toHaveClass('sr-only');
+  });
+
   it('差の原因は、答えた局面に対する割合（受け入れ 50%・形 25%・守備 25%）と、局面の数。合計が 100% を超えるので、そのことは説明のアイコンにある', async () => {
     const { user } = setup();
     await openWeek(user);
