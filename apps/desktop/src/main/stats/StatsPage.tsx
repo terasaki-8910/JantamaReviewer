@@ -295,14 +295,17 @@ export function StatsPage({ sessions, summaries }: StatsPageProps) {
         </div>
       </header>
       <div className="page">
-        <div className="st-head">
-          <RangePicker range={range} onChange={setRange} />
-          {span !== null && (
-            <p className="st-span" aria-live="polite">
-              {span}
-            </p>
-          )}
-        </div>
+        {/* 取り込んだ半荘がまったく無いときは、範囲を選んでも何も変わらないので、切り替えを出さない（空の画面に、働く相手の無い操作を残さない） */}
+        {anyImported && (
+          <div className="st-head">
+            <RangePicker range={range} onChange={setRange} />
+            {span !== null && (
+              <p className="st-span" aria-live="polite">
+                {span}
+              </p>
+            )}
+          </div>
+        )}
         {!anyImported ? (
           <p className="wk-empty">取り込んだ半荘がありません。検討結果を取り込むと、ここに成績が出ます。</p>
         ) : model.rows.length === 0 ? (

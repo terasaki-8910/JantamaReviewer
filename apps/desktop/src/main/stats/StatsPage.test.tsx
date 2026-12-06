@@ -220,6 +220,8 @@ describe('U-59 成績の画面: サイドバーの「成績」から開く', () 
     const none = setup([seedSession(local(2026, 10, 9, 19, 0), { id: 'g-raw' })]);
     await openStats(none.user, 0);
     expect(await screen.findByText('取り込んだ半荘がありません。検討結果を取り込むと、ここに成績が出ます。')).toBeInTheDocument();
+    // 範囲を選んでも何も変わらないので、切り替えは出さない（空の画面に、働く相手の無い操作を残さない）
+    expect(screen.queryByRole('group', { name: '範囲' })).toBeNull();
   });
 
   it('「半荘ごとに見る（7半荘）」で、範囲の半荘ごとの表（週の集計と同じ列）が開く', async () => {
