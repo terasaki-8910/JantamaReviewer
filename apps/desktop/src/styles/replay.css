@@ -437,15 +437,16 @@
 }
 
 /*
-  位置の帯の地は、細く静かに（UI の一新 5.5。ref-16 の時間軸）: 高さ 26px → 22px、縁を濃い線（--line-strong）から薄い線（--line）に、
+  位置の帯の地は、静かに（UI の一新 5.5。ref-16 の時間軸）: 縁を濃い線（--line-strong）から薄い線（--line）に、
   局の境の濃い線をやめて、帯の面（--surface）の 2px の隙間にする。地は今までの --bg のまま（--hover の地にすると、ダークで、進んだ分の塗りの上のラベル
   --muted が 4.5:1 に届かない。axe）。いまの位置の線（accent）・進んだ分の淡い塗り・印（形と大きさ）・ラベルは、そのまま。
-  高さは、他家の手牌の試験（replay.browser.test.ts:835）が「20px より大きい」と決めているので、22px。
+  高さは今までの 26px のまま。細くすると、卓を置く場所が高くなり、卓が大きくなって、中央の箱の中身が 150px を超える（1280×800 の通して見る画面が、
+  聴牌の確率を卓の上の 1 行に出す大きさから、席の札に替わる。reads.browser.test.ts の U-53）。
 */
 .tl-track {
   position: relative;
   display: flex;
-  height: 22px;
+  height: 26px;
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: var(--r2);
