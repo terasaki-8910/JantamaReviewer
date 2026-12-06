@@ -2208,7 +2208,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s1) var(--s2);
-  font-size: var(--fs-3);
+  font-size: var(--fs-4);
   font-weight: 700;
 }
 
@@ -2275,23 +2275,6 @@ li:has(> .qrow.next) + li > .qrow {
 }
 
 /*
-  一覧の行の札は、共通の .tag（縁なし・角 4px。app.css）に寄せる。TSX は q-tag（試験が見る名前）と tag の両方を付けてあり、
-  古い .q-tag の縁・太さ・色は、この行の中だけ打ち消す（.q-tag は検討ログ・検索・半荘のページも使うので、元の規則は変えない）。
-*/
-.qrow .q-tag.tag {
-  padding: 0 var(--s2);
-  border-color: transparent;
-  font-size: var(--fs-1);
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.qrow .q-tag.tag.doubt {
-  border-color: transparent;
-  color: var(--accent);
-}
-
-/*
   解決した問題（F16）の行: 薄くして、押せばそのまま開ける。文字は透明にせず（薄い文字でも、読める濃さを保つ。axe の色のコントラスト）、
   解答済みの行と同じ静かな色・細い字にして、札は中立の塗り（--hover）に静かな色の文字。「解決」の印（.st-resolved）は、ink の太字のまま。
 */
@@ -2300,9 +2283,8 @@ li:has(> .qrow.next) + li > .qrow {
   color: var(--muted);
 }
 
-.qrow.resolved .q-tag.tag {
+.qrow.resolved .tag {
   background: var(--hover);
-  border-color: transparent;
   color: var(--muted);
 }
 

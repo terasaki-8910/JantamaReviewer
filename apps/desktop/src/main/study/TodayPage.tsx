@@ -57,7 +57,7 @@ export function ProblemRow({ n, problem, answered, resolved, next, onOpen }: Row
             <span className="t">
               {decision.kyokuLabel} {decision.junme}巡目
             </span>
-            {problem.markNumber !== null && <span className="q-tag tag doubt">迷い{problem.markNumber}</span>}
+            {problem.markNumber !== null && <span className="tag doubt">迷い{problem.markNumber}</span>}
           </span>
           <span className="l2">
             {KIND_NAME[decision.kind]} · {shantenTag(decision.shanten)} · <span className="nw">{formatSessionShort(problem.startedMs)} の半荘</span>
