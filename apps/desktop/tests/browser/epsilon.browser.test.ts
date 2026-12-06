@@ -506,16 +506,21 @@ describe('F26 通して見る画面（実ブラウザ。答える場面でない
   it('「AI を隠す」を入れているとき、Epsilon の文字・data-ai は DOM に無い。「出す」で両方が出る', { timeout: 120_000 }, async () => {
     const { page, problems, close } = await openReplayOf({ results: READY }, { hidden: true });
     try {
+      // 打牌でない判断（Mortal の一覧が右の欄にある手番）まで進む。打牌の手番は、9.2 のあと、ここでも 1 行が出るので、別の試験（下）で確かめる
       for (let count = 0; count < 60; count += 1) {
         await page.keyboard.press('ArrowRight');
-        if ((await page.locator('.ai-off-note').count()) > 0) break;
+        const here = await page.evaluate(() => ({
+          note: document.querySelector('.ai-off-note') !== null,
+          discard: (document.querySelector('.now-d')?.textContent ?? '').includes('打牌'),
+        }));
+        if (here.note && !here.discard) break;
       }
       await page.locator('.ai-off-note').waitFor();
+      expect(await page.locator('.now-d').textContent()).not.toContain('打牌');
       const hidden = await page.evaluate(() => ({ text: document.body.textContent ?? '', html: document.body.innerHTML }));
       expect(hidden.text).not.toMatch(/Epsilon|ほぼ同等|やや損/);
       expect(hidden.html).not.toMatch(/data-ai="epsilon|eps-/);
-      // 打牌の手番には、手牌の上の帯の「AI の評価を出す」もあるので、右の欄の 1 行の「出す」は、名前の全体で選ぶ
-      await page.getByRole('button', { name: '出す', exact: true }).click();
+      await page.getByRole('button', { name: '出す' }).click();
       await page.locator('[data-ai="epsilon"]').waitFor();
       expect(problems).toEqual([]);
     } finally {
