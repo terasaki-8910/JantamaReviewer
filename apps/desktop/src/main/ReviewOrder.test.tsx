@@ -122,6 +122,14 @@ describe('「見る順」の行数と「ほか N 件」', () => {
     expect(rowsOf()).toHaveLength(REVIEW_ORDER_LIMIT);
     expect(REVIEW_ORDER_LIMIT).toBe(5);
     const more = screen.getByRole('button', { name: 'ほか 2 件' });
+    // 開けることが見えて、読み上げにも伝わる: 文字のあとに下向きの山形（装飾なので読み上げない）。まだ開いていない
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(more.textContent).toBe('ほか 2 件');
+    const chevron = more.querySelector('svg.ic');
+    expect(chevron).not.toBeNull();
+    expect(chevron).toHaveAttribute('aria-hidden', 'true');
+    expect(more.lastElementChild).toBe(chevron);
+    expect(chevron?.querySelector('path')).toHaveAttribute('d', 'm6 9 6 6 6-6');
     await user.click(more);
     expect(rowsOf()).toHaveLength(7);
     expect(screen.queryByRole('button', { name: /^ほか/ })).toBeNull();
