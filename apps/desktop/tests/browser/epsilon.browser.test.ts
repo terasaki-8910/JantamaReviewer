@@ -29,6 +29,7 @@ import {
   waitForSidebarCounts,
   type PageServer,
   type Scenario,
+  loadBundledFonts,
 } from './harness';
 
 const idleState = {
@@ -100,6 +101,7 @@ async function open(overrides: Partial<Scenario> = {}): Promise<{ page: Page; pr
   });
   await page.addInitScript(tauriMockScript(scenario(overrides)));
   await page.goto(new URL('index.html', server.url).toString());
+  await loadBundledFonts(page);
   await waitForMainReady(page);
   return { page, problems, close: () => context.close() };
 }
@@ -223,6 +225,7 @@ async function openQuiz(
   await page.addInitScript(tauriMockScript(options.scenario ?? quizScenario(epsilon)));
   if (options.reads !== undefined) await page.addInitScript(readsMockScript(options.reads));
   await page.goto(new URL('index.html', server.url).toString());
+  await loadBundledFonts(page);
   await waitForMainReady(page);
   await waitForSidebarCounts(page, 20_000);
   await ensureSidebar(page);
@@ -363,6 +366,7 @@ async function openFx4Page(
   if (options.reads !== undefined) await page.addInitScript(readsMockScript(options.reads));
   if (options.hidden === true) await page.addInitScript(() => window.localStorage.setItem('jantama.aiHidden', '1'));
   await page.goto(new URL('index.html', server.url).toString());
+  await loadBundledFonts(page);
   await waitForMainReady(page);
   await waitForSidebarCounts(page, 20_000);
   await ensureSidebar(page);
@@ -811,6 +815,7 @@ async function openSettings(
   });
   await page.addInitScript(tauriMockScript(quizScenario(epsilon)));
   await page.goto(new URL('index.html', server.url).toString());
+  await loadBundledFonts(page);
   await waitForMainReady(page);
   await ensureSidebar(page);
   await page.getByRole('button', { name: '設定' }).click();

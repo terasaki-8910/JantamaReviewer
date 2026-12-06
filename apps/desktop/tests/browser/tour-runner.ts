@@ -17,6 +17,7 @@ import {
   waitForSidebarCounts,
   type PageServer,
   type Scenario,
+  loadBundledFonts,
 } from './harness';
 import { readsMockScript, type ReadsMockOptions } from './reads-mock';
 import { NOW } from './tour-scenarios';
@@ -186,6 +187,7 @@ async function openPage(env: TourEnv, open: TourOpen, size: Size, scheme: Scheme
     if (open.reads !== undefined) await page.addInitScript(readsMockScript(open.reads));
     const file = open.file ?? 'index.html';
     await page.goto(new URL(file, env.server.url).toString());
+    await loadBundledFonts(page);
     if (file === 'index.html') {
       await waitForMainReady(page);
       // 出題のデータ（半荘の再生・答えの記録・今日の組）を読み終えると、サイドバーに数が出る

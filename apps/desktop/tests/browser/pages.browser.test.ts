@@ -25,6 +25,7 @@ import {
   waitForMainReady,
   type PageServer,
   type Scenario,
+  loadBundledFonts,
 } from './harness';
 
 const SCHEMES = ['light', 'dark'] as const;
@@ -196,6 +197,7 @@ async function open(
   });
   await page.addInitScript(tauriMockScript(scn));
   await page.goto(new URL(file, server.url).toString());
+  await loadBundledFonts(page);
   return { context, page, problems, external };
 }
 
@@ -817,6 +819,22 @@ describe('ウィジェット（迷いだけ。48px 角の「迷い」ボタン 1
               range.selectNodeContents(el);
               return rect({ getBoundingClientRect: () => range.getBoundingClientRect() } as Element);
             };
+            // 字の形（インク）の上と下。基準線は、文字の後ろに置いた高さ 0 の印の下の端で測り、上下の幅は canvas で、同じ書体で測る
+            const ink = (el: HTMLElement) => {
+              const probe = document.createElement('span');
+              probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+              el.appendChild(probe);
+              const baseline = probe.getBoundingClientRect().bottom;
+              probe.remove();
+              const cs = getComputedStyle(el);
+              const ctx = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
+              ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+              const metrics = ctx.measureText(el.textContent ?? '');
+              return {
+                top: baseline - metrics.actualBoundingBoxAscent,
+                bottom: baseline + metrics.actualBoundingBoxDescent,
+              };
+            };
             const button = document.querySelector('button') as HTMLElement;
             const lbl = button.querySelector('.lbl') as HTMLElement;
             const num = button.querySelector('.num') as HTMLElement;
@@ -826,6 +844,8 @@ describe('ウィジェット（迷いだけ。48px 角の「迷い」ボタン 1
               button: rect(button),
               lbl: textRect(lbl),
               num: textRect(num),
+              lblInk: ink(lbl),
+              numInk: ink(num),
               dot: rect(dot),
               lblSize: style(lbl).fontSize,
               numSize: style(num).fontSize,
@@ -855,7 +875,10 @@ describe('ウィジェット（迷いだけ。48px 角の「迷い」ボタン 1
             expect(boxesOverlap(box, m.dot), '点と文字の重なり').toBe(false);
           }
           expect(m.clipped).toBe(0);
-          expect(m.lbl.bottom).toBeLessThanOrEqual(m.num.top + 1);
+          // 「迷い」の字の下と、数の字の上の間が、1px 以上あく（字どうしが触れない）。
+          // 文字の箱（Range の矩形）では比べない。箱の高さは書体の ascent・descent で決まり（Zen Maru Gothic は 1.448em）、
+          // 行の高さ（1.1）から上下にはみ出すので、字が離れていても、上下に並べた 2 つの箱は重なる。
+          expect(m.numInk.top - m.lblInk.bottom, '「迷い」と数の字の間').toBeGreaterThanOrEqual(1);
           expect(m.docScroll).toEqual([48, 48]);
           // 状態の点: 記録中は塗り、待機中は中抜き、エラーは濃い色
           const expected = st.state.status === 'recording' ? 'dot' : `dot ${st.state.status}`;

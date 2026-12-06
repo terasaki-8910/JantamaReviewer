@@ -27,6 +27,7 @@ import {
   type PageServer,
   type Scenario,
   type SyncScenario,
+  loadBundledFonts,
 } from './harness';
 
 const SCHEMES = ['light', 'dark'] as const;
@@ -105,6 +106,7 @@ async function open(
   await page.clock.setFixedTime(NOW);
   await page.addInitScript(tauriMockScript(scenario));
   await page.goto(new URL('index.html', server.url).toString());
+  await loadBundledFonts(page);
   await waitForMainReady(page);
   await ensureSidebar(page);
   await page.getByRole('button', { name: '設定' }).click();

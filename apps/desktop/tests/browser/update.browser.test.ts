@@ -22,6 +22,7 @@ import {
   waitForMainReady,
   type PageServer,
   type Scenario,
+  loadBundledFonts,
 } from './harness';
 
 const SCHEMES = ['light', 'dark'] as const;
@@ -149,6 +150,7 @@ async function open(
   await page.addInitScript(tauriMockScript(scenario(overrides)));
   await page.addInitScript(updateScript(answers));
   await page.goto(new URL('index.html', server.url).toString());
+  await loadBundledFonts(page);
   return { context, page, problems, external };
 }
 

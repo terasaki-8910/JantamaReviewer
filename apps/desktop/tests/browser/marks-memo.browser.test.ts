@@ -28,6 +28,7 @@ import {
   waitForMainReady,
   type PageServer,
   type Scenario,
+  loadBundledFonts,
 } from './harness';
 
 const SCHEMES = ['light', 'dark'] as const;
@@ -129,6 +130,7 @@ async function open(
   await page.clock.setFixedTime(NOW);
   await page.addInitScript(tauriMockScript(options.scenario ?? scenario()));
   await page.goto(new URL('index.html', server.url).toString());
+  await loadBundledFonts(page);
   await waitForMainReady(page);
   // 取り込む前の半荘には、局の評価の表が無い（記録した評価の一覧だけ）。迷いのカードが出るのを待つ
   if (options.table === false) await page.getByRole('article', { name: '迷い1' }).waitFor();

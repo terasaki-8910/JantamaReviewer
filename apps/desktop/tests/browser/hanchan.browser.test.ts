@@ -32,6 +32,7 @@ import {
   type BoxRect,
   type PageServer,
   type Scenario,
+  loadBundledFonts,
 } from './harness';
 
 const SCHEMES = ['light', 'dark'] as const;
@@ -175,6 +176,7 @@ async function open(options: OpenOptions = {}): Promise<Opened> {
   await page.clock.setFixedTime(NOW);
   await page.addInitScript(tauriMockScript(options.scenario ?? scenario()));
   await page.goto(new URL('index.html', server.url).toString());
+  await loadBundledFonts(page);
   await waitForMainReady(page);
   if (options.session === 'older') {
     await ensureSidebar(page);
@@ -1024,7 +1026,18 @@ describe('F9・F10・U-11 編集（実ブラウザ。実際のキーとマウス
       const decision = page.getByRole('menu', { name: '迷い6の判断' });
       await decision.waitFor();
       expect(await decision.getByRole('menuitemradio').count()).toBe(17);
+      // キーボードの位置が、メニューのどの項目にあるか。メニューが閉じた・位置が外にあるときは、そう返す
+      // （Mac の CI で 1 回、Enter のあと何も選ばれずに落ちた。2026-12-07。原因は再現できていないので、落ちたときに、どこで崩れたかが分かるようにする）
+      const focusInMenu = () =>
+        page.evaluate(() => {
+          const menu = document.querySelector('[role="menu"]');
+          if (menu === null) return 'メニューが閉じている';
+          const at = Array.from(menu.querySelectorAll('[role="menuitemradio"]')).indexOf(document.activeElement as Element);
+          return at < 0 ? `メニューの外（${document.activeElement?.tagName ?? 'なし'}）` : `項目 ${at}`;
+        });
+      await poll(focusInMenu).toBe('項目 0');
       for (let i = 0; i < 9; i += 1) await page.keyboard.press('ArrowDown');
+      expect(await focusInMenu()).toBe('項目 9');
       expect(await calls(page, 'set_mark_link')).toEqual([]);
       await page.keyboard.press('Enter');
       await poll(async () => (await calls(page, 'set_mark_link')).length).toBe(1);

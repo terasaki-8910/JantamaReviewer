@@ -38,6 +38,7 @@ import {
   type BoxRect,
   type PageServer,
   type Scenario,
+  loadBundledFonts,
 } from './harness';
 import { readsMockScript, type ReadsMockOptions } from './reads-mock';
 
@@ -159,6 +160,7 @@ async function open(options: OpenOptions = {}): Promise<Opened> {
   await page.addInitScript(tauriMockScript(scenario()));
   await page.addInitScript(readsMockScript({ visible: true, reads: REAL_READS, ...options.reads }));
   await page.goto(new URL('index.html', server.url).toString());
+  await loadBundledFonts(page);
   await waitForMainReady(page);
   await waitForSidebarCounts(page, 20_000);
   return { context, page, problems, external };

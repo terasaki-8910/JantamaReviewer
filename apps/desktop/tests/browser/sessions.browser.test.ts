@@ -26,6 +26,7 @@ import {
   waitForMainReady,
   type PageServer,
   type Scenario,
+  loadBundledFonts,
 } from './harness';
 
 const SCHEMES = ['light', 'dark'] as const;
@@ -142,6 +143,7 @@ async function open(options: OpenOptions = {}): Promise<Opened> {
   else await page.clock.setFixedTime(NOW);
   await page.addInitScript(tauriMockScript(options.scenario ?? scenario()));
   await page.goto(new URL('index.html', server.url).toString());
+  await loadBundledFonts(page);
   await waitForMainReady(page);
   // 結果を取り込んだ半荘の段階の印が出そろうまで待つ。
   const imported = SEEDS.filter((s) => s.report).length;
