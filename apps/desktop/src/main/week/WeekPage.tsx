@@ -23,7 +23,7 @@ import { ChartTipProvider } from './ChartTip';
 import { ImportedStatsSection } from './ImportedStatsSection';
 import { CausesSection, EvaluationSection, FocusSection, PhaseSection, TilesSection } from './WeekSections';
 import { buildImportedStats } from './importedStats';
-import { summarizeWeeks, weekBounds, weekRangeText, weeksEndingAt } from './weekModel';
+import { summarizeWeeks, weekBounds, weekLedeSentences, weekRangeText, weeksEndingAt } from './weekModel';
 import { buildWeekSource, earliestWeek } from './weekSource';
 import { useWeekRecords } from './useWeekRecords';
 
@@ -99,9 +99,8 @@ export function WeekPage({ sessions, summaries }: WeekPageProps) {
         <div className="page-lead">
           <h1 className="page-title">週の集計</h1>
         </div>
-      </header>
-      <div className="page">
-        <div className="wk-head">
+        {/* 週の切り替えは、見出しの右（.page-actions）。「今週」の札は、切り替えのとなり */}
+        <div className="page-actions wk-actions">
           <div className="wk-switch" role="group" aria-label="週を選ぶ">
             <button
               type="button"
@@ -138,6 +137,16 @@ export function WeekPage({ sessions, summaries }: WeekPageProps) {
           </div>
           {isCurrent && <span className="tag">今週</span>}
         </div>
+      </header>
+      <div className="page">
+        {/* ひとこと: その週を言う決まった文（数だけから作る。判断ごとの AI の答えは入れない） */}
+        <p className="lede wk-lede">
+          {weekLedeSentences(summary).map((sentence) => (
+            <span className="wk-lede-s" key={sentence}>
+              {sentence}
+            </span>
+          ))}
+        </p>
         <TilesSection summary={summary} isCurrent={isCurrent} />
         <CausesSection {...windowProps} week={week} />
         <PhaseSection summary={summary} />

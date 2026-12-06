@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { LogPhase } from '../log/logModel';
 import {
   CAUSES,
+  EMPTY_WEEK_LEDE,
   RESULTS,
   WEEK_COUNT,
   loseMean,
@@ -18,6 +19,7 @@ import {
   slashText,
   summarizeWeeks,
   weekBounds,
+  weekLede,
   weekNameText,
   weekOfInstant,
   weekRangeText,
@@ -26,6 +28,7 @@ import {
   type WeekAnswer,
   type WeekEvaluation,
   type WeekSource,
+  type WeekSummary,
 } from './weekModel';
 
 const local = (y: number, mo: number, d: number, h = 0, mi = 0) => new Date(y, mo - 1, d, h, mi, 0).getTime();
@@ -341,4 +344,45 @@ describe('U-30 小さな図の縦の範囲', () => {
     expect(percentSparkRange([null, null])).toEqual({ min: 0, max: 100 });
   });
 
+});
+
+describe('UI の一新 5.7 週の頭の「ひとこと」（数から作る決まった文。判断ごとの AI の答えは入れない）', () => {
+  const lede = (answers: WeekAnswer[]) => weekLede(summarizeWeeks([W], source({ answers })).get(W) as WeekSummary);
+
+  it('答えの無い週は、決まった 1 文', () => {
+    expect(lede([])).toBe('この週はまだ問題を解いていません。');
+    expect(EMPTY_WEEK_LEDE).toBe('この週はまだ問題を解いていません。');
+  });
+
+  it('解いた問題の数と正解の数。原因がどの局面にも付いていなければ、原因の文は付けない', () => {
+    expect(lede([answer(W, { correct: true }), answer(W, { correct: false }), answer(W, { correct: false })])).toBe('この週は3問を解き、正解は1問でした。');
+  });
+
+  it('いちばん多くの局面に付いた原因を 1 つ挙げる。出題と解き直しは、どちらも数える', () => {
+    expect(
+      lede([
+        answer(W, { mode: 'quiz', correct: false, causes: ['shape', 'ukeire'] }),
+        answer(W, { mode: 'review', correct: false, causes: ['ukeire'] }),
+        answer(W, { mode: 'review', correct: true, causes: ['defense'] }),
+      ]),
+    ).toBe('この週は3問を解き、正解は1問でした。差の原因は「受け入れ枚数」が多めです。');
+  });
+
+  it('同じ数で並ぶときは、答え合わせの画面の並びで、全部挙げる（3 つまで）', () => {
+    const two = lede([answer(W, { causes: ['value'] }), answer(W, { causes: ['ukeire'] })]);
+    expect(two).toBe('この週は2問を解き、正解は2問でした。差の原因は「受け入れ枚数」と「打点」が多めです。');
+    const three = lede([answer(W, { causes: ['defense', 'shape', 'ukeire'] })]);
+    expect(three).toBe('この週は1問を解き、正解は1問でした。差の原因は「受け入れ枚数」と「形の質」と「守備」が多めです。');
+  });
+
+  it('4 つ以上が同じ数で並ぶときは、目立つ原因が無いので、原因の文は付けない', () => {
+    expect(lede([answer(W, { causes: ['ukeire', 'shape', 'value', 'defense'] })])).toBe('この週は1問を解き、正解は1問でした。');
+    expect(lede([answer(W, { causes: ['ukeire', 'shape', 'value', 'defense', 'other'] })])).toBe('この週は1問を解き、正解は1問でした。');
+  });
+
+  it('別の週の答えは入らない。AI の確率・順位・割合の文字は文に出ない', () => {
+    const text = lede([answer(W, { causes: ['other'] }), answer(PREV, { causes: ['shape'] })]);
+    expect(text).toBe('この週は1問を解き、正解は1問でした。差の原因は「その他」が多めです。');
+    expect(text).not.toMatch(/[%％]|確率|順位|AI/);
+  });
 });

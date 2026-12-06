@@ -9,12 +9,20 @@
 
 /* stylelint-disable no-descending-specificity -- 局面の種類の表（.wk-tbl）と「表で見る」の表（.wk-table）は、同じ th・td に別々の見た目を付ける 2 つの表。承認済みの見本の並びのまま使う */
 
-.wk-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+/* 見出しの右（.page-actions）: 週の切り替え（← 範囲 →）と、今週の札 */
+.wk-actions {
   gap: var(--s2) var(--s4);
+}
+
+/* ひとこと（.lede。明朝 20px）: 折り返すときは文の切れ目で（文ごとの .wk-lede-s は、1 つの塊）。すぐ下の数の帯とは --s5 あける */
+.wk-lede {
+  max-width: 44em;
   margin: 0 0 var(--s5);
+  word-break: auto-phrase;
+}
+
+.wk-lede-s {
+  display: inline-block;
 }
 
 .wk-switch {
@@ -38,7 +46,7 @@
 .wk-range {
   min-width: 14.5em;
   text-align: center;
-  font-size: 15px;
+  font-size: var(--fs-3);
   font-weight: 700;
 }
 
@@ -93,49 +101,47 @@
   flex: none;
 }
 
-/* 数の札 */
-.wk-tiles {
+/*
+  指標の帯（.metric-strip。週の集計の今週の数と、成績の数の段の 3 本）の並べ方。app.css の帯は、欄が折り返すと、行ごとに欄の幅が変わって、
+  縦の罫が行ごとにずれる。ここでは、欄を列にそろえる: 欄の数ぶんの列（--cols。週の集計は 5）。本文の幅が 700px 未満なら --cols-mid 列（3）、
+  420px 未満なら 2 列。最後の行が余るときは、右が空く（帯の面のまま）。罫は、app.css のとおり、欄の左と上に描く。
+  空いた所の上にある欄（5 欄の 3 列なら 3 つ目、2 列なら、欄が奇数のとき、最後の 1 つ前）は、下の罫を、自分のいちばん下の 1px（内側）に足す。
+  下の欄の上の罫（欄の外の 1px）と同じ高さに、空いた所の上にも罫が通る。
+*/
+.metric-strip.wk-tiles {
+  --cols: 5;
+  --cols-mid: 3;
+
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9.5em, 1fr));
-  gap: var(--s3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
 }
 
-.wk-tile {
-  display: grid;
-  gap: 2px;
-  align-content: start;
-  min-width: 0;
-  padding: 12px 14px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r3);
+@container main (width < 700px) {
+  .metric-strip.wk-tiles {
+    grid-template-columns: repeat(var(--cols-mid), minmax(0, 1fr));
+  }
+
+  .metric-strip.wk-tiles > .ms-cell:nth-child(3):nth-last-child(3) {
+    box-shadow:
+      -1px -1px 0 0 var(--line),
+      inset 0 -1px 0 0 var(--line);
+  }
 }
 
-.wk-tile .k {
-  font-size: 12.5px;
-  color: var(--muted);
-}
+@container main (width < 420px) {
+  .metric-strip.wk-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 
-.wk-tile .v {
-  font-size: 34px;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: 0;
-  font-variant-numeric: proportional-nums;
-}
+  .metric-strip.wk-tiles > .ms-cell:nth-child(3):nth-last-child(3) {
+    box-shadow: -1px -1px 0 0 var(--line);
+  }
 
-.wk-tile .v small {
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--muted);
-}
-
-.wk-tile .s {
-  font-size: 12.5px;
-  color: var(--muted);
+  .metric-strip.wk-tiles > .ms-cell:nth-child(even):nth-last-child(2) {
+    box-shadow:
+      -1px -1px 0 0 var(--line),
+      inset 0 -1px 0 0 var(--line);
+  }
 }
 
 /* 差の原因: 横棒（原因の名前・棒・割合と局面の数）。棒は 1 色。0〜100% の細い溝つき */
@@ -835,7 +841,11 @@
 
   .wk-range {
     min-width: 0;
-    font-size: 14px;
+  }
+
+  /* 見出しの下の行に折り返したとき、切り替えは左に寄せる（右に寄せると、題との間が離れすぎる） */
+  .wk-actions {
+    margin-left: 0;
   }
 
   .dp {

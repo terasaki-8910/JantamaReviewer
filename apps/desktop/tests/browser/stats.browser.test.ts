@@ -219,6 +219,66 @@ describe('U-59: Tab と本物のキー', () => {
   }
 });
 
+describe('UI の一新 5.7: 数の段は、ラベルつきの帯 3 本（順位 3 欄・局 5 欄・AI との比較 3 欄）', () => {
+  /** 帯ごとの、1 行目の欄の数と、欄の幅（px）。 */
+  const readStrips = (page: Page) =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('.metric-strip')].map((strip) => {
+        const cells = [...strip.querySelectorAll<HTMLElement>('.ms-cell')].map((cell) => cell.getBoundingClientRect());
+        const first = cells[0] as DOMRect;
+        const box = strip.getBoundingClientRect();
+        return {
+          label: document.getElementById(strip.getAttribute('aria-labelledby') ?? '')?.textContent ?? '',
+          cells: cells.length,
+          perRow: cells.filter((rect) => Math.abs(rect.top - first.top) < 2).length,
+          width: Math.round(cells[0]?.width ?? 0),
+          // 欄の中身（数・もとの数）が欄からはみ出さない
+          overflow: [...strip.querySelectorAll<HTMLElement>('.ms-cell')].filter((cell) => cell.scrollWidth > cell.clientWidth + 1).length,
+          inside: box.left >= 0 && box.right <= window.innerWidth,
+        };
+      }),
+    );
+
+  it('幅 1280px: 帯は 3 本（順位・局・AI との比較）。どの帯も 1 行で、欄の幅が同じ（縦の罫が帯をまたいでそろう）', { timeout: 60_000 }, async () => {
+    const { context, page } = await open({ width: 1280 });
+    try {
+      await openStats(page);
+      const strips = await readStrips(page);
+      expect(strips.map((s) => [s.label, s.cells, s.perRow])).toEqual([
+        ['順位', 3, 3],
+        ['局', 5, 5],
+        ['AI との比較', 3, 3],
+      ]);
+      expect(Math.abs((strips[0] as { width: number }).width - (strips[1] as { width: number }).width)).toBeLessThanOrEqual(2);
+      expect(Math.abs((strips[2] as { width: number }).width - (strips[1] as { width: number }).width)).toBeLessThanOrEqual(2);
+      expect(strips.every((s) => s.overflow === 0 && s.inside)).toBe(true);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('幅 768px 以下: 帯の欄は 2〜3 列に折り返す（768px は、どの帯も 3 列。390px は 2 列）。欄の中身は欄からはみ出さない', { timeout: 90_000 }, async () => {
+    for (const [width, columns] of [
+      [768, [3, 3, 3]],
+      [390, [2, 2, 2]],
+    ] as const) {
+      const { context, page } = await open({ width });
+      try {
+        await openStats(page);
+        const strips = await readStrips(page);
+        expect(strips.map((s) => s.perRow), `@${width}`).toEqual(columns);
+        expect(
+          strips.every((s) => s.perRow >= 2 && s.perRow <= 3),
+          `@${width} 2〜3 列`,
+        ).toBe(true);
+        expect(strips.every((s) => s.overflow === 0 && s.inside), `@${width} はみ出し`).toBe(true);
+      } finally {
+        await context.close();
+      }
+    }
+  });
+});
+
 describe('U-59: 図の約束（dataviz。ライト・ダーク）', () => {
   for (const scheme of SCHEMES) {
     it(`${scheme}: 順位の点は 8px 以上で面の色の輪つき。平均の線は 2px で丸い。横棒は 24px 以下で、色は 1 色`, { timeout: 60_000 }, async () => {

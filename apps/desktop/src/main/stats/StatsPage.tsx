@@ -1,7 +1,8 @@
 /**
  * 成績（F8、U-59。2026-11-03 の依頼と答え「サイドバーに「成績」」）。取り込んだ半荘の記録だけから数えた成績を、範囲を押して切り替えて見る。
  * - 範囲: 直近50半荘・直近100半荘・すべて・1か月・6か月（既定は直近100半荘。選んだ範囲はこの端末で覚える。`useStatsRange`）
- * - 数の段: 平均順位・1位率・4位率・和了率・放銃率・立直率・副露率・平均和了点・AI 一致率・類似度・悪手率（下の小さな文字は、もとの数）
+ * - 数の段: 3 本の帯。順位（平均順位・1位率・4位率）・局（和了率・放銃率・立直率・副露率・平均和了点）・AI との比較（AI 一致率・類似度・悪手率）。
+ *   各欄の下の小さな文字は、もとの数（UI の一新 3.3・5.7。数・もとの数・並びは U-59 のまま）
  * - 順位の割合（横棒）と、順位の推移（点は半荘、線は直近10半荘の平均）。どちらも、吹き出しと「表で見る」がある
  * - 「半荘ごとに見る」: 範囲の半荘ごとの表（週の集計の表と同じ）
  * 数え方は statsModel.ts（週の集計の表と同じ `collectImportedRows`）。雀魂の成績の画面は読まない（R14-4）。消した半荘は数えない（D-3）。
@@ -39,56 +40,83 @@ interface StatsPageProps {
   summaries: SummaryMap;
 }
 
-/** 数の札 1 つ。値が無いときは「—」。 */
-function Tile({ k, value, unit, sub }: { k: string; value: string | null; unit?: string; sub: string }) {
+/** 指標の帯の 1 欄: ラベル・大きな数（単位つき）・もとの数。値が無いときは「—」。 */
+function Cell({ k, value, unit, sub }: { k: string; value: string | null; unit?: string; sub: ReactNode }) {
   return (
-    <li className="wk-tile">
-      <span className="k">{k}</span>
-      <span className="v">
+    <li className="ms-cell wk-tile">
+      <span className="ms-label">{k}</span>
+      <span className="ms-value">
         {value === null ? (
           NONE
         ) : (
           <>
             {value}
-            {unit !== undefined && <small>{unit}</small>}
+            {unit !== undefined && <span className="ms-unit">{unit}</span>}
           </>
         )}
       </span>
-      <span className="s">{sub}</span>
+      <span className="ms-sub">{sub}</span>
     </li>
   );
 }
 
-function Tiles({ model }: { model: StatsModel }) {
+/** ラベルつきの帯 1 本（`cells` は欄の数。帯の幅と、折り返しの列の数を決める）。 */
+function Strip({ label, cells, children }: { label: string; cells: 3 | 5; children: ReactNode }) {
+  const id = useId();
+  return (
+    <div className="st-strip-set">
+      <h3 className="sec-title compact" id={id}>
+        {label}
+      </h3>
+      <ul className={`metric-strip wk-tiles st-strip st-strip-${cells}`} aria-labelledby={id}>
+        {children}
+      </ul>
+    </div>
+  );
+}
+
+/** 数の段: 帯 3 本。順位（平均順位・1位率・4位率）・局（和了率・放銃率・立直率・副露率・平均和了点）・AI との比較（AI 一致率・類似度・悪手率）。 */
+function Strips({ model }: { model: StatsModel }) {
   const t = model.totals;
   const ai = model.ai;
   const games = `${t.hanchanCount}半荘`;
   const kyokus = `${t.kyokuCount}局`;
   const rate = (value: number | null) => (value === null ? null : fixed1(value));
   return (
-    <ul className="wk-tiles st-tiles" aria-label="成績の数">
-      <Tile k="平均順位" value={t.averageRank === null ? null : t.averageRank.toFixed(2)} unit="位" sub={`順位の合計 ${t.rankSum} / ${games}`} />
-      <Tile k="1位率" value={rate(t.rankRates[0])} unit="%" sub={`${t.rankCounts[0]} / ${games}`} />
-      <Tile k="4位率" value={rate(t.fourthRate)} unit="%" sub={`${t.fourthCount} / ${games}`} />
-      <Tile k="和了率" value={rate(t.winRate)} unit="%" sub={`${t.winCount} / ${kyokus}`} />
-      <Tile k="放銃率" value={rate(t.dealInRate)} unit="%" sub={`${t.dealInCount} / ${kyokus}`} />
-      <Tile k="立直率" value={rate(t.riichiRate)} unit="%" sub={`${t.riichiCount} / ${kyokus}`} />
-      <Tile k="副露率" value={rate(t.fulouRate)} unit="%" sub={`${t.fulouCount} / ${kyokus}`} />
-      <Tile
-        k="平均和了点"
-        value={t.averageWinPoints === null ? null : groupedNumber(Math.round(t.averageWinPoints))}
-        unit="点"
-        sub={`和了 ${t.winCount}回`}
-      />
-      <Tile k="AI 一致率" value={ai.matchRate === null ? null : formatRatePercent(ai.matchRate).replace('%', '')} unit="%" sub={`${ai.matches} / ${ai.decisions}判断`} />
-      <Tile k="類似度" value={ai.similarity === null ? null : formatSimilarity(ai.similarity)} sub={`${ai.decisions}判断`} />
-      <Tile
-        k="悪手率"
-        value={ai.badMoveRate === null ? null : formatRatePercent(ai.badMoveRate).replace('%', '')}
-        unit="%"
-        sub={`${ai.badMoves} / ${ai.decisions}判断（確率 5% 未満）`}
-      />
-    </ul>
+    <div className="st-strips">
+      <Strip label="順位" cells={3}>
+        <Cell k="平均順位" value={t.averageRank === null ? null : t.averageRank.toFixed(2)} unit="位" sub={`順位の合計 ${t.rankSum} / ${games}`} />
+        <Cell k="1位率" value={rate(t.rankRates[0])} unit="%" sub={`${t.rankCounts[0]} / ${games}`} />
+        <Cell k="4位率" value={rate(t.fourthRate)} unit="%" sub={`${t.fourthCount} / ${games}`} />
+      </Strip>
+      <Strip label="局" cells={5}>
+        <Cell k="和了率" value={rate(t.winRate)} unit="%" sub={`${t.winCount} / ${kyokus}`} />
+        <Cell k="放銃率" value={rate(t.dealInRate)} unit="%" sub={`${t.dealInCount} / ${kyokus}`} />
+        <Cell k="立直率" value={rate(t.riichiRate)} unit="%" sub={`${t.riichiCount} / ${kyokus}`} />
+        <Cell k="副露率" value={rate(t.fulouRate)} unit="%" sub={`${t.fulouCount} / ${kyokus}`} />
+        <Cell
+          k="平均和了点"
+          value={t.averageWinPoints === null ? null : groupedNumber(Math.round(t.averageWinPoints))}
+          unit="点"
+          sub={`和了 ${t.winCount}回`}
+        />
+      </Strip>
+      <Strip label="AI との比較" cells={3}>
+        <Cell k="AI 一致率" value={ai.matchRate === null ? null : formatRatePercent(ai.matchRate).replace('%', '')} unit="%" sub={`${ai.matches} / ${ai.decisions}判断`} />
+        <Cell k="類似度" value={ai.similarity === null ? null : formatSimilarity(ai.similarity)} sub={`${ai.decisions}判断`} />
+        <Cell
+          k="悪手率"
+          value={ai.badMoveRate === null ? null : formatRatePercent(ai.badMoveRate).replace('%', '')}
+          unit="%"
+          sub={
+          <>
+            {`${ai.badMoves} / ${ai.decisions}判断`}
+            <span className="st-keep">（確率 5% 未満）</span>
+          </>
+        }
+        />
+      </Strip>
+    </div>
   );
 }
 
@@ -192,7 +220,7 @@ function Body({ model }: { model: StatsModel }) {
   return (
     <>
       <Section title="主な数">
-        <Tiles model={model} />
+        <Strips model={model} />
       </Section>
       <Section title="順位">
         <Fig
@@ -267,14 +295,17 @@ export function StatsPage({ sessions, summaries }: StatsPageProps) {
         </div>
       </header>
       <div className="page">
-        <div className="st-head">
-          <RangePicker range={range} onChange={setRange} />
-          {span !== null && (
-            <p className="st-span" aria-live="polite">
-              {span}
-            </p>
-          )}
-        </div>
+        {/* 取り込んだ半荘がまったく無いときは、範囲を選んでも何も変わらないので、切り替えを出さない（空の画面に、働く相手の無い操作を残さない） */}
+        {anyImported && (
+          <div className="st-head">
+            <RangePicker range={range} onChange={setRange} />
+            {span !== null && (
+              <p className="st-span" aria-live="polite">
+                {span}
+              </p>
+            )}
+          </div>
+        )}
         {!anyImported ? (
           <p className="wk-empty">取り込んだ半荘がありません。検討結果を取り込むと、ここに成績が出ます。</p>
         ) : model.rows.length === 0 ? (

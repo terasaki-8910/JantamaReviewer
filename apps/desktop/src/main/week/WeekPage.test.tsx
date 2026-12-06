@@ -211,6 +211,38 @@ describe('U-30 今週の数・差の原因の割合（局面に対する割合�
     expect(games).toBe('半荘1取り込んだ半荘');
   });
 
+  it('ページの頭のひとこと: その週を言う決まった文。週を替えると、その週の数から作り直す。週の切り替えは、見出しの右', async () => {
+    const { user } = setup();
+    await openWeek(user);
+    const lede = () => textOf(document.querySelector('.page > .lede'));
+    expect(lede()).toBe('この週は4問を解き、正解は2問でした。差の原因は「受け入れ枚数」が多めです。');
+    const head = screen.getByRole('heading', { level: 1, name: '週の集計' }).closest('header') as HTMLElement;
+    expect(within(head).getByRole('group', { name: '週を選ぶ' })).toBeInTheDocument();
+    // 判断ごとの AI の答え・確率・順位の文字は、ひとことに出ない
+    expect(lede()).not.toMatch(/[%％]|確率|順位|AI/);
+    await user.click(prevButton());
+    expect(lede()).toBe('この週は3問を解き、正解は2問でした。差の原因は「打点」が多めです。');
+  });
+
+  it('今週の数は、カードを並べず、1 枚の面を縦の罫で区切る指標の帯（.metric-strip）。5 欄とも、ラベル・数（単位つき）・補足の行。見出しは見た目では隠す', async () => {
+    const { user } = setup();
+    await openWeek(user);
+    const strip = screen.getByRole('list', { name: '今週の数' });
+    expect(strip).toHaveClass('metric-strip');
+    expect(document.querySelectorAll('.metric-strip')).toHaveLength(1);
+    const cells = [...strip.querySelectorAll('li')];
+    expect(cells).toHaveLength(5);
+    for (const cell of cells) {
+      expect(cell).toHaveClass('ms-cell');
+      expect([...cell.children].map((child) => child.className)).toEqual(['ms-label', 'ms-value', 'ms-sub']);
+    }
+    // 数の単位は、数の中の .ms-unit
+    expect(cells.map((cell) => textOf(cell.querySelector('.ms-value')))).toEqual(['4問', '50%', '100%', '6', '1']);
+    expect(cells.map((cell) => textOf(cell.querySelector('.ms-unit')))).toEqual(['問', '%', '%', '', '']);
+    // 見出し（読み上げ・区画の目印）は残るが、見た目では隠す
+    expect(screen.getByRole('heading', { level: 2, name: '今週の数' })).toHaveClass('sr-only');
+  });
+
   it('差の原因は、答えた局面に対する割合（受け入れ 50%・形 25%・守備 25%）と、局面の数。合計が 100% を超えるので、そのことは説明のアイコンにある', async () => {
     const { user } = setup();
     await openWeek(user);
@@ -566,6 +598,13 @@ describe('U-30 答えの無い週', () => {
     // 説明のアイコン（差の原因・局面の種類）は、空の週には出さない
     expect(screen.queryByRole('button', { name: '差の原因の割合の説明' })).toBeNull();
     expect(screen.queryByRole('button', { name: '局面の種類の説明' })).toBeNull();
+  });
+
+  it('ひとことは、決まった 1 文「この週はまだ問題を解いていません。」', async () => {
+    const { user } = setup(onlyThisWeek());
+    await openWeek(user);
+    await user.click(prevButton());
+    expect(textOf(document.querySelector('.page > .lede'))).toBe('この週はまだ問題を解いていません。');
   });
 
   it('答えが 1 つも無く、半荘も無くても、今週の空の形で開ける（0 と —）', async () => {
