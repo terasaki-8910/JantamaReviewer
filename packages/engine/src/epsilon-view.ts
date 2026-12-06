@@ -60,11 +60,16 @@ export function isEpsilonGradeCorrect(grade: EpsilonGrade): boolean {
   return grade === 'best' || grade === 'near';
 }
 
-/** 損失の書き方: 小数第 3 位まで（例 0.004）。最善は「0」、0 でないのに 0.0005 未満のものは「<0.001」。 */
+/**
+ * 損失の書き方: 小数第 3 位で切り捨てる（例 0.0049 → 0.004）。等級の区切り（0.002・0.005）は 0.001 の倍数なので、
+ * 切り捨てると、出る数と等級がそろう（やや損は 0.002〜0.004、悪手は 0.005 以上）。四捨五入だと、0.005 に届かない
+ * やや損が「0.005」と出て、悪手の「0.005」と並んでしまう。最善は「0」、0 でないのに 0.001 未満のものは「<0.001」。
+ */
 export function formatEpsilonLoss(loss: number): string {
   if (loss <= 0) return '0';
-  const text = loss.toFixed(3);
-  return text === '0.000' ? '<0.001' : text;
+  // 浮動小数の誤差（0.005 * 1000 が 4.999… になる）を吸ってから切り捨てる
+  const thousandths = Math.floor(loss * 1000 + 1e-9);
+  return thousandths === 0 ? '<0.001' : (thousandths / 1000).toFixed(3);
 }
 
 // ---- 2 つの AI の判定 ----

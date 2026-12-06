@@ -86,13 +86,30 @@ describe('F26 画面: 等級（設計 2 章。作者の区切り）', () => {
     expect(isEpsilonGradeCorrect('bad')).toBe(false);
   });
 
-  it('損失の書き方: 小数第 3 位まで。最善は「0」。0 でないのに 0.0005 未満は「<0.001」', () => {
+  it('損失の書き方: 小数第 3 位で切り捨て。最善は「0」。0 でないのに 0.001 未満は「<0.001」', () => {
     expect(formatEpsilonLoss(0)).toBe('0');
     expect(formatEpsilonLoss(0.004)).toBe('0.004');
     expect(formatEpsilonLoss(0.0123)).toBe('0.012');
-    expect(formatEpsilonLoss(0.0006)).toBe('0.001');
+    expect(formatEpsilonLoss(0.0049)).toBe('0.004');
+    expect(formatEpsilonLoss(0.005)).toBe('0.005');
+    expect(formatEpsilonLoss(0.0051)).toBe('0.005');
+    expect(formatEpsilonLoss(0.002)).toBe('0.002');
+    expect(formatEpsilonLoss(0.0019)).toBe('0.001');
+    expect(formatEpsilonLoss(0.0006)).toBe('<0.001');
     expect(formatEpsilonLoss(0.0004)).toBe('<0.001');
     expect(formatEpsilonLoss(1.5)).toBe('1.500');
+  });
+
+  it('出る損失の数と等級がそろう（やや損は 0.002〜0.004、悪手は 0.005 以上、ほぼ同等は 0.002 未満）', () => {
+    for (let i = 1; i <= 20000; i++) {
+      const loss = i / 1_000_000; // 0.000001 〜 0.02
+      const grade = epsilonGradeOf(loss);
+      const text = formatEpsilonLoss(loss);
+      const shown = text === '<0.001' ? 0 : Number(text);
+      if (grade === 'bad') expect(shown, `${loss}`).toBeGreaterThanOrEqual(0.005);
+      if (grade === 'minor') expect([0.002, 0.003, 0.004], `${loss}`).toContain(shown);
+      if (grade === 'near') expect(shown, `${loss}`).toBeLessThan(0.002);
+    }
   });
 
   it('悪手の基準の値は { kind: loss, atLeast: 0.005 }。仮の既定（確率 5% 未満）は、そのまま残る', () => {
