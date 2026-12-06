@@ -739,6 +739,8 @@ describe('U-53: 中央の箱の大きさで、聴牌の確率の置き場所が�
     const cases: Array<{ where: string; width: number; height: number; reveal: boolean }> = [
       { where: '通して見る 390', width: 390, height: 844, reveal: false },
       { where: '通して見る 1280', width: 1280, height: 800, reveal: false },
+      // 1280×800 は、手牌の下の空きを詰めた（R18-9）あと、箱の中身が 159px で席の札になった。卓の上の 1 行は、この窓（126px）が受け持つ
+      { where: '通して見る 1280×720', width: 1280, height: 720, reveal: false },
       { where: '通して見る 1920', width: 1920, height: 1080, reveal: false },
       { where: '解き直し 1280', width: 1280, height: 800, reveal: true },
       { where: '解き直し 1920', width: 1920, height: 1080, reveal: true },
@@ -767,9 +769,13 @@ describe('U-53: 中央の箱の大きさで、聴牌の確率の置き場所が�
     try {
       await openReplayAtRiichi(page);
       await page.locator('.rd-tp').first().waitFor();
-      await page.setViewportSize({ width: 1280, height: 800 });
+      // 境（150px）から 10px 以上離れた窓を使う（近いと、数 px の揺れで、置き場所が逆になる）
+      expect((await measureReads(page)).centerInner, '1920×1080 の箱の中身').toBeGreaterThanOrEqual(160);
+      // 箱の中身が 150px 未満になる窓（1280×720 は 126px。1280×800 は、手牌の下の空きを詰めた R18-9 のあと 159px で、席の札のまま）
+      await page.setViewportSize({ width: 1280, height: 720 });
       await page.locator('.board-tools .rd-line').waitFor();
       expect(await page.locator('.rd-tp').count()).toBe(0);
+      expect((await measureReads(page)).centerInner, '1280×720 の箱の中身').toBeLessThanOrEqual(140);
       await page.setViewportSize({ width: 1920, height: 1080 });
       await page.locator('.rd-tp').first().waitFor();
       expect(await page.locator('.rd-line').count()).toBe(0);

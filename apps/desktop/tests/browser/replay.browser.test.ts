@@ -2574,6 +2574,41 @@ describe('U-65: 卓の大きさ（通して見る画面。実ブラウザ。出�
       await context.close();
     }
   });
+
+  it('1440×900: 半荘の中では、局をまたいでも、卓の列の配置（狭くした配置か）も卓の高さも変わらない（局ごとに河の段の数が違っても。行って戻っても）', { timeout: 120_000 }, async () => {
+    const { context, page } = await open({ width: 1440, height: 900 });
+    try {
+      await ensureSidebar(page);
+      await openReplay(page);
+      const settle = async () => {
+        for (let attempt = 0; attempt < 30; attempt += 1) {
+          const a = JSON.stringify(await measureFit(page));
+          await page.waitForTimeout(80);
+          if (JSON.stringify(await measureFit(page)) === a) return;
+        }
+      };
+      const first = await measureFit(page);
+      expectFits(first, '通して見る 1440×900 局 0');
+      // 河の段の数は、局ごとに違う（FX-4 は 3 段の局と 2 段の局がある）。配置は半荘全体の最大の段の数で決めるので、どの局も同じ配置・同じ卓の高さ
+      const last = FX4_TIMELINE.kyokus.length - 1;
+      for (let kyoku = 1; kyoku <= last; kyoku += 1) {
+        await page.getByRole('button', { name: '次の局' }).click();
+        await settle();
+        const m = await measureFit(page);
+        expect(m.compact, `局 ${kyoku}: 配置は局 0 と同じ`).toBe(first.compact);
+        expect(Math.abs(m.table.height - first.table.height), `局 ${kyoku}: 卓の高さは局 0 と同じ`).toBeLessThanOrEqual(0.5);
+      }
+      for (let kyoku = last - 1; kyoku >= 0; kyoku -= 1) {
+        await page.getByRole('button', { name: '前の局' }).click();
+        await settle();
+        const m = await measureFit(page);
+        expect(m.compact, `戻って局 ${kyoku}: 配置は同じ`).toBe(first.compact);
+        expect(Math.abs(m.table.height - first.table.height), `戻って局 ${kyoku}: 卓の高さは同じ`).toBeLessThanOrEqual(0.5);
+      }
+    } finally {
+      await context.close();
+    }
+  });
 });
 
 describe('U-66: AI の評価を隠す（通して見る画面。実ブラウザ）', () => {

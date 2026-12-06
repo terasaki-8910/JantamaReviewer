@@ -37,6 +37,7 @@ import { useGameTracks } from '../study/OpenHands';
 import { latestAnswerFor } from '../study/QuizPage';
 import { useStudy } from '../study/StudyProvider';
 import { relationName } from '../study/labels';
+import { tableExtent } from '../study/steps';
 import { TableAreaContext, useTableFit } from '../study/useTableFit';
 import { ControlBar } from './ControlBar';
 import { REPLAY_ACTIONS } from './keys';
@@ -216,7 +217,11 @@ export function ReplayScreen({ session, game, startKey }: ReplayScreenProps) {
   // 縦に並べる配置は、窓の高さが足りないとき（見積り。replayModel.ts）に狭くする
   const legacyCompact =
     info !== null && windowHeight < compactBelowHeight(info.rows, info.riichiAny, reads.reserved ? READS_BAND_PX : 0);
-  const fit = useTableFit(info?.rows ?? 0, info?.riichiAny ?? false, legacyCompact);
+  // 測って決める配置の選びは、半荘全体の河の段の数で決める（局ごとの `info` ではなく）。局ごとに決めると、河の段が少ない局は、置く場所が
+  // 足りて大きい配置に入り、段の多い局は狭くした配置のままになる。2 つの配置は置く場所の高さが約 17px 違うので、局をまたぐと卓の高さが跳ねる
+  // （盤面を見ている手と、別の局の場面で、卓の高さが食い違う。U-65）。半荘の中では、配置を変えない
+  const gameExtent = useMemo(() => tableExtent(timeline.steps.map((item) => item.board)), [timeline]);
+  const fit = useTableFit(gameExtent.rows, gameExtent.riichiAny, legacyCompact);
 
   if (step === undefined || info === null) return null;
 
