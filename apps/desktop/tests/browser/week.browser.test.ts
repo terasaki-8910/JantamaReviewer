@@ -24,6 +24,7 @@ import {
   waitForMainReady,
   waitForSidebarCounts,
   type PageServer,
+  loadBundledFonts,
 } from './harness';
 import { NOW, scenario, type ScenarioOptions } from './week-fixtures';
 
@@ -72,6 +73,7 @@ async function open(options: { width?: number; height?: number; scheme?: Scheme 
   await page.clock.setFixedTime(NOW);
   await page.addInitScript(tauriMockScript(scenario(options)));
   await page.goto(new URL('index.html', server.url).toString());
+  await loadBundledFonts(page);
   await waitForMainReady(page);
   // 出題のデータ（半荘の再生・答えの記録）が読み終わると、サイドバーに数が出る
   await waitForSidebarCounts(page, 30_000);

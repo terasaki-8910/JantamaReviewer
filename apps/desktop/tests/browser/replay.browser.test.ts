@@ -39,6 +39,7 @@ import {
   type BoxRect,
   type PageServer,
   type Scenario,
+  loadBundledFonts,
 } from './harness';
 import { expectBoardContrast, expectNoHorizontalScroll, expectSameTable, expectWallFits, measureBoard } from './board-checks';
 import { RIVER_TILE_CAP, baselineRiverTile, expectFits, measureFit } from './table-fit';
@@ -190,6 +191,7 @@ async function open(options: OpenOptions = {}): Promise<Opened> {
   await page.clock.setFixedTime(NOW);
   await page.addInitScript(tauriMockScript(options.scenario ?? scenario()));
   await page.goto(new URL('index.html', server.url).toString());
+  await loadBundledFonts(page);
   await waitForMainReady(page);
   // 出題のデータ（半荘の再生・答えの記録・今日の組）が読み終わると、サイドバーに数が出る
   await waitForSidebarCounts(page, 20_000);
@@ -2032,6 +2034,7 @@ describe('U-41・U-42・U-49: 操作の段の 2 つの段（悪手・迷い）�
       expect(await page.evaluate(() => window.localStorage.getItem('jantama.fineMissOnly'))).toBe('1');
       expect(await page.locator('.jump[data-kind="doubt"]').textContent()).toContain('1か所');
       await page.reload();
+      await loadBundledFonts(page);
       await waitForMainReady(page);
       await waitForSidebarCounts(page, 20_000);
       await openReplay(page);
@@ -2718,6 +2721,7 @@ describe('U-66: AI の評価を隠す（通して見る画面。実ブラウザ�
       expect(await page.locator('.hand .ai-bar').count()).toBe(0);
       // ページを読み込み直しても残る（起動し直しと同じ）
       await page.reload();
+      await loadBundledFonts(page);
       await waitForMainReady(page);
       await waitForSidebarCounts(page, 20_000);
       await openReplay(page);

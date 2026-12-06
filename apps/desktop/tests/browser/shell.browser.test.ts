@@ -27,6 +27,7 @@ import {
   waitForSidebarCounts,
   type PageServer,
   type Scenario,
+  loadBundledFonts,
 } from './harness';
 
 const SCHEMES = ['light', 'dark'] as const;
@@ -132,6 +133,7 @@ async function open(options: OpenOptions = {}): Promise<Opened> {
   await page.clock.setFixedTime(NOW);
   await page.addInitScript(tauriMockScript(scenario()));
   await page.goto(new URL('index.html', server.url).toString());
+  await loadBundledFonts(page);
   await waitForMainReady(page);
   await waitForSidebarCounts(page, 30_000);
   return { context, page, problems, external };
@@ -140,6 +142,7 @@ async function open(options: OpenOptions = {}): Promise<Opened> {
 /** 同じ窓（保存領域はそのまま）でページを読み直す（アプリを起動し直したのと同じ）。 */
 async function reopen(page: Page): Promise<void> {
   await page.reload();
+  await loadBundledFonts(page);
   await waitForMainReady(page);
   await waitForSidebarCounts(page, 30_000);
 }

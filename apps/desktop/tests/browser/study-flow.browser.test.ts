@@ -31,6 +31,7 @@ import {
   waitForSidebarCounts,
   type PageServer,
   type Scenario,
+  loadBundledFonts,
 } from './harness';
 
 const SCHEMES = ['light', 'dark'] as const;
@@ -188,6 +189,7 @@ async function open(options: OpenOptions = {}): Promise<Opened> {
   await page.clock.setFixedTime(NOW);
   await page.addInitScript(tauriMockScript(options.scenario ?? scenario()));
   await page.goto(new URL('index.html', server.url).toString());
+  await loadBundledFonts(page);
   await waitForMainReady(page);
   // 出題のデータ（半荘の再生・答えの記録・今日の組）が読み終わると、サイドバーに数が出る
   await waitForSidebarCounts(page, 20_000);
@@ -721,6 +723,7 @@ describe('U-62: 続けて解く', () => {
 
       // 画面を読み直しても、足したまま（保存してある組と答えは、読み直しで消えない）
       await page.reload();
+      await loadBundledFonts(page);
       await waitForMainReady(page);
       await waitForSidebarCounts(page, 20_000);
       await openToday(page);

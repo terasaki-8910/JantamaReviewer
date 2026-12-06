@@ -21,6 +21,7 @@ import {
   waitForMainReady,
   type PageServer,
   type Scenario,
+  loadBundledFonts,
 } from './harness';
 
 const state = {
@@ -125,6 +126,7 @@ async function open(
   await page.addInitScript(tauriMockScript(scn));
   await page.addInitScript(RECORD_EVENTS);
   await page.goto(new URL(file, server.url).toString());
+  await loadBundledFonts(page);
   return { context, page, problems };
 }
 

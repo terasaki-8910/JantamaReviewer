@@ -23,6 +23,7 @@ import {
   waitForMainReady,
   waitForSidebarCounts,
   type PageServer,
+  loadBundledFonts,
 } from './harness';
 import { NOW, scenario } from './week-fixtures';
 
@@ -71,6 +72,7 @@ async function open(options: { width?: number; scheme?: Scheme } = {}): Promise<
   await page.clock.setFixedTime(NOW);
   await page.addInitScript(tauriMockScript(scenario({ imported: true })));
   await page.goto(new URL('index.html', server.url).toString());
+  await loadBundledFonts(page);
   await waitForMainReady(page);
   await waitForSidebarCounts(page, 30_000);
   return { context, page, problems, external };

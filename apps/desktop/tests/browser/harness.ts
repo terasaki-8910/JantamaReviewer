@@ -650,6 +650,41 @@ export function tauriMockScript(scenario: Scenario): string {
 }
 
 /**
+ * アプリが同梱している書体（Zen Maru Gothic の 400・700 と、IBM Plex Mono）を、全部読み終えるまで待つ。ページを開くたび
+ * （goto・reload のあと）に呼ぶ。
+ * 書体は使われるまで読み込まれず（font-display: swap）、読み終えるまでは、スタックの次の書体（OS のゴシック）で描く。待たずに
+ * 測ると、出す書体ではなく代わりの書体を測ることになり、読み終える時刻しだいで、結果が変わる（Windows では読む前に測って通り、
+ * Mac の CI では読み終えてから測って落ちた。2026-12-07）。書体が後から入れ替わると、組み直しでスクロールが起き、
+ * 開いているメニューが閉じることもある。
+ * 書体は、太さごとに、使われたときに読むので、`document.fonts.ready` だけでは足りない。登録された書体を、全部読ませる。
+ */
+export async function loadBundledFonts(page: Page): Promise<void> {
+  // スタイルシートの @font-face が登録されるまで待つ
+  await page.waitForFunction(() => {
+    let found = false;
+    document.fonts.forEach((face) => {
+      if (face.family.replace(/["']/g, '') === 'Zen Maru Gothic') found = true;
+    });
+    return found;
+  });
+  const faces = await page.evaluate(async () => {
+    const all: FontFace[] = [];
+    document.fonts.forEach((face) => all.push(face));
+    await Promise.all(all.map((face) => face.load().catch(() => undefined)));
+    await document.fonts.ready;
+    // 読み終えた書体で組み直した絵まで進める（2 フレーム）
+    await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    return all.map((face) => ({ family: face.family, weight: face.weight, status: face.status }));
+  });
+  const notLoaded = faces.filter((face) => face.status !== 'loaded');
+  if (notLoaded.length > 0) throw new Error(`同梱の書体を読めなかった: ${JSON.stringify(notLoaded)}`);
+  const families = new Set(faces.map((face) => face.family.replace(/["']/g, '')));
+  if (!families.has('Zen Maru Gothic') || !families.has('IBM Plex Mono')) {
+    throw new Error(`同梱の書体が足りない: ${JSON.stringify([...families])}`);
+  }
+}
+
+/**
  * 検討画面が最初の絵を描き終えるまで待つ（サイドバーの半荘の一覧と、本文の見出し）。
  * 窓が細い（640px 未満）と、サイドバーは隠れている（引き出し）ので、一覧は「見える」ではなく「ある」まで待つ。
  */

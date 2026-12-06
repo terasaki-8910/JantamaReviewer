@@ -35,6 +35,7 @@ import {
   type BoxRect,
   type PageServer,
   type Scenario,
+  loadBundledFonts,
 } from './harness';
 
 const SCHEMES = ['light', 'dark'] as const;
@@ -175,6 +176,7 @@ async function open(options: { width?: number; height?: number; scheme?: Scheme;
   await page.clock.setFixedTime(NOW);
   await page.addInitScript(tauriMockScript(scenario(options.answers ?? true)));
   await page.goto(new URL('index.html', server.url).toString());
+  await loadBundledFonts(page);
   await waitForMainReady(page);
   // 出題のデータ（半荘の再生・答えの記録）が読み終わると、サイドバーに数が出る
   await waitForSidebarCounts(page, 30_000);

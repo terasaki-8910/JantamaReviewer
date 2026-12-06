@@ -15,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DISPLAY_GRADES, FILLED_GRADES, GradeBadge } from '../../src/main/GradeBadge';
 import { contrast, hueSpread, over, parseCssColor, parseHex, toOklch, type Rgb, type Rgba } from '../color-math';
 import { readTokenThemes, resolveToken } from '../tokens-css';
-import { launchBrowser, startPageServer, TINY_PNG, tauriMockScript, type PageServer } from './harness';
+import { loadBundledFonts, launchBrowser, startPageServer, TINY_PNG, tauriMockScript, type PageServer } from './harness';
 
 const SCHEMES = ['light', 'dark'] as const;
 type Scheme = (typeof SCHEMES)[number];
@@ -65,6 +65,7 @@ async function paintBadges(scheme: Scheme): Promise<Painted[]> {
       }),
     );
     await page.goto(new URL('index.html', server.url).toString());
+    await loadBundledFonts(page);
     await page.locator('.side').waitFor();
     const small = DISPLAY_GRADES.map((grade) => renderToStaticMarkup(createElement(GradeBadge, { grade }))).join(' ');
     const large = DISPLAY_GRADES.map((grade) =>

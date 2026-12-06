@@ -26,6 +26,7 @@ import {
   type ImportScenario,
   type PageServer,
   type Scenario,
+  loadBundledFonts,
 } from './harness';
 
 const SCHEMES = ['light', 'dark'] as const;
@@ -106,6 +107,7 @@ async function open(importing: ImportScenario, width = 1280, scheme: Scheme = 'l
   await page.clock.setFixedTime(NOW);
   await page.addInitScript(tauriMockScript(scenario(importing)));
   await page.goto(new URL('index.html', server.url).toString());
+  await loadBundledFonts(page);
   await waitForMainReady(page);
   await page.getByRole('button', { name: ACTION }).waitFor();
   // 画面に出ている画像が読み終わるまで待つ（画面の外の遅延読み込みの画像は待たない）

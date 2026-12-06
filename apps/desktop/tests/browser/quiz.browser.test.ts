@@ -39,6 +39,7 @@ import {
   type BoxRect,
   type PageServer,
   type Scenario,
+  loadBundledFonts,
 } from './harness';
 import { expectBoardContrast, expectNoHorizontalScroll, expectSameTable, expectWallFits, measureBoard } from './board-checks';
 import { expectFits, measureFit } from './table-fit';
@@ -196,6 +197,7 @@ async function open(options: OpenOptions = {}): Promise<Opened> {
   await page.clock.setFixedTime(NOW);
   await page.addInitScript(tauriMockScript(options.scenario ?? scenario()));
   await page.goto(new URL('index.html', server.url).toString());
+  await loadBundledFonts(page);
   await waitForMainReady(page);
   // 出題のデータ（半荘の再生・答えの記録・今日の組）が読み終わると、サイドバーに数が出る
   await waitForSidebarCounts(page, 20_000);
