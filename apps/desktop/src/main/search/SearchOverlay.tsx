@@ -629,7 +629,7 @@ function ProblemRow({ problem, id, index, selected, terms, now }: RowFrame & { p
           <Hit text={problem.title} terms={terms} />
         </span>
         {problem.markNumber !== null && (
-          <span className="q-tag doubt">
+          <span className="tag doubt">
             <Hit text={`迷い${problem.markNumber}`} terms={terms} />
           </span>
         )}

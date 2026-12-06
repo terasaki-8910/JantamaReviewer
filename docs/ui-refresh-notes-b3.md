@@ -5,7 +5,7 @@
 ## 触ったファイル
 
 - ログ: `apps/desktop/src/main/log/LogPage.tsx`（`className` のみ）、`apps/desktop/src/styles/log.css`、`apps/desktop/src/main/log/LogPage.test.tsx`（セレクタ 3 か所）。
-- 検索: 「検索」の節に書く。
+- 検索: `apps/desktop/src/main/search/SearchOverlay.tsx`（`className` 1 か所）、`apps/desktop/src/styles/search.css`。
 
 ## ログ（5.6）で決めたこと
 
@@ -29,3 +29,12 @@
 ## 段階 B の外に出したもの（ログ）
 
 - 今日の出題の一覧（`TodayPage.tsx`・`quiz.css` の `.q-tag.doubt`・`.qrow .l1` 15px）は、まだ `.q-tag` と 15px のまま。ログの行は札が `.tag`、見出しが 16px なので、今日の出題の行と、札の見た目（縁あり・細字 → 縁なし・太字）と見出しの大きさが違う。そろえるなら、そちらを `.tag`・16px にする。
+
+## 検索（5.8）で決めたこと
+
+- 変えたのは、文字の大きさ（`--fs-*` の段に寄せる）と、問題の行の「迷いN」の札だけ。DOM の並び・文字・`role`・`aria-*`・`data-i` は同じ。確率・順位・AI の 1 位の手・実戦の行動は、もともと出していない（第 2 部の検索の決まりと、`SearchOverlay.test.tsx` の検査はそのまま通る）。
+- 文字の段: 検索欄 16px（`--fs-4`）、行の見出し 14.5px → 14px（`--fs-3`・太字）、2 行目 12.5px → 13px（`--fs-2`）、右の列（問題の数・解答済み）12.5px → 13px、並べ替えの帯 12.5px → 13px、「Esc」と `kbd` の印 11.5px → 12px（`--fs-1`）、絞り込みの札 13px（`--fs-2`。値だけ置き換え）、グループの見出し・下の帯・「種類」12px（`--fs-1`。値だけ置き換え）、空の知らせの本文 14px（`--fs-3`）・補足 12.5px → 13px（`--fs-2`。`.sx-empty .quiet` は自分のファイルなので直した）。
+- 等幅: 帯の「半荘 7 · 問題 29」の数（`.sx-count b`）は、文の中なので等幅をやめて太字の本文の書体に（設計 4.2）。行の時刻・Rating の等幅（`sessions.css` の `.s-time`・`.s-rate`）は、そちらのファイルなので触っていない。
+- 行: 高さ 48px（44px 以上の試験）・角 `--r2`・乗せたとき `--hover`・選んだ行の `--accent-fill` と 2px の輪（`search.browser.test.ts:697-715` が固定）は変えていない。乗せたときの塗りの切り替えに、`list-row` と同じ 120ms の遷移を足しただけ。
+- 札: 問題の行の「迷いN」は、`.q-tag.doubt`（縁つき・細字）から `.tag.doubt`（縁なし・`--accent-fill` に緑の文字）に。検索の試験は `q-tag` を選ばないので、試験の直しは無い。選んだ行（`--accent-fill`）の上では、札の塗りが同じ緑の淡い塗りに重なって、札の輪郭が薄くなる。文字は緑のまま読める（axe のコントラストは通る）。
+- サイドバーの見出しの検索のアイコン（`.search-btn`・`.app-mark`・`.side-tools`。U-26）と、当たった文字の印（`mark.hit`）は触っていない。
