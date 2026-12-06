@@ -158,7 +158,7 @@ export interface StudyValue {
   gameState: (sessionId: string) => GameState | undefined;
   session: (sessionId: string) => SessionRecord | undefined;
   /**
-   * 判定に使う AI（設定の `main_ai`。R19 の見本）。無いとき・`mortal` のときは、いままでどおり Mortal で判定する。
+   * 判定に使う AI（設定の `main_ai`。R19-5）。無いとき・`mortal` のときは、いままでどおり Mortal で判定する。
    * `epsilon` のときは、Epsilon の結果を読み終えるまで `ready` は false。
    */
   mainAi?: MainAi;

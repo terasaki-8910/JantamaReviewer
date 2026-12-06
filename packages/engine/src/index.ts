@@ -12,7 +12,7 @@
  * - Rating: `gameRating` / `handRatings`（E-12）、段階: `gradeOfScore` / `gradeOfRating`（E-13、E-60。決まった区切り `GRADE_LOWER_BOUNDS`）
  * - AI との比べ（F18、E-48）: `aiMetricsOf`（半荘の判断の数・AI の1位と同じだった数・悪手の数〔実戦の行動の確率が基準より低い。数は `listDisagreements` の total と同じ〕と、
  *   AI 一致率・類似度〔Rating と同じ式〕・悪手率。判断が無ければ値は null）、半荘をまとめるのは `totalAiMetrics`（もとの数を足して出し直す）
- * - Epsilon-Prism の解析結果（F26。試作・未承認）: `readEpsilonResult`（形の番号 6 と 7。`readEpsilonResultV6` / `readEpsilonResultV7`・`readEpsilonResultText`）で読み、
+ * - Epsilon-Prism の解析結果（F26。確認シート 18 回目で承認）: `readEpsilonResult`（形の番号 6 と 7。`readEpsilonResultV6` / `readEpsilonResultV7`・`readEpsilonResultText`）で読み、
  *   `alignEpsilon` で半荘の判断ごとに当てはめる（席と cause = `Decision.eventIndex` が鍵。打牌はツモ切りと手出しをまとめ、リーチは宣言つきの打牌の最小の損失、
  *   宣言牌の局面は宣言つきの打牌だけに絞って引き直す）。指標は `epsilonMetrics`（一致率・実戦の手の損失の平均・悪手の数。基準は引数 `EpsilonBadMoveRule`）。
  *   画面に出す形は `epsilon-view.ts`: 等級 `epsilonGradeOf`（最善・ほぼ同等・やや損・悪手）、2 つの AI の判定の札 `twoAiVerdict`、候補の一覧の行 `epsilonListRows`、

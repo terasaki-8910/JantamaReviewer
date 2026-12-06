@@ -144,7 +144,7 @@ pub struct WidgetPosition {
     pub y: i32,
 }
 
-/// 判定（正解・悪手・細かいミス・僅差の局面）に使う AI（R19。見本・未承認）。画面（`apps/desktop/src/api/types.ts`）の `main_ai` と同じ名前。
+/// 判定（正解・悪手・細かいミス・僅差の局面）に使う AI（R19-5。確認シート 19 回目で承認）。画面（`apps/desktop/src/api/types.ts`）の `main_ai` と同じ名前。
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum MainAi {
@@ -194,7 +194,7 @@ pub struct Settings {
     /// 取り込みに成功した半荘を、Epsilon でも自動で解析するか（F26。既定は入。2026-12-06 の確認シート 18 回目、R18-3 で決まった）。
     /// エンジンが見つかるときだけ働く。この PC だけの値で、同期にも書き出しにも入れない。
     pub epsilon_auto: bool,
-    /// 判定に使う AI（R19 の見本。既定は Mortal）。`epsilon` のとき、Epsilon の結果がある半荘だけ Epsilon で判定する（ない半荘は Mortal のまま）。
+    /// 判定に使う AI（R19-5。既定は Mortal）。`epsilon` のとき、Epsilon の結果がある半荘だけ Epsilon で判定する（ない半荘は Mortal のまま）。
     /// この PC だけの値で、同期（`sync::local::SETTING_NAMES`）にも書き出し（`PortableSettings`）にも入れず、記録を読み込んでも、いまのまま残る。
     pub main_ai: MainAi,
     /// 解析と画面に使う Epsilon のモデル（`<モデル>@<版>`。R19）。選んでいなければ `None` で、エンジンの `defaultModel` を使う。

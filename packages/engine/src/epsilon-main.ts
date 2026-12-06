@@ -1,5 +1,5 @@
 /**
- * 「Epsilon を主にする」設定（`main_ai = "epsilon"`。docs/epsilon-ui.md の 10 章。試作・未承認）の、判定に使う純粋な計算。
+ * 「Epsilon を主にする」設定（`main_ai = "epsilon"`。docs/epsilon-ui.md の 10 章。確認シート 19 回目 R19-5 で承認）の、判定に使う純粋な計算。
  *
  * 判定（正解・悪手・細かいミス・僅差の局面・一発正解）の決まりは、Mortal の結果（`ReportEntry`）を読む関数として、すでにある
  * （`quiz-choice.ts` の `isCorrectChoice` など）。Epsilon を主にするときは、その決まりを複製せず、Epsilon の評価を同じ形に直して読ませる:
