@@ -77,6 +77,8 @@ export interface TourStep {
   open: TourOpen;
   /** 撮る大きさ。既定は検討画面の 3 つ。 */
   sizes?: readonly Size[];
+  /** 撮らない（大きさ・配色）の組。無ければ、すべての組を撮る（例: 幅 390px はライトだけ）。 */
+  skip?: (size: Size, scheme: Scheme) => boolean;
   run(context: StepContext): Promise<void>;
 }
 
@@ -239,6 +241,7 @@ export async function runTour(env: TourEnv, steps: readonly TourStep[]): Promise
       if (chosen.widths.length > 0 && !chosen.widths.includes(size.width)) continue;
       for (const scheme of SCHEMES) {
         if (chosen.schemes.length > 0 && !chosen.schemes.includes(scheme)) continue;
+        if (step.skip?.(size, scheme) === true) continue;
         const where = { group, width: size.width, scheme };
         const note = (text: string) => result.notes.push({ ...where, text });
         let lastShot: string | null = null;

@@ -7,6 +7,7 @@ import { buildReplayTimeline, importReportText } from '@jantama/engine';
 
 import type { SessionRecord } from '../../src/api/types';
 import { defaultReplayKeys } from '../../src/main/replay/keys';
+import { fx4EpsilonText } from '../epsilon-fixtures';
 import { REPORT_TEXTS, folderName, local, seedSession } from '../fake-sessions';
 import { answerRow } from '../fake-study';
 import { COPIED_LINK, FX4_TEXT, fx4Ocr, fx4Session } from '../import-fixtures';
@@ -111,6 +112,28 @@ export function richScenario(): Scenario {
     thumbBy: pictures(),
     answers,
     dailySets: { [TODAY]: DAILY_KEYS.map((decision_key) => ({ session_id: FX4_ID, decision_key })) },
+  };
+}
+
+/**
+ * Epsilon（F26）の見本: 豊富な場面に、Epsilon の解析エンジン（使える）と、FX-4 の本物の結果（`withResult`）を足す。
+ * 結果が無いときは、エンジンは使えて、自動も入のまま（半荘のページの帯に、「解析する」が出る）。Epsilon の場面（17）だけが使う
+ * （ほかの場面は、今までの見た目を撮り続けるため、Epsilon を足さない）。
+ */
+export function epsilonScenario(withResult = true): Scenario {
+  return {
+    ...richScenario(),
+    epsilon: {
+      results: withResult ? { [FX4_ID]: { fileName: 'epsilon-prism@v760.json.gz', text: fx4EpsilonText() } } : {},
+      status: {
+        available: true,
+        engineDir: 'C:\\Users\\someone\\AppData\\Local\\Programs\\Epsilon AI Reviewer\\resources\\engine',
+        source: 'installed',
+        model: { id: 'epsilon-prism', revision: 'v760', displayName: 'Epsilon-Prism', version: 'v760' },
+        reason: null,
+        auto: true,
+      },
+    },
   };
 }
 

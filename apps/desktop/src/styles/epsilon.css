@@ -5,6 +5,12 @@
   - 判定の札の行（.eps-agree）: 答え合わせの判定（.verdict）のすぐ下の 1 行。札は共通の .tag（中立の灰色）
   - 半荘のページの帯の Epsilon の欄・設定の欄は、この下に足す
 */
+
+/* 通して見る画面の右の欄: Mortal の一覧のすぐ下に続く Epsilon の欄は、見出しがくっつかないよう間をあける（答えの欄は .q-review の区切り線がある） */
+.answer > [data-ai="eval"] + [data-ai="epsilon"] {
+  margin-top: var(--s3);
+}
+
 .eps-bars {
   --lbl: 20px;
 
