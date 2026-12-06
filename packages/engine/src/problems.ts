@@ -17,6 +17,7 @@
 import { DEFAULT_CLOSE_CALL_RATIO, isCloseCall, isPlayedTopCloseCall } from './close-call';
 import type { Decision } from './decision';
 import { decisionKey } from './decision-ref';
+import type { MainJudge } from './epsilon-main';
 import type { ImportedGame } from './import';
 import { actualProbability, DEFAULT_DISAGREEMENT_LIMIT, DEFAULT_DISAGREEMENT_THRESHOLD } from './disagreement';
 import { isFineMiss } from './fine-miss';
@@ -39,6 +40,12 @@ export interface ProblemSource {
    * 結びつけが決まっていないもの（手で選ぶ必要があるもの）は null。
    */
   markKeys: ReadonlyArray<string | null>;
+  /**
+   * 「Epsilon を主にする」設定のとき、この半荘の判断を Epsilon で読む関数（`epsilon-main.ts`。結果が無い半荘は渡さない）。
+   * 渡すと、悪手（実戦の手の損失が 0.005 以上）・細かいミス・僅差の局面を、Epsilon の判断で決める。Epsilon の評価が当てはまらない判断は、Mortal のまま。
+   * 渡さなければ、いままでどおり（Mortal の確率）。
+   */
+  main?: MainJudge;
 }
 
 export interface Problem {
@@ -103,22 +110,25 @@ export function listProblems(sources: readonly ProblemSource[], options: ListPro
       const decision = byKey.get(key);
       if (decision === undefined) return;
       marked.add(key);
+      const main = source.main?.(decision) ?? null;
       marks.push({
         sessionId: source.sessionId,
         key,
         kind: 'mark',
         markNumber: index + 1,
         startedMs: source.startedMs,
-        probability: actualProbability(decision.entry),
-        fineMiss: isFineMiss(decision),
+        probability: main === null ? actualProbability(decision.entry) : main.actualProbability,
+        fineMiss: isFineMiss(main === null ? decision : main.decision),
         decision,
       });
     });
     for (const decision of source.game.decisions) {
-      const probability = actualProbability(decision.entry);
+      // 主の AI が Epsilon のとき、Epsilon の評価が当てはまる判断は、Epsilon の判断（`main.decision`）と悪手の決まり（損失 0.005 以上）で決める
+      const main = source.main?.(decision) ?? null;
+      const probability = main === null ? actualProbability(decision.entry) : main.actualProbability;
       const key = keyOfDecision(decision);
       if (marked.has(key)) continue;
-      if (probability < threshold) {
+      if (main === null ? probability < threshold : main.badMove) {
         disagreements.push({
           sessionId: source.sessionId,
           key,
@@ -129,7 +139,7 @@ export function listProblems(sources: readonly ProblemSource[], options: ListPro
           fineMiss: false,
           decision,
         });
-      } else if (isPlayedTopCloseCall(decision, closeRatio)) {
+      } else if (isPlayedTopCloseCall(main === null ? decision : main.decision, closeRatio)) {
         closeCalls.push({
           sessionId: source.sessionId,
           key,
@@ -165,14 +175,15 @@ export function listCloseCallProblems(sources: readonly ProblemSource[], ratio: 
   const found: Problem[] = [];
   for (const source of sources) {
     for (const decision of source.game.decisions) {
-      if (!isCloseCall(decision, ratio)) continue;
+      const main = source.main?.(decision) ?? null;
+      if (!isCloseCall(main === null ? decision : main.decision, ratio)) continue;
       found.push({
         sessionId: source.sessionId,
         key: keyOfDecision(decision),
         kind: 'close',
         markNumber: null,
         startedMs: source.startedMs,
-        probability: actualProbability(decision.entry),
+        probability: main === null ? actualProbability(decision.entry) : main.actualProbability,
         fineMiss: false,
         decision,
       });

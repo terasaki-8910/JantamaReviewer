@@ -9,6 +9,7 @@
  */
 import type { Decision } from './decision';
 import { actualProbability, DEFAULT_DISAGREEMENT_THRESHOLD } from './disagreement';
+import type { MainJudge } from './epsilon-main';
 import { isFineMiss } from './fine-miss';
 import { keyOfDecision } from './problems';
 import type { ReplayTimeline } from './replay-timeline';
@@ -19,12 +20,27 @@ export type MismatchKind = 'big' | 'other';
 export interface ReplayMismatchOptions {
   /** AI の1位と違う判断も、悪手の段の飛び先に入れる（設定。既定は切）。 */
   includeAll?: boolean;
+  /**
+   * 「Epsilon を主にする」設定のとき、判断を Epsilon で読む関数（`epsilon-main.ts`。結果が無い半荘は渡さない）。
+   * 渡すと、悪手（実戦の手の損失が 0.005 以上）と、細かいミスを、Epsilon の判断で決める（Epsilon の評価が当てはまらない判断は Mortal のまま）。
+   * 渡さなければ、いままでどおり。
+   */
+  main?: MainJudge;
 }
 
 /** 判断が不一致の場面なら、その種類。そうでなければ null。 */
 export function mismatchKindOf(decision: Pick<Decision, 'entry'>, options: ReplayMismatchOptions = {}): MismatchKind | null {
   if (actualProbability(decision.entry) < DEFAULT_DISAGREEMENT_THRESHOLD) return 'big';
   if (options.includeAll === true && !decision.entry.is_equal) return 'other';
+  return null;
+}
+
+/** 全部の項目を持つ判断の、不一致の種類。`options.main` があれば、Epsilon の判断で決める（無ければ `mismatchKindOf` と同じ）。 */
+function mismatchKindOfDecision(decision: Decision, options: ReplayMismatchOptions): MismatchKind | null {
+  const main = options.main?.(decision) ?? null;
+  if (main === null) return mismatchKindOf(decision, options);
+  if (main.badMove) return 'big';
+  if (options.includeAll === true && !main.decision.entry.is_equal) return 'other';
   return null;
 }
 
@@ -37,7 +53,7 @@ export interface ReplayMismatch {
 export function replayMismatches(decisions: readonly Decision[], options: ReplayMismatchOptions = {}): ReplayMismatch[] {
   const found: ReplayMismatch[] = [];
   for (const decision of decisions) {
-    const kind = mismatchKindOf(decision, options);
+    const kind = mismatchKindOfDecision(decision, options);
     if (kind !== null) found.push({ decision, kind });
   }
   return found;
@@ -83,7 +99,7 @@ export function listReplayScenes(timeline: ReplayTimeline, decisions: readonly D
   for (const decision of decisions) {
     const key = keyOfDecision(decision);
     const doubts = doubtsOf.get(key) ?? [];
-    const mismatch = mismatchKindOf(decision, options);
+    const mismatch = mismatchKindOfDecision(decision, options);
     if (doubts.length === 0 && mismatch === null) continue;
     const step = timeline.stepOfDecision.get(decision.index);
     if (step === undefined) continue;
@@ -93,7 +109,7 @@ export function listReplayScenes(timeline: ReplayTimeline, decisions: readonly D
       step,
       doubts,
       mismatch,
-      fineMiss: doubts.length > 0 && isFineMiss(decision),
+      fineMiss: doubts.length > 0 && isFineMiss(options.main?.(decision)?.decision ?? decision),
       resolved: options.resolvedKeys?.has(key) ?? false,
     });
   }
