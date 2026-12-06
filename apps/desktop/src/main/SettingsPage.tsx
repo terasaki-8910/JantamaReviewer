@@ -1,4 +1,4 @@
-import { CLOSE_CALL_RATIOS, normalizeCloseCallRatio } from '@jantama/engine';
+import { CLOSE_CALL_RATIOS, normalizeCloseCallRatio, normalizeMainAi } from '@jantama/engine';
 import { open } from '@tauri-apps/plugin-dialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -508,7 +508,13 @@ export function SettingsPage({ onRecordsModal, onRecordsReplaced, recordsNotice 
 
           <ReadsModelBlock />
 
-          <EpsilonSettings auto={settings.epsilon_auto !== false} onAuto={(auto) => update({ epsilon_auto: auto })} />
+          <EpsilonSettings
+            auto={settings.epsilon_auto !== false}
+            onAuto={(auto) => update({ epsilon_auto: auto })}
+            mainAi={normalizeMainAi(settings.main_ai)}
+            onMainAi={(ai) => update({ main_ai: ai })}
+            onModel={(model) => update({ epsilon_model: model })}
+          />
 
           <UpdateBlock />
         </div>

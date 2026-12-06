@@ -6,7 +6,7 @@ import { api } from '../api/tauri';
 import type { RatingEntry, SelfRatingValue, SessionRecord } from '../api/types';
 import { RATING_GLYPH, RatingShape } from '../shared/RatingShape';
 import { AiMetricsLine } from './AiMetricsLine';
-import { EpsilonStripCells } from './epsilon/EpsilonStripCells';
+import { EpsilonStrip, EpsilonStripCells } from './epsilon/EpsilonStripCells';
 import { formatClock, formatSessionTitle } from './format';
 import { GradeBadge } from './GradeBadge';
 import { ExtraMemos } from './ExtraMemos';
@@ -27,6 +27,7 @@ import { NagaSection } from './NagaSection';
 import { ReplayIcon } from './replay/ReplayIcons';
 import { ReviewOrder } from './ReviewOrder';
 import { IDLE_REREADS, type Rereads } from './rereadStore';
+import { useMainAi } from './study/StudyProvider';
 import type { SummaryState } from './sessionSummaries';
 import { InfoTip } from './InfoTip';
 import { ImportHereButton, TargetImportPanel } from './TargetImport';
@@ -100,6 +101,8 @@ export function SessionPage({
   const marksId = useId();
   const handsId = useId();
   const undo = useUndo();
+  // 判定に使う AI（R19）。Epsilon を主にするときだけ、帯の Epsilon の欄を Mortal の欄の前に置く
+  const mainAi = useMainAi();
   const reportState = useSessionReport(session.id, session.report_path);
   // 前の作り方で読んだ写しは、開いたとき 1 回だけ読み直す（読み直す間は、前の読み取りの値で描く。済んだら、一覧が読み直されて、描き直す）。
   const rereading = useSyncExternalStore(rereads.subscribe, rereads.getSnapshot).has(session.id);
@@ -290,10 +293,14 @@ export function SessionPage({
               </span>
             )}
             {aiMetrics !== null && aiMetrics.decisions > 0 && (
-              <AiMetricsLine
-                metrics={aiMetrics}
-                extra={report === null ? null : <EpsilonStripCells sessionId={session.id} report={report} />}
-              />
+              mainAi === 'epsilon' && report !== null ? (
+                <EpsilonStrip sessionId={session.id} report={report} metrics={aiMetrics} />
+              ) : (
+                <AiMetricsLine
+                  metrics={aiMetrics}
+                  extra={report === null ? null : <EpsilonStripCells sessionId={session.id} report={report} />}
+                />
+              )
             )}
             <span className="ms-cell">
               <span className="ms-label">迷い</span> <span className="ms-value">{session.marks.length}</span>

@@ -4,10 +4,12 @@
     .bars・.bar のまま（ここには何も足さない）。行の data-ai だけが違う（Mortal は candidate、Epsilon は epsilon-row）。試験は、その data-ai で 2 つの一覧の行を別々に数える
   - 判定の札の行（.eps-agree）: 答え合わせの判定（.verdict）のすぐ下の 1 行。札は共通の .tag（中立の灰色）
   - 半荘のページの帯の Epsilon の欄・設定の欄は、この下に足す
+  - 設定の「Epsilon の解析」の欄の中の、使うモデルの行と「判定に使う AI」の選び（docs/epsilon-ui.md の 10 章）。選択肢の見た目は共通の .pill・.sel-btn
 */
 
 /* 通して見る画面の右の欄: Mortal の一覧のすぐ下に続く Epsilon の欄は、見出しがくっつかないよう間をあける（答えの欄は .q-review の区切り線がある） */
-.answer > [data-ai="eval"] + [data-ai="epsilon"] {
+.answer > [data-ai="eval"] + [data-ai="epsilon"],
+.answer > [data-ai="epsilon"] + [data-ai="eval"] {
   margin-top: var(--s3);
 }
 
@@ -239,4 +241,108 @@
       -1px -1px 0 0 var(--line),
       inset 0 -1px 0 0 var(--line);
   }
+}
+
+/*
+  ================= 「Epsilon を主にする」設定（R19）の帯: Epsilon の 2 つの欄が、段階・Rating のすぐあと（Mortal の 3 つの前） =================
+  結果があるときだけ、欄の順が 段階 → Epsilon 一致率 → Epsilon 悪手率 → AI 一致率 → 類似度 → 悪手率 → 迷い になる（SessionPage が、div.head-metrics の中の
+  並びを替える。EpsilonStrip）。列の数・欄の数は上の A・B と同じなので、置き場所だけを、先頭の欄が Epsilon の帯（:has(> .head-metrics > .eps-ready:first-child)）で言い直す。
+  子の数え方（説明のアイコンも子）: Epsilon 一致率 1・Epsilon 悪手率 2・Epsilon の説明 3・AI 一致率 4・類似度 5・悪手率 6・Mortal の説明 7。
+  説明のアイコンは、Mortal のが 悪手率（6 つ目の子）の欄、Epsilon のが Epsilon 悪手率（2 つ目の子）の欄の角。
+  - A（段階あり・7 欄）: 7 列 / 4 列（536〜940px。右下に 1 つ空き、その上は AI 一致率＝4 つ目の子）/ 3 列（右下に 2 つ空き、その上は 類似度・悪手率＝5・6 つ目の子で、
+    上の A の規則がそのまま当たる）/ 2 列（右下に 1 つ空き、その上は 悪手率＝6 つ目の子で、同じく当たる）
+  - B（段階なし・6 欄）: 6 列 / 3 列 / 2 列。余りが出ないので、罫は足さない
+  既定（Mortal を主にする）と、結果が無いとき（欄の順が今までのとき）は、この節の規則は何も当たらない。
+*/
+.session-strip:has(> .head-score):has(> .head-metrics > .eps-ready:first-child) {
+  --tip-col: 6;
+  --tip-row: 1;
+  --tip2-col: 3;
+  --tip2-row: 1;
+}
+
+.session-strip:not(:has(> .head-score)):has(> .head-metrics > .eps-ready:first-child) {
+  --tip-col: 5;
+  --tip-row: 1;
+  --tip2-col: 2;
+  --tip2-row: 1;
+}
+
+@container main (width < 940px) {
+  .session-strip:has(> .head-score):has(> .head-metrics > .eps-ready:first-child) {
+    --tip-col: 2;
+    --tip-row: 2;
+    --tip2-col: 3;
+    --tip2-row: 1;
+  }
+
+  .session-strip:has(> .head-score):has(> .head-metrics > .eps-ready:first-child) .head-metrics > .ms-cell:nth-child(4) {
+    box-shadow:
+      -1px -1px 0 0 var(--line),
+      inset 0 -1px 0 0 var(--line);
+  }
+}
+
+@container main (width < 760px) {
+  .session-strip:not(:has(> .head-score)):has(> .head-metrics > .eps-ready:first-child) {
+    --tip-col: 2;
+    --tip-row: 2;
+    --tip2-col: 2;
+    --tip2-row: 1;
+  }
+}
+
+@container main (width < 536px) {
+  .session-strip:has(> .head-score):has(> .head-metrics > .eps-ready:first-child) {
+    --tip-col: 3;
+    --tip-row: 2;
+    --tip2-col: 3;
+    --tip2-row: 1;
+  }
+
+  .session-strip:has(> .head-score):has(> .head-metrics > .eps-ready:first-child) .head-metrics > .ms-cell:nth-child(4) {
+    box-shadow: -1px -1px 0 0 var(--line);
+  }
+}
+
+@container main (width < 420px) {
+  .session-strip:has(> .head-score):has(> .head-metrics > .eps-ready:first-child) {
+    --tip-col: 2;
+    --tip-row: 3;
+    --tip2-col: 1;
+    --tip2-row: 2;
+  }
+
+  .session-strip:not(:has(> .head-score)):has(> .head-metrics > .eps-ready:first-child) {
+    --tip-col: 1;
+    --tip-row: 3;
+    --tip2-col: 2;
+    --tip2-row: 1;
+  }
+}
+
+/* 設定の欄の中の小見出し（欄の題より一段下: 14px・太字・墨）。「判定に使う AI」の選びの題と、モデルの行の名前 */
+.eps-sub {
+  margin: var(--s3) 0 0;
+}
+
+.eps-sub > legend {
+  padding: 0;
+  margin-bottom: 6px;
+  color: var(--ink);
+  font-size: var(--fs-3);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.eps-sub-lbl {
+  color: var(--ink);
+  font-size: var(--fs-3);
+  font-weight: 700;
+}
+
+/* モデルの行: 名前・使っているモデル（2 つ以上並んでいれば、選ぶボタン）・戻した理由。理由は 1 行を取る */
+.eps-model > .quiet {
+  flex: 1 0 100%;
+  margin: 0;
 }
