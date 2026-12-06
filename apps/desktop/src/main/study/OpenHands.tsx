@@ -302,7 +302,7 @@ export function OpenHandsBlock({ me, seats, eventIndex, dora, tracks }: BlockPro
   return (
     <section className="q-sec oh-panel" aria-label="他家の手牌" data-open-hands="block">
       <div className="sec-head">
-        <h2 className="sec-title">他家の手牌</h2>
+        <h2 className="sec-title compact">他家の手牌</h2>
         <InfoTip label="他家の手牌の説明" id="oh-block-hint">
           {OPEN_HINT}
         </InfoTip>

@@ -9,12 +9,20 @@
 
 /* stylelint-disable no-descending-specificity -- 局面の種類の表（.wk-tbl）と「表で見る」の表（.wk-table）は、同じ th・td に別々の見た目を付ける 2 つの表。承認済みの見本の並びのまま使う */
 
-.wk-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+/* 見出しの右（.page-actions）: 週の切り替え（← 範囲 →）と、今週の札 */
+.wk-actions {
   gap: var(--s2) var(--s4);
+}
+
+/* ひとこと（.lede。明朝 20px）: 折り返すときは文の切れ目で（文ごとの .wk-lede-s は、1 つの塊）。すぐ下の数の帯とは --s5 あける */
+.wk-lede {
+  max-width: 44em;
   margin: 0 0 var(--s5);
+  word-break: auto-phrase;
+}
+
+.wk-lede-s {
+  display: inline-block;
 }
 
 .wk-switch {
@@ -38,7 +46,7 @@
 .wk-range {
   min-width: 14.5em;
   text-align: center;
-  font-size: 15px;
+  font-size: var(--fs-3);
   font-weight: 700;
 }
 
@@ -91,51 +99,6 @@
 
 .wk-tv {
   flex: none;
-}
-
-/* 数の札 */
-.wk-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9.5em, 1fr));
-  gap: var(--s3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.wk-tile {
-  display: grid;
-  gap: 2px;
-  align-content: start;
-  min-width: 0;
-  padding: 12px 14px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r3);
-}
-
-.wk-tile .k {
-  font-size: 12.5px;
-  color: var(--muted);
-}
-
-.wk-tile .v {
-  font-size: 34px;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: 0;
-  font-variant-numeric: proportional-nums;
-}
-
-.wk-tile .v small {
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--muted);
-}
-
-.wk-tile .s {
-  font-size: 12.5px;
-  color: var(--muted);
 }
 
 /* 差の原因: 横棒（原因の名前・棒・割合と局面の数）。棒は 1 色。0〜100% の細い溝つき */
@@ -835,7 +798,11 @@
 
   .wk-range {
     min-width: 0;
-    font-size: 14px;
+  }
+
+  /* 見出しの下の行に折り返したとき、切り替えは左に寄せる（右に寄せると、題との間が離れすぎる） */
+  .wk-actions {
+    margin-left: 0;
   }
 
   .dp {

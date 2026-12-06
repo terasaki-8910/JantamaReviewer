@@ -32,15 +32,16 @@ import { ChartTipProvider } from './week/ChartTip';
 export const MY_TRACK_HINT =
   '自分が切るたびの、場面の向聴数です（迷いのカードの「1向聴」と同じ数え方。ツモったあとの手から、いちばん進む打牌のあとの数）。線が上がるほど、聴牌に近づいています。丸は迷い、菱形は悪手、三角は聴牌になった打牌です。矢印キーで点を選ぶ（マウスを乗せる）と、内容が出ます。';
 
-/** 取り込んだ結果の牌譜を再生して作る、半荘ごとのもの（開いたときに 1 回だけ作る）。 */
-interface GameModel {
+/** 取り込んだ結果の牌譜を再生して作る、半荘ごとのもの（開いたときに 1 回だけ作る）。「見る順」（ReviewOrder）も、同じものを使う。 */
+export interface GameModel {
   game: ImportedGame;
   timeline: ReplayTimeline;
 }
 
 const MODEL_CACHE = new WeakMap<MortalReport, GameModel | null>();
 
-function modelOf(report: MortalReport): GameModel | null {
+/** 結果の牌譜を再生して、半荘と時間軸にする（結果ごとに 1 回。再生できなければ null）。 */
+export function gameModelOf(report: MortalReport): GameModel | null {
   if (MODEL_CACHE.has(report)) return MODEL_CACHE.get(report) ?? null;
   let model: GameModel | null = null;
   try {
@@ -67,7 +68,7 @@ export function MyShantenTrack({ report, position, label, markKeys }: MyShantenT
   const id = useId();
   const [shown, setShown] = useState(false);
   const rows = useMemo<TrackRow[] | null>(() => {
-    const model = modelOf(report);
+    const model = gameModelOf(report);
     if (model === null) return null;
     try {
       const scenes = listReplayScenes(model.timeline, model.game.decisions, { markKeys });

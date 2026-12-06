@@ -12,6 +12,111 @@
 */
 
 /*
+  ================= 半荘のページの見出し: この半荘の数の帯（UI の一新 3.3・5.2。U-48 の 1 行を帯にした形） =================
+  見出し（.head.session-head）の中の、題と主な操作の下の全幅。作りは app.css の .metric-strip（週の集計・成績と同じ並べ方: 欄を列にそろえる）。
+  欄は 段階・Rating / AI 一致率 / 類似度 / 悪手率 / 迷い。AI との比べの 3 つの欄は、AI を隠す検査のために 1 つの div.head-metrics の中に
+  置いてあるので（AiMetricsLine）、その箱は作らず（display: contents）、3 つの欄を帯の欄として並べる。
+
+  列の数: 5 欄（段階も AI の比べもある）は、帯の初めのとおり 5・3・2 列。欄が減るときは、余りが出ない列にする:
+  段階が無い 4 欄は 4・2・2 列、AI の比べが無い 2 欄は 2・2・2 列、迷いだけの 1 欄は 1 列（--cols・--cols-mid・--cols-sm）。
+  欄は div.head-metrics の中にあり、帯の直下の欄ではないので、app.css の「空いた所の上の欄」の罫は、ここで欄の位置で書く
+  （5 欄だけが空きを持つ: 3 列は 3 つ目の類似度、2 列は 4 つ目の悪手率）。
+
+  説明のアイコン（InfoTip）も同じ div の中にあるので、帯の欄としては数えず、悪手率の欄の右下に重ねて置く
+  （帯の面の中の絶対位置。格子の線で、悪手率の欄と同じ区画に置く。区画は、列の数と欄の数で決まるので、--tip-col・--tip-row で替える）。
+  説明の重なりは、アイコンの上に出て、上に入らないときだけ下に出る。右下に置くと、広い幅（上に入らない）では帯の下に出て、数にかからない。
+  狭いとき（本文 600px 未満）は右上に置く（見出しが縦に伸びて、上に入るので、帯にかからない）。
+*/
+.session-strip {
+  --tip-col: 4;
+  --tip-row: 1;
+
+  position: relative;
+  flex: 1 0 100%;
+  margin-top: var(--s2);
+}
+
+.session-strip .head-metrics {
+  display: contents;
+}
+
+.session-strip:not(:has(> .head-score)) {
+  --cols: 4;
+  --cols-mid: 2;
+  --tip-col: 3;
+}
+
+.session-strip:not(:has(> .head-metrics)) {
+  --cols: 2;
+  --cols-mid: 2;
+}
+
+.session-strip:not(:has(> .head-score), :has(> .head-metrics)) {
+  --cols: 1;
+  --cols-mid: 1;
+  --cols-sm: 1;
+}
+
+.session-strip .head-score .ms-value {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.session-strip .infotip {
+  position: absolute;
+  grid-column: var(--tip-col) / span 1;
+  grid-row: var(--tip-row) / span 1;
+  place-self: end;
+  margin: 0 var(--s2) var(--s2) 0;
+}
+
+@container main (width < 700px) {
+  .session-strip {
+    --tip-col: 1;
+    --tip-row: 2;
+  }
+
+  .session-strip .head-score + .head-metrics > .ms-cell:nth-child(2) {
+    box-shadow:
+      -1px -1px 0 0 var(--line),
+      inset 0 -1px 0 0 var(--line);
+  }
+}
+
+@container main (width < 420px) {
+  .session-strip {
+    --tip-col: 2;
+    --tip-row: 2;
+  }
+
+  .session-strip .head-score + .head-metrics > .ms-cell:nth-child(2) {
+    box-shadow: -1px -1px 0 0 var(--line);
+  }
+
+  .session-strip .head-score + .head-metrics > .ms-cell:nth-child(3) {
+    box-shadow:
+      -1px -1px 0 0 var(--line),
+      inset 0 -1px 0 0 var(--line);
+  }
+}
+
+/* 4 欄（段階の欄が無い）は、700px 未満も 420px 未満も 2 列で、悪手率は 3 つ目（左の列の 2 行目）。上の 5 欄の置き場所に勝たせる */
+@container main (width < 700px) {
+  .session-strip:not(:has(> .head-score)) {
+    --tip-col: 1;
+    --tip-row: 2;
+  }
+}
+
+@container main (width < 600px) {
+  .session-strip .infotip {
+    align-self: start;
+    margin: var(--s2) var(--s2) 0 0;
+  }
+}
+
+/*
   迷いの見出しと同じ行に、静かな状態の 1 行を添える（前の作り方で読んだ半荘を読み直している間。F11）。
   出入りしても、カードの位置は動かない。狭い幅では、見出しの下の行に回る。見出しの下の余白は、この行が持つ
 */
@@ -27,7 +132,11 @@
   margin: 0;
 }
 
-/* ================= 迷いの画像カード ================= */
+/*
+  ================= 迷いの画像カード（3 列の縦長のカード。R7-4。UI の一新の修正 4 で、横長から戻した） =================
+  写真が上（16:9 の箱。画像は切り取らず箱に収める）、本文が下（1 行目: 「迷いN」・時刻・右端に「この局面を解く」）。
+  列の数は、幅が足りるだけ（1 枚の幅 264px 以上。1280px の窓で 3 列、390px で 1 列）。
+*/
 .marks {
   list-style: none;
   margin: 0;
@@ -139,6 +248,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
   padding: 10px 12px 12px;
   border-top: 1px solid var(--line);
 }
@@ -148,6 +258,28 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--s2);
+}
+
+/*
+  本文の 1 行目: 「迷いN」・時刻を左に、「この局面を解く」（副のボタン）を右端に置く。3 列の 1 枚の幅（本文は 240px ほどから）に
+  3 つが収まらないときは、ボタンが次の行へ回る（右端のまま。ボタンは縮めない）
+*/
+.mcard .mtop {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--s1) var(--s3);
+  margin-bottom: var(--s1);
+}
+
+.mcard .mtop .solve {
+  flex: none;
+  margin-left: auto;
+}
+
+.mcard .solve .ic {
+  width: 16px;
+  height: 16px;
 }
 
 .mlabel {
@@ -205,9 +337,10 @@
   overflow-wrap: anywhere;
 }
 
-.msub .link-btn {
-  min-height: 24px;
+.msub .btn.quiet {
   flex: none;
+  margin-block: -3px;
+  margin-right: calc(-1 * var(--s2));
 }
 
 /* 推定の印。選んだのではないので、色は付けない（枠だけ）。「選んである」は、accent の札 */
@@ -443,31 +576,15 @@
   overflow-x: auto;
 }
 
-.tbl {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-}
-
+/*
+  作りは app.css の .data-table（table 要素に .tbl と .data-table の両方を付ける）: 見出しの行は 12px 薄墨・行の高さ 40px・罫は --line・
+  数の列（.num）は右寄せの等幅。ここは、この表だけの違い（折り返さない・両端の余白・半荘全体の行の罫・狭いときの 2 行のかたまり）
+*/
 .tbl th,
 .tbl td {
-  height: 42px;
-  padding: 0 var(--s3);
-  border-top: 1px solid var(--line);
-  text-align: left;
   white-space: nowrap;
 }
 
-.tbl thead th {
-  height: 32px;
-  border-top: 0;
-  border-bottom: 1px solid var(--line-strong);
-  color: var(--muted);
-  font-size: 12.5px;
-  font-weight: 700;
-}
-
-.tbl tbody th,
 .tbl tfoot th {
   font-weight: 400;
 }
@@ -486,12 +603,6 @@
 .tbl td:last-child {
   padding-right: 0;
   text-align: right;
-}
-
-.tbl .num {
-  text-align: right;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
 }
 
 .self {
@@ -602,10 +713,10 @@
 .tbl-note {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
   max-width: 760px;
   margin: var(--s3) 0 0;
-  font-size: 12.5px;
+  font-size: var(--fs-2);
   color: var(--muted);
 }
 
@@ -663,11 +774,17 @@
     min-height: 0;
     padding: 0;
     border-top: 0;
+    border-bottom: 0;
   }
 
   .tbl tfoot th,
   .tbl tfoot td {
     border-top: 0;
+  }
+
+  /* .data-table の tbody th（高さ 40px）は、見出し 1 つぶんの詳しさが上なので、同じ詳しさで高さを戻す */
+  .tbl tbody th {
+    height: auto;
   }
 
   .tbl tbody th,
@@ -862,12 +979,12 @@ body.lb-open {
   white-space: normal;
 }
 
-/* 札が 1 行に収まる局は、札の無い局と同じ行の高さ（42px）にする: 札 28px + 上下 6px + 罫線 1px */
+/* 札が 1 行に収まる局は、札の無い局と同じ行の高さ（--row-h の 40px）にする: 札 28px + 上下 5px + 罫線 1px */
 .mk-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 6px 0;
+  padding: 5px 0;
 }
 
 .mk-chip {
@@ -1050,11 +1167,6 @@ body.lb-open {
 
 .mcard .mctl {
   margin-top: var(--s1);
-}
-
-/* メモの欄の下の「この局面を解く」は、欄から少し離す（下端に置くボタンなので、メモが無いときの余白は、これまでのまま） */
-.mcard .memo + .msolve {
-  padding-top: var(--s3);
 }
 
 /* 迷いマークの無いメモのカード: 画像の代わりに、同じ大きさの箱（カードの高さがそろう） */
@@ -1433,7 +1545,7 @@ body.lb-open {
   overflow: hidden;
   color: var(--ink);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--fs-2);
   line-height: 28px;
   text-decoration: underline;
   text-decoration-color: var(--line-strong);
@@ -1462,4 +1574,126 @@ a.btn:hover {
 .naga-acts .naga-ic {
   width: 14px;
   height: 14px;
+}
+
+/*
+  ================= 見る順（UI の一新 3.3・5.2。ReviewOrder.tsx） =================
+  細かいミス → 悪手 → 迷い の 1 本の一覧。行は 1 つのボタン（.list-row の形）: 札 | 局・本場・巡目 | 2 行目（手の種類 · 向聴数） | 右の印。
+  行どうしは細い罫で区切る（カードにしない）。解決した場面は、場所と札を静かな色にして残す（透明にはしない。読める濃さを保つ）。
+  狭いとき（本文 600px 未満）は、札の行の下に、場所と 2 行目が並ぶ。色はトークンだけ。
+*/
+.review-order .ro-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.review-order .ro-list > li {
+  border-bottom: 1px solid var(--line);
+}
+
+.ro-row {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) 10.5rem minmax(0, 1fr) var(--s4);
+  align-items: center;
+  gap: var(--s3);
+  border-radius: 0;
+}
+
+.ro-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.ro-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  min-width: 0;
+}
+
+.ro-row .tag.mis {
+  background: transparent;
+  border-color: var(--ink);
+}
+
+.ro-where {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ro-sub {
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--fs-2);
+}
+
+.ro-resolved {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--ink);
+  font-weight: 700;
+  vertical-align: bottom;
+}
+
+.review-order .ro-resolved .ic {
+  width: 13px;
+  height: 13px;
+}
+
+.review-order .ro-row > .ic {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+
+.ro-row[data-resolved="1"] .ro-where {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.ro-row[data-resolved="1"] .tag {
+  background: transparent;
+  border-color: var(--line-strong);
+  color: var(--muted);
+}
+
+.review-order .ro-more {
+  margin-top: var(--s2);
+  padding-inline: var(--s3);
+}
+
+/* 「ほか N 件」の、開けることを示す下向きの山形（文字のあと。静かなボタンのまま） */
+.review-order .ro-more .ic {
+  width: 16px;
+  height: 16px;
+}
+
+@container main (width < 600px) {
+  .ro-row {
+    grid-template-columns: auto minmax(0, 1fr) var(--s4);
+    grid-template-areas:
+      "tags tags icon"
+      "where sub icon";
+    row-gap: var(--s1);
+    padding-block: var(--s2);
+  }
+
+  .ro-row .ro-tags {
+    grid-area: tags;
+  }
+
+  .ro-row .ro-where {
+    grid-area: where;
+  }
+
+  .ro-row .ro-sub {
+    grid-area: sub;
+  }
+
+  .review-order .ro-row > .ic {
+    grid-area: icon;
+  }
 }

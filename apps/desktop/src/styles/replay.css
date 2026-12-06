@@ -24,20 +24,6 @@
   height: 16px;
 }
 
-.mcard .msolve {
-  margin-top: auto;
-  padding-top: 4px;
-}
-
-.mcard .msolve .btn {
-  width: 100%;
-}
-
-.mcard .msolve .btn .ic {
-  width: 16px;
-  height: 16px;
-}
-
 /* ================= 通して見る画面 ================= */
 .rp {
   /*
@@ -134,18 +120,58 @@
   white-space: nowrap;
 }
 
-.pb-steps {
+/*
+  意味ごとにつないだ組（UI の一新 5.5）: 手・判断・局（.pb-steps）、悪手（.jump[data-kind="mismatch"]）、迷い（.jump[data-kind="doubt"]）の 3 つ。
+  縁は組の外側だけ（--line-strong。押せる部品の縁）。中のボタンは縁なしで、つなぎ目は細い罫（--line）。DOM・Tab の順・名前は、そのまま。
+  組の中は折り返さない（折り返すのは組ごと）。ボタンは 28px で、縁と合わせて、これまでの 30px と同じ高さ。overflow は切らない（フォーカスの輪が切れないように）。
+*/
+.pb-steps,
+.jump {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 0;
   min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r2);
 }
 
-.pb-steps .btn {
+.pb-steps > * + *,
+.jump > * + * {
+  border-left: 1px solid var(--line);
+}
+
+.pb-steps .btn,
+.jump .btn {
   min-width: 32px;
+  min-height: 28px;
   padding: 0 7px;
   gap: 4px;
+  border: 0;
+  border-radius: 0;
+}
+
+.pb-steps > :first-child,
+.jump > :first-child {
+  border-radius: calc(var(--r2) - 1px) 0 0 calc(var(--r2) - 1px);
+}
+
+.pb-steps > :last-child,
+.jump > :last-child {
+  border-radius: 0 calc(var(--r2) - 1px) calc(var(--r2) - 1px) 0;
+}
+
+/* 乗せたとき・フォーカスのとき: 縁（つなぎ目）の色は変えない。輪は、隣のボタンより前に出す */
+.pb-steps .btn:hover:not(:disabled),
+.jump .btn:hover:not(:disabled) {
+  border-color: var(--line);
+}
+
+.pb-steps .btn:focus-visible,
+.jump .btn:focus-visible {
+  position: relative;
+  z-index: 1;
 }
 
 .pb-steps .btn .ic {
@@ -169,13 +195,13 @@
 .pb-steps .btn:disabled,
 .pb-jumps .btn:disabled {
   background: transparent;
-  border-color: var(--line);
 }
 
 .pos {
   box-sizing: border-box;
   min-width: 70px;
-  padding: 0 4px;
+  padding: 0 6px;
+  line-height: 28px;
   font-family: var(--font-mono);
   font-size: 12.5px;
   color: var(--muted);
@@ -202,17 +228,11 @@
   min-width: 0;
 }
 
-.jump {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-}
-
 .jump-l {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  padding: 0 var(--s2);
   font-size: 12.5px;
   color: var(--muted);
   white-space: nowrap;
@@ -254,12 +274,6 @@
   border: 0;
 }
 
-.jump .btn {
-  min-width: 32px;
-  padding: 0 7px;
-  gap: 4px;
-}
-
 .jump .jc {
   display: inline-grid;
   place-items: center;
@@ -278,7 +292,7 @@
 }
 
 /*
-  「細かいミスだけ」（F17）: 入のときは、チェックの印と、accent の枠・文字。
+  「細かいミスだけ」（F17）: 入のときは、チェックの印と、accent の淡い塗り・文字（組の中なので、枠ではなく塗りで示す）。
   中くらいの幅では、文字を省いて四角の印だけにする（位置の帯の細かいミスの印と同じ四角。入のときは塗る）。名前は読み上げと title に残る。
   読みの切り替え（reads.css・ReadsToggle）は同じ見た目を共有するが、卓の上の 1 行にあり、この規則の対象ではない（`.jump` の中だけ）
 */
@@ -287,7 +301,11 @@
   gap: 6px;
 }
 
-.jump .fm-toggle[aria-pressed="true"],
+.jump .fm-toggle[aria-pressed="true"] {
+  background: var(--accent-fill);
+  color: var(--accent);
+}
+
 .reads-group .fm-toggle[aria-pressed="true"] {
   border-color: var(--accent);
   color: var(--accent);
@@ -404,12 +422,19 @@
   padding: var(--pin) 0;
 }
 
+/*
+  位置の帯の地は、静かに（UI の一新 5.5。ref-16 の時間軸）: 縁を濃い線（--line-strong）から薄い線（--line）に、
+  局の境の濃い線をやめて、帯の面（--surface）の 2px の隙間にする。地は今までの --bg のまま（--hover の地にすると、ダークで、進んだ分の塗りの上のラベル
+  --muted が 4.5:1 に届かない。axe）。いまの位置の線（accent）・進んだ分の淡い塗り・印（形と大きさ）・ラベルは、そのまま。
+  高さは今までの 26px のまま。細くすると、卓を置く場所が高くなり、卓が大きくなって、中央の箱の中身が 150px を超える（1280×800 の通して見る画面が、
+  聴牌の確率を卓の上の 1 行に出す大きさから、席の札に替わる。reads.browser.test.ts の U-53）。
+*/
 .tl-track {
   position: relative;
   display: flex;
   height: 26px;
   background: var(--bg);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line);
   border-radius: var(--r2);
   overflow: hidden;
   cursor: pointer;
@@ -437,7 +462,7 @@
   align-items: center;
   min-width: 0;
   padding: 0 5px;
-  border-left: 1px solid var(--line-strong);
+  border-left: 2px solid var(--surface);
   font-size: 11.5px;
   color: var(--muted);
   white-space: nowrap;

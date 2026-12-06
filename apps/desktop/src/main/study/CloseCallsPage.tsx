@@ -78,23 +78,25 @@ export function CloseCallsPage({ onOpen, onToday }: CloseCallsPageProps) {
               <span className="fill" style={{ '--p': total === 0 ? 0 : (answered / total).toFixed(3) } as CSSProperties} />
             </div>
           </div>
-          {firstUnanswered >= 0 && (
-            <button
-              type="button"
-              className="btn primary lg"
-              onClick={() => {
-                const item = items[firstUnanswered];
-                if (item !== undefined) onOpen(item.problem.sessionId, item.problem.key);
-              }}
-            >
-              {answered > 0 ? `続きから（${firstUnanswered + 1}問目）` : '出題を始める'}
-            </button>
-          )}
-          {moreCount > 0 && (
-            <button type="button" className={unanswered === 0 ? 'btn primary lg' : 'btn lg'} onClick={closeCalls.showMore}>
-              もう {moreCount}問
-            </button>
-          )}
+          <div className="q-acts">
+            {firstUnanswered >= 0 && (
+              <button
+                type="button"
+                className="btn primary lg"
+                onClick={() => {
+                  const item = items[firstUnanswered];
+                  if (item !== undefined) onOpen(item.problem.sessionId, item.problem.key);
+                }}
+              >
+                {answered > 0 ? `続きから（${firstUnanswered + 1}問目）` : '出題を始める'}
+              </button>
+            )}
+            {moreCount > 0 && (
+              <button type="button" className={unanswered === 0 ? 'btn primary lg' : 'btn lg'} onClick={closeCalls.showMore}>
+                もう {moreCount}問
+              </button>
+            )}
+          </div>
         </div>
         <p className="q-rule">
           {ratioText(study.closeCallRatio)}の打牌の判断を、実戦の打牌を問わず、ランダムに選んでいます。同じ局の問題は続けて出しません。答えは出題の答えとして記録します。

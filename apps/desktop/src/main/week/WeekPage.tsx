@@ -23,7 +23,7 @@ import { ChartTipProvider } from './ChartTip';
 import { ImportedStatsSection } from './ImportedStatsSection';
 import { CausesSection, EvaluationSection, FocusSection, PhaseSection, TilesSection } from './WeekSections';
 import { buildImportedStats } from './importedStats';
-import { summarizeWeeks, weekBounds, weekRangeText, weeksEndingAt } from './weekModel';
+import { summarizeWeeks, weekBounds, weekLedeSentences, weekRangeText, weeksEndingAt } from './weekModel';
 import { buildWeekSource, earliestWeek } from './weekSource';
 import { useWeekRecords } from './useWeekRecords';
 
@@ -80,30 +80,28 @@ export function WeekPage({ sessions, summaries }: WeekPageProps) {
 
   if (!ready || byWeek === null) {
     return error === null ? (
-      <StudyNotice title="週の集計">読み込み中です。</StudyNotice>
+      <StudyNotice title="週の集計" doc="wide">読み込み中です。</StudyNotice>
     ) : (
-      <StudyNotice title="週の集計" alert>
+      <StudyNotice title="週の集計" alert doc="wide">
         答えの記録を読めませんでした: {error}
       </StudyNotice>
     );
   }
   const summary = byWeek.get(week);
   if (summary === undefined) return null;
+  const ledeSentences = weekLedeSentences(summary);
   const previousWeek = addDays(week, -7);
   const windowProps = { weeks, byWeek, summary, isCurrent };
   const importedSection = imported === null ? null : <ImportedStatsSection stats={imported} />;
 
   return (
     <ChartTipProvider>
-      <header className="head qhead">
-        <div className="q-main">
-          <div className="q-l">
-            <h1 className="title">週の集計</h1>
-          </div>
+      <header className="page-head">
+        <div className="page-lead">
+          <h1 className="page-title">週の集計</h1>
         </div>
-      </header>
-      <div className="page">
-        <div className="wk-head">
+        {/* 週の切り替えは、見出しの右（.page-actions）。「今週」の札は、切り替えのとなり */}
+        <div className="page-actions wk-actions">
           <div className="wk-switch" role="group" aria-label="週を選ぶ">
             <button
               type="button"
@@ -140,6 +138,18 @@ export function WeekPage({ sessions, summaries }: WeekPageProps) {
           </div>
           {isCurrent && <span className="tag">今週</span>}
         </div>
+      </header>
+      <div className="page">
+        {/* ひとこと: その週を言う決まった文（数だけから作る。判断ごとの AI の答えは入れない）。答えの無い週は、段ごと出さない（各区画が「この週は、…がありません。」と言う） */}
+        {ledeSentences.length > 0 && (
+          <p className="lede wk-lede">
+            {ledeSentences.map((sentence) => (
+              <span className="wk-lede-s" key={sentence}>
+                {sentence}
+              </span>
+            ))}
+          </p>
+        )}
         <TilesSection summary={summary} isCurrent={isCurrent} />
         <CausesSection {...windowProps} week={week} />
         <PhaseSection summary={summary} />

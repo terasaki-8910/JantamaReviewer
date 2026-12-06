@@ -56,7 +56,7 @@ function BarList({ bars, discard, dora }: EvaluationProps) {
 export function Evaluation({ bars, discard, dora }: EvaluationProps) {
   return (
     <div className="q-sec" data-ai="eval">
-      <h2 className="sec-title">AIの評価（Mortal）</h2>
+      <h2 className="sec-title compact">AIの評価（Mortal）</h2>
       <BarList bars={bars} discard={discard} dora={dora} />
     </div>
   );
@@ -73,7 +73,7 @@ interface RiichiEvaluationProps {
 export function RiichiEvaluation({ reveal, past, dora }: RiichiEvaluationProps) {
   return (
     <div className="q-sec" data-ai="eval">
-      <h2 className="sec-title">AIの評価（Mortal）</h2>
+      <h2 className="sec-title compact">AIの評価（Mortal）</h2>
       <p className="quiet" data-ai="riichi-line">
         {reveal.line}
       </p>

@@ -40,8 +40,11 @@ import { ReplayIcon } from './replay/ReplayIcons';
  *   （局が 1 つなら、局は選んである）
  * - 手で選ぶ（読めない・合う局が無い）: 「手で選ぶ」（局のメニュー → 判断のメニュー。半荘のすべての判断から）
  * 結びつけの欄の下に、終局直後のメモの欄（`memo`。「候補」「理由（1行）」。F4、U-28）。取り込む前の半荘のカードにも出る。
- * 判断が決まっているカードには、下端に「この局面を解く」を置く（押すと、半荘を通して見る画面を、その局面で開く。F9・F12）。
+ * 判断が決まっているカードには、1 行目の右端に「この局面を解く」を置く（副のボタン。押すと、半荘を通して見る画面を、その局面で開く。F9・F12）。
  * 局面が決まっていない（手で選ぶ）カードには、置かない。
+ *
+ * 形（UI の一新 3.3）: 1 行 1 枚の横長のカード。左に写真（16:9）、右に本文（1 行目「迷いN」と時刻と「この局面を解く」、局面、スクショから読んだ値、
+ * 自分の行動と「選び直す」（静かなボタン）、結びつけの欄、メモの欄）。狭い幅（390px）は、写真が上。見た目は styles/hanchan.css の `.mcard`。
  *
  * 局の評価の表の「迷い」の札を押すと、このカードへ移る（U-27）。そのため、カードは、キーボードの位置を受けられ（`tabIndex=-1`）、
  * 移ったあとの少しの間は、目立たせる（`flash`）。
@@ -99,22 +102,20 @@ export function MarkCard({ mark, number, resolved, decisions, onOpenImage, onCho
             迷い{number}
           </h3>
           <span className="mclock">{clock}</span>
-        </div>
-        {resolved !== null && <LinkArea number={number} resolved={resolved} decisions={decisions} onChoose={onChoose} />}
-        {memo}
-        {resolved !== null && resolved.resolution.kind === 'linked' && onSolve !== undefined && (
-          <div className="msolve">
+          {resolved !== null && resolved.resolution.kind === 'linked' && onSolve !== undefined && (
             <button
               type="button"
-              className="btn tonal solve"
+              className="btn solve"
               aria-label={`この局面を解く（迷い${number}）`}
               onClick={() => onSolve(resolved.resolution.kind === 'linked' ? resolved.resolution.ref.key : '')}
             >
               <ReplayIcon name="play" />
               この局面を解く
             </button>
-          </div>
-        )}
+          )}
+        </div>
+        {resolved !== null && <LinkArea number={number} resolved={resolved} decisions={decisions} onChoose={onChoose} />}
+        {memo}
       </div>
     </article>
   );
@@ -213,7 +214,7 @@ function LinkArea({ number, resolved, decisions, onChoose }: LinkAreaProps) {
               {estimated && <span className="tag est">{ESTIMATE_TAG}</span>}
               <span>自分：{linked.ref.actionLabel}</span>
             </span>
-            <button type="button" className="link-btn" ref={rechooseRef} aria-label={`迷い${number}を選び直す`} onClick={startRechoose}>
+            <button type="button" className="btn quiet sm" ref={rechooseRef} aria-label={`迷い${number}を選び直す`} onClick={startRechoose}>
               選び直す
             </button>
           </p>

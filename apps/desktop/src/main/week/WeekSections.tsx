@@ -58,65 +58,49 @@ const edgeLabels = (weeks: readonly string[]): readonly [string, string] => [sla
 
 // ---- 今週の数 ----
 
-function Tile({ k, value, sub }: { k: string; value: ReactNode; sub: string }) {
+/** 指標の帯の 1 欄: ラベル・大きな数（単位つき）・補足の 1 行。 */
+function Cell({ k, value, unit, sub }: { k: string; value: ReactNode; unit?: string; sub: string }) {
   return (
-    <li className="wk-tile">
-      <span className="k">{k}</span>
-      <span className="v">{value}</span>
-      <span className="s">{sub}</span>
+    <li className="ms-cell wk-tile">
+      <span className="ms-label">{k}</span>
+      <span className="ms-value">
+        {value}
+        {unit !== undefined && <span className="ms-unit">{unit}</span>}
+      </span>
+      <span className="ms-sub">{sub}</span>
     </li>
   );
 }
 
+/**
+ * 今週の数: 1 枚の面を縦の罫で区切る帯（`.metric-strip`。UI の一新 4.4・5.7）。数・並び・補足の行は、これまでの 5 枚の札と同じ。
+ * 見出しは、ページの頭の「ひとこと」のすぐ下に帯が来る形（設計 5.7）にするため、見た目では隠す（読み上げと区画の目印には残す）。
+ * `wk-tiles`・`wk-tile` は、試験が使う目印として残す。
+ */
 export function TilesSection({ summary: s, isCurrent }: Pick<WindowProps, 'summary' | 'isCurrent'>) {
   const id = useId();
   const title = isCurrent ? '今週の数' : 'この週の数';
   return (
     <section className="wk-sec" aria-labelledby={id}>
-      <h2 className="sec-title" id={id}>
+      <h2 className="sec-title sr-only" id={id}>
         {title}
       </h2>
-      <ul className="wk-tiles" aria-label={title}>
-        <Tile
-          k="解いた問題"
-          value={
-            <>
-              {s.answers}
-              <small>問</small>
-            </>
-          }
-          sub={`出題 ${s.quiz}・解き直し ${s.review}`}
-        />
-        <Tile
+      <ul className="metric-strip wk-tiles" aria-label={title}>
+        <Cell k="解いた問題" value={s.answers} unit="問" sub={`出題 ${s.quiz}・解き直し ${s.review}`} />
+        <Cell
           k="正解率"
-          value={
-            s.correctPercent === null ? (
-              '—'
-            ) : (
-              <>
-                {s.correctPercent}
-                <small>%</small>
-              </>
-            )
-          }
+          value={s.correctPercent === null ? '—' : s.correctPercent}
+          unit={s.correctPercent === null ? undefined : '%'}
           sub={s.answers === 0 ? 'まだ答えがありません' : `${s.correct} / ${s.answers}問`}
         />
-        <Tile
+        <Cell
           k="答えの AI 一致率"
-          value={
-            s.topMatchPercent === null ? (
-              '—'
-            ) : (
-              <>
-                {s.topMatchPercent}
-                <small>%</small>
-              </>
-            )
-          }
+          value={s.topMatchPercent === null ? '—' : s.topMatchPercent}
+          unit={s.topMatchPercent === null ? undefined : '%'}
           sub={s.answers === 0 ? '' : `${s.topMatched} / ${s.answers}問`}
         />
-        <Tile k="迷いマーク" value={s.marks} sub={s.marks === 0 ? '' : `うち答えたもの ${s.marksAnswered}`} />
-        <Tile k="半荘" value={s.games} sub={s.games === 0 ? '' : '取り込んだ半荘'} />
+        <Cell k="迷いマーク" value={s.marks} sub={s.marks === 0 ? '' : `うち答えたもの ${s.marksAnswered}`} />
+        <Cell k="半荘" value={s.games} sub={s.games === 0 ? '' : '取り込んだ半荘'} />
       </ul>
     </section>
   );

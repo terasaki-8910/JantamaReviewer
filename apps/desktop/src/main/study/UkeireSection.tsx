@@ -408,7 +408,7 @@ export function UkeireSection({ box, dora }: SectionProps) {
   return (
     <div className="q-sec" data-ai="ukeire-box">
       <div className="sec-head">
-        <h2 className="sec-title">受け入れ枚数</h2>
+        <h2 className="sec-title compact">受け入れ枚数</h2>
         <InfoTip label="受け入れ枚数の操作の説明" id="uk-hint">
           行を押すと、受け入れ牌と枚数・残りの一覧を開きます。
         </InfoTip>

@@ -161,6 +161,11 @@ interface SidebarProps extends HeaderToolsProps {
   /** サイドバーの要素。引き出しを開いたとき、キーボードの位置を最初に置く所。 */
   sideRef: Ref<HTMLElement>;
   onImport: () => void;
+  /**
+   * 「検討結果を取り込む」を塗りの主なボタンにするか。結果を取り込んだ半荘がまだ 1 つも無く、いまのページに塗りの取り込みの操作が無いときだけ true
+   * （取り込みのページと、取り込み前の半荘のページでは false）。1 つでも取り込んだあとは縁のボタン（ページの主な操作と競わない）。
+   */
+  importPrimary: boolean;
   onSettings: () => void;
   onToggleTheme: () => void;
   /** 今日の出題の、まだ答えていない問題の数。読み込み中は null（数を出さない）。 */
@@ -202,6 +207,7 @@ export function Sidebar({
   toggleRef,
   sideRef,
   onImport,
+  importPrimary,
   onSettings,
   onToggleTheme,
   todayCount,
@@ -244,7 +250,7 @@ export function Sidebar({
         <div className="side-top">
           <button
             type="button"
-            className="btn primary import"
+            className={importPrimary ? 'btn primary import' : 'btn import'}
             aria-current={view.kind === 'import' ? 'page' : undefined}
             title="検討結果を取り込む"
             onClick={onImport}

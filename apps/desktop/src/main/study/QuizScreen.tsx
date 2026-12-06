@@ -176,11 +176,11 @@ export function QuizScreen({
               {decision.kyokuLabel} {decision.junme}巡目
             </h1>
             <ul className="q-chips">
-              <li className="q-chip">{shantenTag(decision.shanten)}</li>
-              {mode === 'quiz' && <li className="q-chip">実戦：{actualText(decision)}</li>}
-              {markNumber !== null && <li className="q-chip is-doubt">迷い{markNumber}</li>}
-              {fineMiss && <li className="q-chip is-doubt">細かいミス</li>}
-              {badMove && <li className="q-chip is-mis">悪手</li>}
+              <li className="q-chip tag">{shantenTag(decision.shanten)}</li>
+              {mode === 'quiz' && <li className="q-chip tag">実戦：{actualText(decision)}</li>}
+              {markNumber !== null && <li className="q-chip tag doubt is-doubt">迷い{markNumber}</li>}
+              {fineMiss && <li className="q-chip tag doubt is-doubt">細かいミス</li>}
+              {badMove && <li className="q-chip tag mis is-mis">悪手</li>}
             </ul>
           </div>
         </div>

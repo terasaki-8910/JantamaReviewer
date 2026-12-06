@@ -214,7 +214,7 @@ export function WaitsPanel({ box, dora }: PanelProps) {
   return (
     <div className="wt-panel" data-ai="waits-box">
       <div className="sec-head">
-        <h2 className="sec-title">待ちと打点・待ちの形・符</h2>
+        <h2 className="sec-title compact">待ちと打点・待ちの形・符</h2>
         <InfoTip label="待ちと打点の説明" id="wt-hint">
           {WAIT_HINT}
         </InfoTip>

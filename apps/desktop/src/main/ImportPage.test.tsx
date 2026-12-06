@@ -66,13 +66,15 @@ beforeEach(() => {
 });
 
 describe('サイドバーの「検討結果を取り込む」', () => {
-  it('サイドバーの上に、主な操作として置く。押すと取り込みのページになり、いまのページに印が付く', async () => {
+  it('サイドバーの上に置く。押すと取り込みのページになり、いまのページに印が付く（半荘がまだ無いあいだは塗りの主なボタン。取り込みのページを開くと、いまのページの印の縁）', async () => {
     installTauriMock({ handlers: importHandlers([]) });
     const user = userEvent.setup();
     render(<App />);
     const side = screen.getByRole('complementary', { name: 'サイドバー' });
     const button = within(side).getByRole('button', { name: IMPORT_BUTTON });
-    expect(button).toHaveClass('primary');
+    expect(button).toHaveClass('btn', 'import');
+    // 半荘が 1 つも無い（初めて起動した）ので、どの画面にも塗りのボタンが無い。ここで塗りにする（読み込みが済むまでは縁のまま）
+    await waitFor(() => expect(button).toHaveClass('primary'));
     expect(button).not.toHaveAttribute('aria-current');
     // 見出し（サイドバーを閉じる・検索・← →）のすぐ下、行き先（今日の出題・解き直し・ログ・週の集計）より前にある。
     const order = Array.from(side.querySelectorAll('button')).map((b) => b.getAttribute('title'));
@@ -89,7 +91,35 @@ describe('サイドバーの「検討結果を取り込む」', () => {
     await user.click(button);
     expect(await screen.findByRole('heading', { level: 1, name: IMPORT_BUTTON })).toBeInTheDocument();
     expect(button).toHaveAttribute('aria-current', 'page');
+    expect(button).not.toHaveClass('primary');
     expect(screen.getByRole('button', { name: '設定' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('取り込み前の半荘しか無いときは、その半荘のページでは縁（ページに塗りの「この半荘に検討結果を取り込む」がある）、ほかのページでは塗り', async () => {
+    installTauriMock({ handlers: importHandlers([recordedSession()]) });
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: /\d+月\d+日/ });
+    const side = screen.getByRole('complementary', { name: 'サイドバー' });
+    const button = within(side).getByRole('button', { name: IMPORT_BUTTON });
+    expect(screen.getByRole('button', { name: 'この半荘に検討結果を取り込む' })).toHaveClass('primary');
+    expect(button).toHaveClass('btn', 'import');
+    expect(button).not.toHaveClass('primary');
+    await user.click(within(side).getByRole('button', { name: /^今日の出題/ }));
+    await waitFor(() => expect(button).toHaveClass('primary'));
+  });
+
+  it('結果を取り込んだ半荘が 1 つでもあれば、縁のボタン（塗りなし。ページの主な操作と競わない）。読み込みの途中も縁のまま', async () => {
+    const imported = { ...recordedSession(), report_path: 'C:\\data\\games\\20261009-190953\\report.json' };
+    installTauriMock({ handlers: importHandlers([imported, recordedSession('20261008-120000', 40 * HOUR)]) });
+    render(<App />);
+    const side = screen.getByRole('complementary', { name: 'サイドバー' });
+    const button = within(side).getByRole('button', { name: IMPORT_BUTTON });
+    // 半荘の一覧を読むまでは、どちらか分からないので、塗らない（起動のたびに塗りから縁へ変わって見えないように）
+    expect(button).not.toHaveClass('primary');
+    await screen.findByRole('heading', { level: 1, name: /\d+月\d+日/ });
+    expect(button).toHaveClass('btn', 'import');
+    expect(button).not.toHaveClass('primary');
   });
 });
 

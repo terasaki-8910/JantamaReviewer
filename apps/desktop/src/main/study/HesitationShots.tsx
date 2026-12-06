@@ -99,7 +99,7 @@ export function HesitationShots({ decisionKey, session, resolved, decisions, onR
 
   return (
     <section className="q-sec shots" aria-labelledby={headingId} data-shots="block" ref={thumbs}>
-      <h2 className="sec-title" id={headingId}>
+      <h2 className="sec-title compact" id={headingId}>
         迷いのスクショ
       </h2>
       <ul className="shot-list">

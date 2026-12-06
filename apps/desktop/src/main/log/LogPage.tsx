@@ -180,14 +180,14 @@ function RowItem({ row, showAnswers, today, onOpen }: { row: LogRow; showAnswers
         <span className="l-main">
           <span className="l-l1">
             <span className="l-t">{row.title}</span>
-            <span className="q-tag">{row.kindName}</span>
+            <span className="tag">{row.kindName}</span>
             {row.tags.map((tag) => (
-              <span className="q-tag" key={tag}>
+              <span className="tag" key={tag}>
                 {tag}
               </span>
             ))}
-            {row.markNumber !== null && <span className="q-tag doubt">迷い{row.markNumber}</span>}
-            {row.makaDiffers && <span className="q-tag maka">MAKA と食い違い</span>}
+            {row.markNumber !== null && <span className="tag doubt">迷い{row.markNumber}</span>}
+            {row.makaDiffers && <span className="tag maka">MAKA と食い違い</span>}
           </span>
           <span className="l-l2">
             <span className="nw">{row.where}</span>
@@ -196,7 +196,7 @@ function RowItem({ row, showAnswers, today, onOpen }: { row: LogRow; showAnswers
           {(row.causeLabels.length > 0 || row.principle !== '') && (
             <span className="l-l3">
               {row.causeLabels.map((label) => (
-                <span className="lchip" key={label}>
+                <span className="tag lchip" key={label}>
                   {label}
                 </span>
               ))}
@@ -265,30 +265,28 @@ export function LogPage({ state, onOpen }: LogPageProps) {
 
   if (!ready) {
     return error === null ? (
-      <StudyNotice title="ログ">読み込み中です。</StudyNotice>
+      <StudyNotice title="ログ" doc="narrow">読み込み中です。</StudyNotice>
     ) : (
-      <StudyNotice title="ログ" alert>
+      <StudyNotice title="ログ" alert doc="narrow">
         答えの記録を読めませんでした: {error}
       </StudyNotice>
     );
   }
   if (rows.length === 0) {
     return (
-      <StudyNotice title="ログ">
+      <StudyNotice title="ログ" doc="narrow">
         答えた問題がまだありません。今日の出題で答え合わせをすると、ここに並びます。
       </StudyNotice>
     );
   }
   return (
     <>
-      <header className="head qhead">
-        <div className="q-main">
-          <div className="q-l">
-            <h1 className="title">ログ</h1>
-          </div>
+      <header className="page-head narrow">
+        <div className="page-lead">
+          <h1 className="page-title">ログ</h1>
         </div>
       </header>
-      <div className="page">
+      <div className="page narrow">
         <Filters rows={rows} state={state} today={studyDay} />
         <div className="lbar">
           <p className="lsum" role="status">

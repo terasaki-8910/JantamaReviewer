@@ -47,7 +47,7 @@ export function ProblemRow({ n, problem, answered, resolved, next, onOpen }: Row
     <li>
       <button
         type="button"
-        className={`qrow${answered ? ' done' : ''}${next ? ' next' : ''}${resolved ? ' resolved' : ''}`}
+        className={`qrow list-row${answered ? ' done' : ''}${next ? ' next' : ''}${resolved ? ' resolved' : ''}`}
         data-resolved={resolved ? '1' : undefined}
         onClick={() => onOpen(problem.sessionId, problem.key)}
       >
@@ -57,7 +57,7 @@ export function ProblemRow({ n, problem, answered, resolved, next, onOpen }: Row
             <span className="t">
               {decision.kyokuLabel} {decision.junme}巡目
             </span>
-            {problem.markNumber !== null && <span className="q-tag doubt">迷い{problem.markNumber}</span>}
+            {problem.markNumber !== null && <span className="tag doubt">迷い{problem.markNumber}</span>}
           </span>
           <span className="l2">
             {KIND_NAME[decision.kind]} · {shantenTag(decision.shanten)} · <span className="nw">{formatSessionShort(problem.startedMs)} の半荘</span>
@@ -119,9 +119,9 @@ export function TodayPage({ onOpen, onRetry, onReviewAhead, onCloseCalls }: Toda
 
   if (!study.ready) {
     return study.error === null ? (
-      <StudyNotice title="今日の出題">読み込み中です。</StudyNotice>
+      <StudyNotice title="今日の出題" doc="narrow">読み込み中です。</StudyNotice>
     ) : (
-      <StudyNotice title="今日の出題" alert>
+      <StudyNotice title="今日の出題" alert doc="narrow">
         答えの記録を読めませんでした: {study.error}
       </StudyNotice>
     );
@@ -133,11 +133,11 @@ export function TodayPage({ onOpen, onRetry, onReviewAhead, onCloseCalls }: Toda
   if (items.length === 0 && rest.length === 0) {
     return (
       <>
-        <StudyNotice title="今日の出題">
+        <StudyNotice title="今日の出題" doc="narrow">
           出す問題がありません。検討結果を取り込んだ半荘に、AIとの差が大きい局面や、迷いに結びついた局面があると、ここに出ます。
         </StudyNotice>
         {closeAvailable && (
-          <div className="page">
+          <div className="page narrow">
             <CloseCallsLink onCloseCalls={onCloseCalls} />
           </div>
         )}
@@ -171,14 +171,12 @@ export function TodayPage({ onOpen, onRetry, onReviewAhead, onCloseCalls }: Toda
   };
   return (
     <>
-      <header className="head qhead">
-        <div className="q-main">
-          <div className="q-l">
-            <h1 className="title">今日の出題</h1>
-          </div>
+      <header className="page-head narrow">
+        <div className="page-lead">
+          <h1 className="page-title">今日の出題</h1>
         </div>
       </header>
-      <div className="page">
+      <div className="page narrow">
         <div className="q-top">
           <div className="q-prog">
             <div className="nums">
@@ -189,31 +187,33 @@ export function TodayPage({ onOpen, onRetry, onReviewAhead, onCloseCalls }: Toda
               <span className="fill" style={{ '--p': total === 0 ? 0 : (answered / total).toFixed(3) } as CSSProperties} />
             </div>
           </div>
-          {firstUnanswered >= 0 && (
-            <button
-              type="button"
-              className="btn primary lg"
-              ref={continueRef}
-              onClick={() => {
-                const item = items[firstUnanswered];
-                if (item !== undefined) onOpen(item.problem.sessionId, item.problem.key);
-              }}
-            >
-              {answered > 0 ? `続きから（${firstUnanswered + 1}問目）` : '出題を始める'}
-            </button>
-          )}
-          {showMore && (
-            <button type="button" className="btn primary lg" disabled={moreBusy} onClick={() => void pressMore()}>
-              もう {moreCount}問
-            </button>
-          )}
-          {retryIsPrimary && retryButton}
-          {showAhead && (
-            <button type="button" className="btn lg" onClick={onReviewAhead}>
-              解き直しを先に解く（{aheadCount}問）
-            </button>
-          )}
-          {!retryIsPrimary && retryButton}
+          <div className="q-acts">
+            {firstUnanswered >= 0 && (
+              <button
+                type="button"
+                className="btn primary lg"
+                ref={continueRef}
+                onClick={() => {
+                  const item = items[firstUnanswered];
+                  if (item !== undefined) onOpen(item.problem.sessionId, item.problem.key);
+                }}
+              >
+                {answered > 0 ? `続きから（${firstUnanswered + 1}問目）` : '出題を始める'}
+              </button>
+            )}
+            {showMore && (
+              <button type="button" className="btn primary lg" disabled={moreBusy} onClick={() => void pressMore()}>
+                もう {moreCount}問
+              </button>
+            )}
+            {retryIsPrimary && retryButton}
+            {showAhead && (
+              <button type="button" className="btn lg" onClick={onReviewAhead}>
+                解き直しを先に解く（{aheadCount}問）
+              </button>
+            )}
+            {!retryIsPrimary && retryButton}
+          </div>
         </div>
         {moreError !== null && (
           <p className="q-note" role="alert">

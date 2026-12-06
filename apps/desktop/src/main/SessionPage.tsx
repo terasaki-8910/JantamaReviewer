@@ -24,6 +24,7 @@ import { MEMO_INTRO, memoOfMark } from './memos';
 import { NAGA_OPEN_LABEL } from './naga';
 import { NagaSection } from './NagaSection';
 import { ReplayIcon } from './replay/ReplayIcons';
+import { ReviewOrder } from './ReviewOrder';
 import { IDLE_REREADS, type Rereads } from './rereadStore';
 import type { SummaryState } from './sessionSummaries';
 import { InfoTip } from './InfoTip';
@@ -150,6 +151,8 @@ export function SessionPage({
     () => (resolved ?? []).map((mark) => (mark.resolution.kind === 'linked' ? mark.resolution.ref.key : null)),
     [resolved],
   );
+  // この半荘で解決した判断の鍵（見る順の行を薄く残す）
+  const resolvedKeys = useMemo(() => new Set(Object.keys(session.resolved.decisions)), [session.resolved]);
   const myTrackBelow = useCallback(
     (row: HandRow) =>
       report === null ? null : (
@@ -250,10 +253,8 @@ export function SessionPage({
             ) : null}
           </h1>
           <p className="quiet">{subtitle(session, summary, doubtOnly)}</p>
-          {/* AI との比べ（F18、U-48）: 結果を取り込んで読めている半荘だけ（段階の印・Rating と同じとき）。迷いだけの設定でも出す */}
-          {ready !== null && aiMetrics !== null && aiMetrics.decisions > 0 && <AiMetricsLine metrics={aiMetrics} />}
         </div>
-        {(replayable || nagaUrl !== null || (ready !== null && ready.grade !== null)) && (
+        {(replayable || nagaUrl !== null) && (
           <div className="head-actions">
             {replayable && (
               <button type="button" className="btn primary" onClick={() => onOpenReplay?.(session.id)}>
@@ -267,16 +268,31 @@ export function SessionPage({
                 {NAGA_OPEN_LABEL}
               </a>
             )}
-            {ready !== null && ready.grade !== null && (
-              <div className="head-score">
-                <GradeBadge grade={ready.grade} size="lg" />{' '}
-                <span className="rate-num">{ready.ratingText}</span> <span className="rate-lbl">Rating</span>
-              </div>
-            )}
           </div>
         )}
         {canImportHere && (
           <ImportHereButton session={session} flow={importFlow} onNotice={setImportNotice} buttonRef={actionRef} />
+        )}
+        {/*
+          この半荘の数の帯（F18、U-48 の 1 行を帯にした形。UI の一新 3.3・5.2）: 結果を取り込んで読めている半荘だけ（段階の印・Rating と同じとき）。
+          迷いだけの設定でも出す。AI との比べの 3 つの欄は、`head-metrics` の中（AI を隠す検査が、この div を外して確率の文字を探す。
+          ここに % と確率・順位の文字を置かない）。段階・Rating と迷いの欄は、その外
+        */}
+        {ready !== null && (
+          <div className="metric-strip session-strip" role="group" aria-label="この半荘の数">
+            {ready.grade !== null && (
+              <span className="ms-cell head-score">
+                <span className="ms-label">段階・Rating</span>{' '}
+                <span className="ms-value">
+                  <GradeBadge grade={ready.grade} size="lg" /> <span className="rate-num">{ready.ratingText}</span>
+                </span>
+              </span>
+            )}
+            {aiMetrics !== null && aiMetrics.decisions > 0 && <AiMetricsLine metrics={aiMetrics} />}
+            <span className="ms-cell">
+              <span className="ms-label">迷い</span> <span className="ms-value">{session.marks.length}</span>
+            </span>
+          </div>
         )}
       </header>
       <div className="page">
@@ -287,6 +303,15 @@ export function SessionPage({
             </p>
           )}
           {importingHere && <TargetImportPanel flow={importFlow} />}
+          {/* 見る順（UI の一新 3.3）: 通して見る画面を開ける半荘だけ。迷いだけの設定でも出す（AI の値・差・手は出さない） */}
+          {replayable && report !== null && (
+            <ReviewOrder
+              report={report}
+              markKeys={markKeys}
+              resolvedKeys={resolvedKeys}
+              onOpen={(key) => onOpenReplay?.(session.id, key)}
+            />
+          )}
           <section aria-labelledby={marksId}>
             <div className="sec-head">
               <h2 className="sec-title" id={marksId}>

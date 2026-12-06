@@ -494,6 +494,12 @@ function Shell({ solvedProblems, recordsNotice, startOnSettings, onRecordsReplac
   };
 
   const selectedSession = view.kind === 'session' ? (sessions?.find((s) => s.id === view.id) ?? null) : null;
+  // 結果を取り込んだ半荘がまだ 1 つも無い（初めて起動した・全部が「取り込み前」）あいだは、サイドバーの「検討結果を取り込む」を塗りにする
+  // （そのあいだ、今日の出題・ログなどの画面には塗りのボタンが無いため）。ただし、取り込みのページと、取り込み前の半荘のページでは縁のまま
+  // （そのページに塗りの主な操作があり、塗りが 2 つ並ばないように）。半荘の一覧を読むまでは決めない（取り込み済みの人に、起動のたびに塗りが一瞬出ないように）
+  const nothingImportedYet = sessions !== null && sessions.every((s) => s.report_path === null);
+  const pageHasImportAction = view.kind === 'import' || selectedSession?.report_path === null;
+  const importPrimary = nothingImportedYet && !pageHasImportAction;
   const currentId = view.kind === 'session' ? view.id : view.kind === 'replay' ? view.sessionId : null;
   const solvedLine = solvedProblemsLine(solved);
 
@@ -515,6 +521,7 @@ function Shell({ solvedProblems, recordsNotice, startOnSettings, onRecordsReplac
           toggleRef={sidebar.sideToggleRef}
           sideRef={sidebar.sideRef}
           onImport={choose(openImport)}
+          importPrimary={importPrimary}
           onSettings={choose(() => push({ kind: 'settings' }))}
           onToggleTheme={toggleTheme}
           todayCount={study.todayUnanswered}

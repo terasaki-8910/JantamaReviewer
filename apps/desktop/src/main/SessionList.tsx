@@ -348,7 +348,7 @@ export function SessionList({
     <nav className="sessions" aria-label="半荘の一覧">
       {!selectMode && (
         <div className="list-head">
-          <h2 className="sec-title">半荘</h2>
+          <h2 className="sec-title compact">半荘</h2>
           {visible.length > 0 && (
             <button type="button" className="link-btn" ref={selectRef} onClick={enterSelect}>
               選択
