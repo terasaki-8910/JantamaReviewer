@@ -654,8 +654,7 @@ export function tauriMockScript(scenario: Scenario): string {
  * （goto・reload のあと）に呼ぶ。
  * 書体は使われるまで読み込まれず（font-display: swap）、読み終えるまでは、スタックの次の書体（OS のゴシック）で描く。待たずに
  * 測ると、出す書体ではなく代わりの書体を測ることになり、読み終える時刻しだいで、結果が変わる（Windows では読む前に測って通り、
- * Mac の CI では読み終えてから測って落ちた。2026-12-07）。書体が後から入れ替わると、組み直しでスクロールが起き、
- * 開いているメニューが閉じることもある。
+ * Mac の CI では読み終えてから測って落ちた。2026-12-07）。
  * 書体は、太さごとに、使われたときに読むので、`document.fonts.ready` だけでは足りない。登録された書体を、全部読ませる。
  */
 export async function loadBundledFonts(page: Page): Promise<void> {
