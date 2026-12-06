@@ -2091,10 +2091,16 @@
 }
 
 /* ---------- 今日の出題 ---------- */
+
+/*
+  進み具合の 1 行（UI の一新 5.3）: 大きな数（本文の書体の太字 26px）と細い棒。主な操作は「続きから」（塗り）だけ。
+  一覧の行は 2 段（局・巡目と札 / 種類・向聴数・半荘）で、状態は右端。.list-row（app.css）の上に、行の中の並びだけを足す。
+  DOM の並びは変えず、.main-l を display: contents にして、1 段目・2 段目と状態を同じ格子に置く（狭いときは、状態を 1 段目の右に置く）。
+*/
 .q-top {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: var(--s3) var(--s5);
   margin-bottom: var(--s5);
@@ -2102,28 +2108,31 @@
 
 .q-prog {
   display: grid;
-  gap: 6px;
+  flex: 1 1 260px;
+  gap: var(--s2);
+  max-width: 420px;
   min-width: min(100%, 260px);
 }
 
 .q-prog .nums {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px;
-  font-size: 13px;
+  gap: 0 var(--s2);
+  font-size: var(--fs-3);
   color: var(--muted);
 }
 
 .q-prog .nums b {
-  font-family: var(--font-mono);
-  font-weight: 500;
-  font-size: 22px;
+  font-size: var(--fs-6);
+  font-weight: 700;
+  line-height: 1.1;
   color: var(--ink);
-  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .q-prog .track {
-  height: 6px;
+  height: 4px;
 }
 
 .q-prog .fill {
@@ -2131,12 +2140,20 @@
   min-width: 0;
 }
 
+/* 主な操作と、そのほかの操作（解き直し・もう一度）。進み具合の右に寄せる */
+.q-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+
 .q-rule {
   max-width: 62ch;
   word-break: auto-phrase;
   text-wrap: pretty;
   margin: 0 0 var(--s4);
-  font-size: 13px;
+  font-size: var(--fs-2);
   color: var(--muted);
   line-height: 1.7;
 }
@@ -2151,10 +2168,13 @@
 .qrow {
   display: grid;
   grid-template-columns: 2.2em minmax(0, 1fr) auto;
+  grid-template-areas:
+    "no l1 st"
+    "no l2 st";
   align-items: center;
-  gap: var(--s3);
+  gap: 1px var(--s3);
   min-height: 56px;
-  padding: 8px var(--s3);
+  padding: var(--s2) var(--s3);
   border-top: 1px solid var(--line);
 }
 
@@ -2163,38 +2183,42 @@
 }
 
 .qrow .no {
+  grid-area: no;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--fs-2);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
 .qrow .main-l {
-  display: grid;
-  gap: 1px;
-  min-width: 0;
+  display: contents;
 }
 
 .qrow .l1 {
+  grid-area: l1;
+  align-self: end;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px var(--s2);
-  font-size: 15px;
+  gap: var(--s1) var(--s2);
+  font-size: var(--fs-3);
   font-weight: 700;
 }
 
 .qrow .l2 {
-  font-size: 12.5px;
+  grid-area: l2;
+  align-self: start;
+  font-size: var(--fs-2);
   color: var(--muted);
 }
 
 .qrow .st {
+  grid-area: st;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: var(--fs-2);
   color: var(--muted);
   white-space: nowrap;
 }
@@ -2245,17 +2269,34 @@ li:has(> .qrow.next) + li > .qrow {
 }
 
 /*
+  一覧の行の札は、共通の .tag（縁なし・角 4px。app.css）に寄せる。TSX は q-tag（試験が見る名前）と tag の両方を付けてあり、
+  古い .q-tag の縁・太さ・色は、この行の中だけ打ち消す（.q-tag は検討ログ・検索・半荘のページも使うので、元の規則は変えない）。
+*/
+.qrow .q-tag.tag {
+  padding: 0 var(--s2);
+  border-color: transparent;
+  font-size: var(--fs-1);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.qrow .q-tag.tag.doubt {
+  border-color: transparent;
+  color: var(--accent);
+}
+
+/*
   解決した問題（F16）の行: 薄くして、押せばそのまま開ける。文字は透明にせず（薄い文字でも、読める濃さを保つ。axe の色のコントラスト）、
-  解答済みの行と同じ静かな色・細い字にして、札も塗りを抜く。「解決」の印（.st-resolved）は、ink の太字のまま。
+  解答済みの行と同じ静かな色・細い字にして、札は中立の塗り（--hover）に静かな色の文字。「解決」の印（.st-resolved）は、ink の太字のまま。
 */
 .qrow.resolved .l1 {
   font-weight: 400;
   color: var(--muted);
 }
 
-.qrow.resolved .q-tag {
-  background: transparent;
-  border-color: var(--line-strong);
+.qrow.resolved .q-tag.tag {
+  background: var(--hover);
+  border-color: transparent;
   color: var(--muted);
 }
 
@@ -2268,24 +2309,24 @@ li:has(> .qrow.next) + li > .qrow {
 }
 
 .q-resolved-n {
-  margin-left: var(--s2);
-  font-size: 12.5px;
+  margin-left: var(--s1);
+  font-size: var(--fs-2);
   color: var(--muted);
 }
 
+/* 残りの問題: 縁を付けず、行と同じ高さの静かな開閉の行（乗ると --hover） */
 .qrest {
-  margin-top: var(--s4);
+  margin-top: var(--s2);
 }
 
 .qrest summary {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
+  min-height: var(--row-h);
   padding: 0 var(--s3);
-  border: 1px solid var(--line-strong);
   border-radius: var(--r2);
-  font-size: 14px;
+  font-size: var(--fs-3);
   list-style: none;
   cursor: pointer;
 }
@@ -2295,7 +2336,7 @@ li:has(> .qrow.next) + li > .qrow {
 }
 
 .qrest summary:hover {
-  border-color: var(--ink);
+  background: var(--hover);
 }
 
 .qrest summary .chev {
@@ -2311,12 +2352,12 @@ li:has(> .qrow.next) + li > .qrow {
 
 .qrest summary .hint {
   margin-left: auto;
-  font-size: 12.5px;
+  font-size: var(--fs-2);
   color: var(--muted);
 }
 
 .qrest .qlist {
-  margin-top: var(--s3);
+  margin-top: var(--s2);
 }
 
 .q-note {
@@ -2326,7 +2367,7 @@ li:has(> .qrow.next) + li > .qrow {
   max-width: 62ch;
   word-break: auto-phrase;
   margin: var(--s5) 0 0;
-  font-size: 13px;
+  font-size: var(--fs-2);
   color: var(--muted);
   line-height: 1.7;
 }
@@ -2347,12 +2388,22 @@ li:has(> .qrow.next) + li > .qrow {
     flex-wrap: wrap;
   }
 
+  /* 状態は、1 段目の右に置く（2 段目は、右まで使う） */
   .qrow {
-    grid-template-columns: 1.8em minmax(0, 1fr);
+    grid-template-columns: 1.8em minmax(0, 1fr) auto;
+    grid-template-areas:
+      "no l1 st"
+      "no l2 l2";
+    align-items: start;
+  }
+
+  .qrow .l1 {
+    align-self: start;
   }
 
   .qrow .st {
-    grid-column: 2;
+    align-self: start;
+    min-height: 1.4em;
   }
 
   .bar {
