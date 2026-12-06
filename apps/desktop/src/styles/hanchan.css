@@ -13,14 +13,24 @@
 
 /*
   ================= 半荘のページの見出し: この半荘の数の帯（UI の一新 3.3・5.2。U-48 の 1 行を帯にした形） =================
-  見出し（.head.session-head）の中の、題と主な操作の下の全幅。作りは app.css の .metric-strip（1 枚の面を縦の罫で区切る）。
+  見出し（.head.session-head）の中の、題と主な操作の下の全幅。作りは app.css の .metric-strip（週の集計・成績と同じ並べ方: 欄を列にそろえる）。
   欄は 段階・Rating / AI 一致率 / 類似度 / 悪手率 / 迷い。AI との比べの 3 つの欄は、AI を隠す検査のために 1 つの div.head-metrics の中に
   置いてあるので（AiMetricsLine）、その箱は作らず（display: contents）、3 つの欄を帯の欄として並べる。
-  説明のアイコン（InfoTip）も同じ div の中にあるので、帯の欄としては数えず（幅 0）、悪手率の欄の右下に重ねて置く
-  （説明の重なりは、アイコンの上に出て、上に入らないときだけ下に出る。右下に置くと、広い幅（上に入らない）では帯の下に出て、数にかからない）。
+
+  列の数: 5 欄（段階も AI の比べもある）は、帯の初めのとおり 5・3・2 列。欄が減るときは、余りが出ない列にする:
+  段階が無い 4 欄は 4・2・2 列、AI の比べが無い 2 欄は 2・2・2 列、迷いだけの 1 欄は 1 列（--cols・--cols-mid・--cols-sm）。
+  欄は div.head-metrics の中にあり、帯の直下の欄ではないので、app.css の「空いた所の上の欄」の罫は、ここで欄の位置で書く
+  （5 欄だけが空きを持つ: 3 列は 3 つ目の類似度、2 列は 4 つ目の悪手率）。
+
+  説明のアイコン（InfoTip）も同じ div の中にあるので、帯の欄としては数えず、悪手率の欄の右下に重ねて置く
+  （帯の面の中の絶対位置。格子の線で、悪手率の欄と同じ区画に置く。区画は、列の数と欄の数で決まるので、--tip-col・--tip-row で替える）。
+  説明の重なりは、アイコンの上に出て、上に入らないときだけ下に出る。右下に置くと、広い幅（上に入らない）では帯の下に出て、数にかからない。
   狭いとき（本文 600px 未満）は右上に置く（見出しが縦に伸びて、上に入るので、帯にかからない）。
 */
 .session-strip {
+  --tip-col: 4;
+  --tip-row: 1;
+
   position: relative;
   flex: 1 0 100%;
   margin-top: var(--s2);
@@ -30,6 +40,23 @@
   display: contents;
 }
 
+.session-strip:not(:has(> .head-score)) {
+  --cols: 4;
+  --cols-mid: 2;
+  --tip-col: 3;
+}
+
+.session-strip:not(:has(> .head-metrics)) {
+  --cols: 2;
+  --cols-mid: 2;
+}
+
+.session-strip:not(:has(> .head-score), :has(> .head-metrics)) {
+  --cols: 1;
+  --cols-mid: 1;
+  --cols-sm: 1;
+}
+
 .session-strip .head-score .ms-value {
   display: flex;
   align-items: center;
@@ -37,14 +64,55 @@
 }
 
 .session-strip .infotip {
-  align-self: flex-end;
-  margin: 0 var(--s2) var(--s2) calc(-28px - var(--s2));
+  position: absolute;
+  grid-column: var(--tip-col) / span 1;
+  grid-row: var(--tip-row) / span 1;
+  place-self: end;
+  margin: 0 var(--s2) var(--s2) 0;
+}
+
+@container main (width < 700px) {
+  .session-strip {
+    --tip-col: 1;
+    --tip-row: 2;
+  }
+
+  .session-strip .head-score + .head-metrics > .ms-cell:nth-child(2) {
+    box-shadow:
+      -1px -1px 0 0 var(--line),
+      inset 0 -1px 0 0 var(--line);
+  }
+}
+
+@container main (width < 420px) {
+  .session-strip {
+    --tip-col: 2;
+    --tip-row: 2;
+  }
+
+  .session-strip .head-score + .head-metrics > .ms-cell:nth-child(2) {
+    box-shadow: -1px -1px 0 0 var(--line);
+  }
+
+  .session-strip .head-score + .head-metrics > .ms-cell:nth-child(3) {
+    box-shadow:
+      -1px -1px 0 0 var(--line),
+      inset 0 -1px 0 0 var(--line);
+  }
+}
+
+/* 4 欄（段階の欄が無い）は、700px 未満も 420px 未満も 2 列で、悪手率は 3 つ目（左の列の 2 行目）。上の 5 欄の置き場所に勝たせる */
+@container main (width < 700px) {
+  .session-strip:not(:has(> .head-score)) {
+    --tip-col: 1;
+    --tip-row: 2;
+  }
 }
 
 @container main (width < 600px) {
   .session-strip .infotip {
-    align-self: flex-start;
-    margin: var(--s2) var(--s2) 0 calc(-28px - var(--s2));
+    align-self: start;
+    margin: var(--s2) var(--s2) 0 0;
   }
 }
 

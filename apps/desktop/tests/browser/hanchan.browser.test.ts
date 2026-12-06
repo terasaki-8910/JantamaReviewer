@@ -1802,6 +1802,53 @@ describe('U-48: AI 一致率・類似度・悪手率（実ブラウザ。半荘�
     }
   });
 
+  // 修正 1: 帯の欄の並べ方は、週の集計・成績の帯と同じ（欄を列にそろえる。本文の幅 700px 以上は 5 列、未満は 3 列、420px 未満は 2 列）。
+  // 説明のアイコンは、列を 1 つ取らず（欄の数 5 のまま）、悪手率の欄の中に収まる。
+  for (const [width, columns, rows] of [
+    [1280, 5, 1],
+    [768, 3, 2],
+    [390, 2, 3],
+  ] as const) {
+    it(`幅 ${width}px: 帯の欄は ${columns} 列・${rows} 行に、列をそろえて並ぶ。説明のアイコンは列を取らず、悪手率の欄の中にある`, async () => {
+      const { context, page, problems } = await open({ width });
+      try {
+        const m = await page.evaluate(() => {
+          const box = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+          };
+          const cells = Array.from(document.querySelectorAll('.session-strip .ms-cell'));
+          return {
+            cells: cells.map(box),
+            bad: box(cells[3] as Element),
+            icon: box(document.querySelector('.session-strip .infotip-btn') as Element),
+            template: getComputedStyle(document.querySelector('.session-strip') as Element).gridTemplateColumns.split(' ').length,
+          };
+        });
+        const lefts = [...new Set(m.cells.map((cell) => Math.round(cell.left)))];
+        const tops = [...new Set(m.cells.map((cell) => Math.round(cell.top)))];
+        expect(m.template).toBe(columns);
+        expect(lefts).toHaveLength(columns);
+        expect(tops).toHaveLength(rows);
+        // 同じ列の欄は、左も右も同じ（行ごとに欄の幅が変わらない）
+        for (const cell of m.cells) {
+          const sameColumn = m.cells.filter((other) => Math.round(other.left) === Math.round(cell.left));
+          for (const other of sameColumn) expect(Math.abs(other.right - cell.right)).toBeLessThanOrEqual(1);
+        }
+        // アイコンは、悪手率の欄の中にある（ボタンの箱は、押す的を広げる負の余白で、欄の上下に 2px ほど出てよい。中心は欄の中）
+        const centre = { x: (m.icon.left + m.icon.right) / 2, y: (m.icon.top + m.icon.bottom) / 2 };
+        expect(centre.x).toBeGreaterThan(m.bad.left);
+        expect(centre.x).toBeLessThan(m.bad.right);
+        expect(centre.y).toBeGreaterThan(m.bad.top);
+        expect(centre.y).toBeLessThan(m.bad.bottom);
+        expect(m.icon.right).toBeLessThanOrEqual(m.bad.right + 0.5);
+        expect(problems).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+
   it('迷いだけの設定が入でも、帯（AI との比べの欄と説明のアイコンを含む）が出る（幅 390px）', async () => {
     const { context, page, problems } = await open({ width: 390, scenario: scenario({ settings: { ...settings, doubt_only: true } }) });
     try {

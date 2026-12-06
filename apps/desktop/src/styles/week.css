@@ -101,49 +101,6 @@
   flex: none;
 }
 
-/*
-  指標の帯（.metric-strip。週の集計の今週の数と、成績の数の段の 3 本）の並べ方。app.css の帯は、欄が折り返すと、行ごとに欄の幅が変わって、
-  縦の罫が行ごとにずれる。ここでは、欄を列にそろえる: 欄の数ぶんの列（--cols。週の集計は 5）。本文の幅が 700px 未満なら --cols-mid 列（3）、
-  420px 未満なら 2 列。最後の行が余るときは、右が空く（帯の面のまま）。罫は、app.css のとおり、欄の左と上に描く。
-  空いた所の上にある欄（5 欄の 3 列なら 3 つ目、2 列なら、欄が奇数のとき、最後の 1 つ前）は、下の罫を、自分のいちばん下の 1px（内側）に足す。
-  下の欄の上の罫（欄の外の 1px）と同じ高さに、空いた所の上にも罫が通る。
-*/
-.metric-strip.wk-tiles {
-  --cols: 5;
-  --cols-mid: 3;
-
-  display: grid;
-  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-}
-
-@container main (width < 700px) {
-  .metric-strip.wk-tiles {
-    grid-template-columns: repeat(var(--cols-mid), minmax(0, 1fr));
-  }
-
-  .metric-strip.wk-tiles > .ms-cell:nth-child(3):nth-last-child(3) {
-    box-shadow:
-      -1px -1px 0 0 var(--line),
-      inset 0 -1px 0 0 var(--line);
-  }
-}
-
-@container main (width < 420px) {
-  .metric-strip.wk-tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .metric-strip.wk-tiles > .ms-cell:nth-child(3):nth-last-child(3) {
-    box-shadow: -1px -1px 0 0 var(--line);
-  }
-
-  .metric-strip.wk-tiles > .ms-cell:nth-child(even):nth-last-child(2) {
-    box-shadow:
-      -1px -1px 0 0 var(--line),
-      inset 0 -1px 0 0 var(--line);
-  }
-}
-
 /* 差の原因: 横棒（原因の名前・棒・割合と局面の数）。棒は 1 色。0〜100% の細い溝つき */
 .wk-bars {
   display: grid;
