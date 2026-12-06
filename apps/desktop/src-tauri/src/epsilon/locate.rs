@@ -3,7 +3,8 @@
 //! エンジンは、アプリには同梱しない（GPL-3.0 の別のプログラム）。探す順は、(1) 設定 `epsilon_engine_dir`、(2) 環境変数
 //! `JANTAMA_EPSILON_ENGINE`（開発と試験用）、(3) 今のユーザーへのインストール先（`%LOCALAPPDATA%\Programs\*\resources\engine`）。
 //! 使えるフォルダは、`runtime\bin\java.exe`・`lib\epsilon-reviewer.jar`・`models\models.json` の 3 つが全部あるもの。
-//! `models.json` の `defaultModel`（無ければ最初のモデル）を、これから使うモデルとする。
+//! `models.json` の `defaultModel`（無ければ最初のモデル）が、既定のモデル。`models` に何個か並んでいるときは、設定 `epsilon_model`（`<モデル>@<版>`）で選んだものを
+//! 使い、一覧に無いとき（エンジンを入れ替えたあと）は、`defaultModel` に戻して、その理由を持つ（`Located::choosing`）。
 //! ここは、ファイルの有無と `models.json` を見るだけで、エンジンを動かさない（動かすのは `runner`）。
 
 use std::ffi::OsStr;
@@ -61,13 +62,55 @@ pub struct ModelInfo {
     pub sha256: String,
 }
 
+impl ModelKey {
+    /// 設定 `epsilon_model` に入れる書き方（`<モデル>@<版>`。結果のファイル名の頭と同じ）。
+    pub fn text(&self) -> String {
+        format!("{}@{}", self.model_id, self.revision)
+    }
+}
+
+/// エンジンの `models.json` を読んだ結果。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EngineModels {
+    /// 既定のモデル（`defaultModel`。無ければ最初のモデル）。
+    pub default: ModelInfo,
+    /// 使えるモデルすべて（`models.json` の並び。名前に使えない文字があるものは除く）。
+    pub all: Vec<ModelInfo>,
+}
+
 /// 見つけたエンジン。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Located {
     pub dir: PathBuf,
     pub source: Source,
-    /// これから使うモデル（`defaultModel`）。
+    /// これから使うモデル。`choosing` で選ぶまでは、既定のモデル（`defaultModel`）。
     pub model: ModelInfo,
+    /// エンジンの既定のモデル（`defaultModel`。`choosing` で選んでも変わらない）。
+    pub default_model: ModelInfo,
+    /// エンジンの一覧にある、使えるモデルすべて（`models.json` の並び）。
+    pub models: Vec<ModelInfo>,
+    /// 選んだモデルが一覧に無くて、既定のモデルに戻したときの理由。
+    pub model_note: Option<String>,
+}
+
+impl Located {
+    /// 設定 `epsilon_model` の値（`<モデル>@<版>`）で、使うモデルを選ぶ。無い・一覧にあるものなら、そのまま。
+    /// 一覧に無いときは、既定のモデルのまま、その理由を `model_note` に持つ（解析も、結果の読みも、既定のモデルで動く）。
+    pub fn choosing(mut self, wanted: Option<&str>) -> Located {
+        let Some(wanted) = wanted.filter(|text| !text.trim().is_empty()) else {
+            return self;
+        };
+        match self.models.iter().find(|m| m.key.text() == wanted) {
+            Some(found) => self.model = found.clone(),
+            None => {
+                self.model_note = Some(format!(
+                    "選んだモデル（{wanted}）が、このエンジンの一覧にありません。既定のモデル（{}）を使います",
+                    self.model.key.text()
+                ));
+            }
+        }
+        self
+    }
 }
 
 #[derive(Deserialize)]
@@ -131,8 +174,8 @@ pub fn native_dir(dir: &Path) -> PathBuf {
     dir.join("native")
 }
 
-/// `models.json` の文字から、使うモデルを決める。
-fn pick_model(text: &str) -> Result<ModelInfo, String> {
+/// `models.json` の文字から、既定のモデルと、使えるモデルの一覧を読む。
+fn read_models(text: &str) -> Result<EngineModels, String> {
     let raw: RawModels =
         serde_json::from_str(text).map_err(|e| format!("models.json を読めません（{e}）"))?;
     let chosen = match &raw.default_model {
@@ -157,19 +200,37 @@ fn pick_model(text: &str) -> Result<ModelInfo, String> {
             chosen.model_id, chosen.revision
         ));
     }
-    Ok(ModelInfo {
-        key: ModelKey {
-            model_id: chosen.model_id.clone(),
-            revision: chosen.revision.clone(),
-        },
-        display_name: chosen.display_name.clone(),
-        version: chosen.version.clone(),
-        sha256: chosen.sha256.clone(),
+    let all = raw
+        .models
+        .iter()
+        .filter(|m| is_safe_part(&m.model_id) && is_safe_part(&m.revision))
+        .map(info_of)
+        .collect();
+    Ok(EngineModels {
+        default: info_of(chosen),
+        all,
     })
 }
 
-/// フォルダがエンジンとして使えるか確かめて、使うモデルを返す。使えないときは、その理由。
+fn info_of(raw: &RawModel) -> ModelInfo {
+    ModelInfo {
+        key: ModelKey {
+            model_id: raw.model_id.clone(),
+            revision: raw.revision.clone(),
+        },
+        display_name: raw.display_name.clone(),
+        version: raw.version.clone(),
+        sha256: raw.sha256.clone(),
+    }
+}
+
+/// フォルダがエンジンとして使えるか確かめて、既定のモデルを返す。使えないときは、その理由。
 pub fn validate_engine_dir(dir: &Path) -> Result<ModelInfo, String> {
+    read_engine(dir).map(|engine| engine.default)
+}
+
+/// フォルダがエンジンとして使えるか確かめて、既定のモデルと使えるモデルの一覧を返す。使えないときは、その理由。
+pub fn read_engine(dir: &Path) -> Result<EngineModels, String> {
     if !dir.is_dir() {
         return Err(format!("フォルダがありません: {}", dir.display()));
     }
@@ -194,7 +255,7 @@ pub fn validate_engine_dir(dir: &Path) -> Result<ModelInfo, String> {
     }
     let text =
         fs::read_to_string(&models).map_err(|e| format!("models.json を読めません（{e}）"))?;
-    pick_model(text.trim_start_matches('\u{feff}'))
+    read_models(text.trim_start_matches('\u{feff}'))
 }
 
 /// インストール先（`<Programs>\*\resources\engine`）の候補。名前の順（毎回同じ順にする）。
@@ -210,6 +271,17 @@ fn installed_candidates(programs: &Path) -> Vec<PathBuf> {
         .collect();
     found.sort();
     found
+}
+
+fn located(dir: PathBuf, source: Source, engine: EngineModels) -> Located {
+    Located {
+        dir,
+        source,
+        model: engine.default.clone(),
+        default_model: engine.default,
+        models: engine.all,
+        model_note: None,
+    }
 }
 
 /// エンジンを探す。`setting` は設定の値、`env` は環境変数の値、`programs` は今のユーザーのインストール先の親（`%LOCALAPPDATA%\Programs`）。
@@ -232,23 +304,19 @@ pub fn locate_epsilon_engine(
         let Some(path) = path.filter(|p| !p.as_os_str().is_empty()) else {
             continue;
         };
-        match validate_engine_dir(&path) {
-            Ok(model) => {
+        match read_engine(&path) {
+            Ok(engine) => {
                 // 相対パスで渡されても、子のプロセスの作業のフォルダを変えたあとで、同じ場所を指すように、絶対パスにする
                 let dir = std::path::absolute(&path).unwrap_or(path);
-                return Ok(Located { dir, source, model });
+                return Ok(located(dir, source, engine));
             }
             Err(reason) => reasons.push(format!("{label}は使えません: {reason}")),
         }
     }
     if let Some(programs) = programs {
         for dir in installed_candidates(programs) {
-            if let Ok(model) = validate_engine_dir(&dir) {
-                return Ok(Located {
-                    dir,
-                    source: Source::Installed,
-                    model,
-                });
+            if let Ok(engine) = read_engine(&dir) {
+                return Ok(located(dir, Source::Installed, engine));
             }
         }
         reasons.push(format!(
@@ -360,6 +428,95 @@ mod tests {
             fake_engine(tmp.path(), bad);
             assert!(validate_engine_dir(tmp.path()).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn every_usable_model_is_listed_in_the_order_of_the_file_and_the_default_is_one_of_them() {
+        let tmp = tempfile::tempdir().unwrap();
+        fake_engine(tmp.path(), MODELS);
+        let engine = read_engine(tmp.path()).unwrap();
+        assert_eq!(
+            engine.all.iter().map(|m| m.key.text()).collect::<Vec<_>>(),
+            ["epsilon-prism@v760", "other@v1"]
+        );
+        assert_eq!(engine.default.key.text(), "epsilon-prism@v760");
+        assert!(engine.all.contains(&engine.default));
+        // 1 つだけのエンジンは、一覧も 1 つ
+        let one = r#"{"models": [{"modelId": "solo", "revision": "v2", "displayName": "Solo", "version": "v2"}]}"#;
+        fake_engine(tmp.path(), one);
+        let engine = read_engine(tmp.path()).unwrap();
+        assert_eq!(engine.all.len(), 1);
+        assert_eq!(engine.default.key.text(), "solo@v2");
+        // 名前に使えない文字のあるモデルは、一覧に入れない（既定が使えるなら、エンジンは使える）
+        let odd = MODELS.replace(r#""modelId": "other""#, r#""modelId": "o/ther""#);
+        fake_engine(tmp.path(), &odd);
+        let engine = read_engine(tmp.path()).unwrap();
+        assert_eq!(engine.all.len(), 1);
+        assert_eq!(engine.all[0].key.text(), "epsilon-prism@v760");
+    }
+
+    #[test]
+    fn the_chosen_model_is_used_when_listed_and_the_default_comes_back_with_a_reason_when_not() {
+        let tmp = tempfile::tempdir().unwrap();
+        let programs = tmp.path().join("Programs");
+        let engine_dir = programs.join("Epsilon").join("resources").join("engine");
+        fake_engine(&engine_dir, MODELS);
+        let found = locate_epsilon_engine(None, None, Some(&programs)).unwrap();
+        // 選ばなければ、既定（defaultModel）。理由は無い
+        assert_eq!(found.model.key.text(), "epsilon-prism@v760");
+        assert_eq!(found.models.len(), 2);
+        assert_eq!(found.model_note, None);
+        for none in [None, Some(""), Some("  ")] {
+            let same = found.clone().choosing(none);
+            assert_eq!(same.model.key.text(), "epsilon-prism@v760", "{none:?}");
+            assert_eq!(same.model_note, None, "{none:?}");
+        }
+        // 一覧にあるモデルを選べば、それを使う。理由は無い。一覧は変わらない
+        let other = found.clone().choosing(Some("other@v1"));
+        assert_eq!(other.model.key.text(), "other@v1");
+        assert_eq!(other.model.display_name, "Other");
+        assert_eq!(other.model_note, None);
+        assert_eq!(other.models, found.models);
+        // 既定を選んでも、同じ
+        assert_eq!(
+            found
+                .clone()
+                .choosing(Some("epsilon-prism@v760"))
+                .model
+                .key
+                .text(),
+            "epsilon-prism@v760"
+        );
+        // 一覧に無いモデル（エンジンを入れ替えたあと）・版だけ違うモデルは、既定に戻して、理由を持つ
+        for missing in ["gone@v9", "other@v2", "epsilon-prism@v759"] {
+            let fell_back = found.clone().choosing(Some(missing));
+            assert_eq!(
+                fell_back.model.key.text(),
+                "epsilon-prism@v760",
+                "{missing}"
+            );
+            let note = fell_back.model_note.expect("理由がある");
+            assert!(note.contains(missing), "{note}");
+            assert!(note.contains("epsilon-prism@v760"), "{note}");
+        }
+        // 既定が 2 番目のエンジンでは、既定はそちら
+        let second = MODELS.replace(
+            r#""defaultModel": {"modelId": "epsilon-prism", "revision": "v760"}"#,
+            r#""defaultModel": {"modelId": "other", "revision": "v1"}"#,
+        );
+        fake_engine(&engine_dir, &second);
+        let found = locate_epsilon_engine(None, None, Some(&programs)).unwrap();
+        assert_eq!(found.model.key.text(), "other@v1");
+        assert_eq!(
+            found
+                .clone()
+                .choosing(Some("epsilon-prism@v760"))
+                .model
+                .key
+                .text(),
+            "epsilon-prism@v760"
+        );
+        assert_eq!(found.choosing(Some("zzz@v1")).model.key.text(), "other@v1");
     }
 
     #[test]

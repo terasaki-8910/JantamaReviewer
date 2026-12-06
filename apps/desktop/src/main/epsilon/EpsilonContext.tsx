@@ -3,8 +3,15 @@
  * 部品へ渡す入れ物。呼ぶ側の画面は、読んだ結果を `EpsilonProvider` に渡すだけで、部品が自分で判断の評価を引く。
  * 入れ物が無い（渡していない）画面では、部品は何も出さない（Epsilon が使えない画面と同じ）。
  */
-import { epsilonDeclarationOf, type Decision, type EpsilonJudgement } from '@jantama/engine';
-import { createContext, useContext } from 'react';
+import {
+  createEpsilonMain,
+  epsilonDeclarationOf,
+  isCorrectChoice,
+  type Decision,
+  type EpsilonJudgement,
+  type QuizChoice,
+} from '@jantama/engine';
+import { createContext, useContext, useMemo } from 'react';
 
 import type { EpsilonView } from './useEpsilonView';
 
@@ -41,4 +48,18 @@ export function useEpsilonFor(decision: Decision): EpsilonForDecision | null {
     judgement,
     declaration: epsilonDeclarationOf(view.alignment, decision),
   };
+}
+
+/**
+ * 自分の答えへの Epsilon の判定（正解か）。「Epsilon を主にする」設定（R19）の、Epsilon の判定の規則（`isCorrectChoice` を Epsilon の候補で）。
+ * 結果が無い・まだ読めていない・この判断に Epsilon の評価が当てはまらないときは null。答えを保存した主の AI と、いまの主の AI が違うときの、
+ * 「どちらの AI が判定した答えか」の見分けに使う。
+ */
+export function useEpsilonVerdict(decision: Decision, choice: QuizChoice | null): boolean | null {
+  const view = useEpsilon();
+  const alignment = view === null ? null : view.alignment;
+  const judge = useMemo(() => (alignment === null ? null : createEpsilonMain(alignment)), [alignment]);
+  if (judge === null || choice === null) return null;
+  const main = judge(decision);
+  return main === null ? null : isCorrectChoice(main.decision, choice);
 }

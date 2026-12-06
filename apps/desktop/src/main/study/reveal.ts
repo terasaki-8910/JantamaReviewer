@@ -41,6 +41,8 @@ import {
   type Decision,
   type DiscardCandidate,
   type DiscardDetail,
+  type MainAi,
+  type MainView,
   type QuizChoice,
   type Tile,
   type TwoShantenFollow,
@@ -117,13 +119,38 @@ export const NO_DECLARATION_NOT_RIICHI = '実戦ではリーチしなかった�
 /** 宣言牌の局面が牌譜に無い理由（実戦でリーチしたが、宣言牌の選択肢が 1 つだけで、記録が作られなかったとき）。 */
 export const NO_DECLARATION_SINGLE = '実戦では宣言牌の選択肢が 1 つだけだったので、宣言牌の AI の評価はありません。';
 
+/**
+ * 「Epsilon を主にする」設定のときの、判定の材料（R19）。`view` は、この判断を Epsilon で読んだ形（`createEpsilonMain` が作る）。結果が無い半荘・
+ * Epsilon の評価が当てはまらない判断では null で、そのときは Mortal で判定し、`note` がそのわけ（画面に静かな一言を出す）。
+ * 渡さないとき（設定が `mortal`）は、いままでどおり Mortal で判定する。
+ */
+export interface RevealMain {
+  view: MainView | null;
+  note: JudgeNote;
+}
+
+/** Mortal で判定したわけ（設定が `epsilon` なのに）。no-result: この半荘に Epsilon の結果が無い、no-eval: この判断に Epsilon の評価が当てはまらない。 */
+export type JudgeNote = 'no-result' | 'no-eval';
+
 export interface RevealModel {
-  /** AI が自分の答えに付けた確率。 */
+  /** 判定に使った AI の、自分の答えの確率（Mortal 判定なら Mortal の、Epsilon 判定なら Epsilon の。画面の「AI が…の確率で選ぶ手です」）。 */
   probability: number;
-  /** 正解か（打牌: AI の1位と同じか 1位の確率の半分以上〔E-59〕、鳴き・カン・和了: 確率が最大のボタン〔E-62〕、リーチ: E-63）。 */
+  /** 判定に使った AI（設定 `main_ai`。結果が無い半荘・評価が当てはまらない判断は、設定が `epsilon` でも `mortal`）。 */
+  judgedBy: MainAi;
+  /** 設定が `epsilon` なのに Mortal で判定したときの、そのわけ（それ以外は null）。 */
+  judgeNote: JudgeNote | null;
+  /** 判定に使った判断（Mortal 判定は元の判断。Epsilon 判定は、候補を Epsilon のものに差し替えた判断。僅差の一言が読む）。 */
+  verdictDecision: Decision;
+  /** Mortal の判定（Epsilon で判定したときも、Mortal の判定を持つ。2 つの AI の札と、どちらの AI が判定した答えかの見分けに使う）。 */
+  mortalCorrect: boolean;
+  /** Epsilon の判定（Epsilon の評価が当てはまる判断だけ。無ければ null）。 */
+  epsilonCorrect: boolean | null;
+  /** 正解か（打牌: AI の1位と同じか 1位の確率の半分以上〔E-59〕、鳴き・カン・和了: 確率が最大のボタン〔E-62〕、リーチ: E-63）。判定に使った AI の値で。 */
   correct: boolean;
   /** 正解の決まりの種類（正解の一言の言い方を決める）。前の形のリーチの答えは half（前の決まりで判定したため）。 */
   rule: VerdictRule;
+  /** リーチの判断の判定に使った「リーチ 51.2%・ダマ 48.8%」（判定に使った AI の確率。Epsilon で判定したときは、`riichi.line` と別）。リーチの判断でなければ null。 */
+  verdictLine: string | null;
   /** リーチの判断（新しい形の答え）の答え合わせ。それ以外は null。 */
   riichi: RiichiReveal | null;
   /** 前の決まり（確率 5% 以上で正解。2026-11-02 まで）での判定。保存してある答えが、前の決まりで判定されたものかを見分ける。 */
@@ -327,23 +354,42 @@ function ukeireBox(decision: Decision, mineTile: Tile): UkeireBox | null {
   };
 }
 
+/** 「リーチ 51.2%・ダマ 48.8%」（リーチの判断の判定に使った確率）。 */
+function riichiLineOf(decision: Decision): string {
+  const { reach, dama } = riichiProbabilities(decision.entry);
+  return `リーチ ${formatBarProbability(reach)}・ダマ ${formatBarProbability(dama)}`;
+}
+
 /**
  * 答え合わせの内容。正解は、打牌: AI の1位と同じか、答えの確率が 1位の確率の半分以上（E-59）、鳴き・カン・和了: 確率が最大のボタンだけ（E-62）、
  * リーチ: リーチかダマかが確率の大きいほうで、切る牌がその側の候補の1位の半分以上（E-63）。
  * 前の形（ボタン）で保存したリーチの答えは、前の決まり（E-59）と前の見た目（リーチ／しないの棒）で組み立てる。
+ * `main`（R19）: 「Epsilon を主にする」設定のとき、判定の材料。Epsilon で判定するのは、判定に関わる値（正解か・1位の確率と答え・自分の答えの確率・僅差の一言の元）だけで、
+ * 棒・一覧・受け入れ枚数・役などの表示は、元の判断（Mortal の記録）のまま。
  */
-export function buildReveal(decision: Decision, choice: QuizChoice): RevealModel {
-  const probability = choiceProbability(decision, choice);
+export function buildReveal(decision: Decision, choice: QuizChoice, main?: RevealMain): RevealModel {
+  // 判定に使う判断。Epsilon を主にして、Epsilon の評価が当てはまるときだけ、候補を Epsilon のものに差し替えた判断。表示（棒・一覧・受け入れ・役）は、いつも元の判断
+  const epsilon = main?.view ?? null;
+  const judged = epsilon === null ? decision : epsilon.decision;
+  const probability = choiceProbability(judged, choice);
   const legacyRiichi = decision.kind === 'riichi' && choice.type === 'option';
-  const top = legacyRiichi ? topButtonChoice(decision) : topChoice(decision);
+  const top = legacyRiichi ? topButtonChoice(judged) : topChoice(judged);
   const rule: VerdictRule = decision.kind === 'discard' || legacyRiichi ? 'half' : decision.kind === 'riichi' ? 'riichi' : 'max';
+  const mortalCorrect = isCorrectChoice(decision, choice);
   const verdict = {
-    correct: isCorrectChoice(decision, choice),
+    judgedBy: (epsilon === null ? 'mortal' : 'epsilon') as MainAi,
+    judgeNote: main === undefined || epsilon !== null ? null : main.note,
+    verdictDecision: judged,
+    mortalCorrect,
+    epsilonCorrect: epsilon === null ? null : isCorrectChoice(epsilon.decision, choice),
+    correct: isCorrectChoice(judged, choice),
     rule,
-    legacyCorrect: isCorrectByLegacyRule(probability),
-    matchesTop: matchesTopChoice(decision, choice),
-    topProbability: legacyRiichi ? (topButton(decision)?.probability ?? 0) : topProbability(decision),
-    topText: top === null ? null : choiceText(decision, top),
+    verdictLine: judged.kind === 'riichi' && !legacyRiichi ? riichiLineOf(judged) : null,
+    // 前の決まり（AI の確率 5% 以上で正解）は、Mortal の確率の決まり。どの AI で判定していても、Mortal の確率で見分ける
+    legacyCorrect: isCorrectByLegacyRule(epsilon === null ? probability : choiceProbability(decision, choice)),
+    matchesTop: matchesTopChoice(judged, choice),
+    topProbability: legacyRiichi ? (topButton(judged)?.probability ?? 0) : topProbability(judged),
+    topText: top === null ? null : choiceText(judged, top),
   };
   if (decision.kind === 'riichi' && (choice.type === 'dahai' || choice.type === 'riichi')) {
     const riichi = riichiReveal(decision, choice);

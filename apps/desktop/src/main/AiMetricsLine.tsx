@@ -27,8 +27,9 @@ function splitUnit(value: string): { num: string; unit: string } {
 /**
  * `extra`: Mortal の 3 つの欄と説明のあとに、同じ `div.head-metrics` の中へ足す欄（Epsilon の欄。F26。docs/epsilon-ui.md の 5 章）。
  * 足す欄も、この箱の作りの決まり（class はこれだけ・中に div を入れない・`data-ai` を付けない）に従う。何も足さないとき（null）は、今までと同じ HTML。
+ * `lead`: 同じ箱の中の、Mortal の欄の前に足す欄（「Epsilon を主にする」設定で、Epsilon の結果があるとき。R19）。何も足さないとき（null）は、今までと同じ HTML。
  */
-export function AiMetricsLine({ metrics, extra = null }: { metrics: AiMetrics; extra?: ReactNode }) {
+export function AiMetricsLine({ metrics, extra = null, lead = null }: { metrics: AiMetrics; extra?: ReactNode; lead?: ReactNode }) {
   const { matchRate, similarity, badMoveRate } = metrics;
   if (matchRate === null || similarity === null || badMoveRate === null) return null;
   const items = [
@@ -38,6 +39,7 @@ export function AiMetricsLine({ metrics, extra = null }: { metrics: AiMetrics; e
   ];
   return (
     <div className="head-metrics">
+      {lead}
       {items.map((item) => {
         const { num, unit } = splitUnit(item.value);
         return (

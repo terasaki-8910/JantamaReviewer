@@ -20,6 +20,7 @@ import {
   epsilonMetrics,
   formatRatePercent,
   importParsedReport,
+  type AiMetrics,
   type EpsilonMetrics,
   type MortalReport,
 } from '@jantama/engine';
@@ -28,6 +29,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { epsilonApi, type EpsilonStatus } from '../../api/epsilon';
 import { errorMessage } from '../../api/tauri';
 import { Icon } from '../Icon';
+import { AiMetricsLine } from '../AiMetricsLine';
 import { Tip } from '../InfoTip';
 import { useEpsilonView, type EpsilonView } from './useEpsilonView';
 
@@ -107,6 +109,22 @@ export function EpsilonStripCells({ sessionId, report }: { sessionId: string; re
   }, [report]);
   const view = useEpsilonView(sessionId, game);
   return <StripCells sessionId={sessionId} view={view} />;
+}
+
+/**
+ * 「Epsilon を主にする」設定（R19）のときの、半荘のページの帯。Epsilon の結果があるときは、Epsilon の 2 つの欄（と説明）を、Mortal の欄の前
+ * （段階・Rating のすぐあと）に置く。結果が無いとき（解析中・解析する・失敗・何も無い）は、数が無いので、今までどおり Mortal の欄のあと。
+ * Mortal の欄と値は、変わらない。箱の作りの決まり（`AiMetricsLine`）は、そのまま守る（同じ `div.head-metrics` の中。class と属性は増やさない）。
+ */
+export function EpsilonStrip({ sessionId, report, metrics }: { sessionId: string; report: MortalReport; metrics: AiMetrics }) {
+  const game = useMemo(() => {
+    const imported = importParsedReport(report);
+    return imported.ok ? imported.value : null;
+  }, [report]);
+  const view = useEpsilonView(sessionId, game);
+  const hasResult = view.load.kind === 'ready' && view.alignment !== null && view.result !== null;
+  const cells = <StripCells sessionId={sessionId} view={view} />;
+  return <AiMetricsLine metrics={metrics} lead={hasResult ? cells : null} extra={hasResult ? null : cells} />;
 }
 
 function StripCells({ sessionId, view }: { sessionId: string; view: EpsilonView }) {

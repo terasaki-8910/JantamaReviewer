@@ -1,14 +1,28 @@
 /**
  * 設定の「Epsilon の解析」の欄（F26。docs/epsilon-ui.md の 6 章）。Epsilon AI Reviewer の解析エンジンの状態と出どころ・エンジンのフォルダの選び・
- * 取り込んだら自動で解析するかの入切・結果の無い半荘のまとめての解析（進み具合と止める）を出す。見つける・動かすのは本体（Rust）で、ここはコマンドを呼ぶだけ。
+ * 使うモデル（使っているモデルと、エンジンが 2 つ以上並べているときの選び。10 章）・取り込んだら自動で解析するかの入切・判定に使う AI の選び
+ * （Mortal か Epsilon。10 章）・結果の無い半荘のまとめての解析（進み具合と止める）を出す。見つける・動かすのは本体（Rust）で、ここはコマンドを呼ぶだけ。
  * 本体の状態が読めない間（試験の偽物など）は、何も出さない（読みのモデルの欄と同じ）。Mac は、使えない旨の 1 行だけ。
  */
+import type { MainAi } from '@jantama/engine';
 import { open } from '@tauri-apps/plugin-dialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { epsilonApi, onEpsilonProgress, type EpsilonEngineSource, type EpsilonProgress, type EpsilonQueued, type EpsilonStatus } from '../../api/epsilon';
+import {
+  epsilonApi,
+  epsilonModelKey,
+  epsilonModelsOf,
+  onEpsilonProgress,
+  type EpsilonEngineSource,
+  type EpsilonModelInfo,
+  type EpsilonProgress,
+  type EpsilonQueued,
+  type EpsilonStatus,
+} from '../../api/epsilon';
 import { errorMessage } from '../../api/tauri';
+import { Icon } from '../Icon';
 import { InfoTip } from '../InfoTip';
+import { MenuSelect } from '../MenuSelect';
 
 export const SECTION_TITLE = 'Epsilon の解析';
 
@@ -35,14 +49,45 @@ export function queuedText(queued: EpsilonQueued): string {
   return `足した ${queued.queued.length}・解析済み ${queued.alreadyDone}・結果を取り込む前 ${queued.withoutReport}`;
 }
 
+/** 判定に使う AI の選び（設定 `main_ai`）。 */
+export const MAIN_AI_TITLE = '判定に使う AI';
+export const MAIN_AI_CHOICES: ReadonlyArray<{ value: MainAi; label: string }> = [
+  { value: 'mortal', label: 'Mortal（Epsilon の評価は横に出す）' },
+  { value: 'epsilon', label: 'Epsilon（Mortal の評価は横に出す）' },
+];
+export const MAIN_AI_HELP =
+  'Epsilon を選ぶと、Epsilon の結果がある半荘は、正解・悪手・細かいミス・僅差の局面を Epsilon の評価で決めます。結果の無い半荘は、Mortal のままです。答えた記録の正誤は、あとで替えても変わりません。';
+
+/**
+ * 判定に使う AI の選択肢が、押せないか。エンジンが使えないときは、どちらも押せない。ただし、いま Epsilon を選んでいて、エンジンが使えなくなったときは
+ * （見つからなくなった・フォルダを外した）、Mortal に戻す道を残す（結果の文書は残っているので、Epsilon のままでも判定はできるが、戻せなくなるのを避ける）。
+ */
+export function mainAiDisabled(available: boolean, current: MainAi, choice: MainAi): boolean {
+  if (available) return false;
+  return !(current === 'epsilon' && choice === 'mortal');
+}
+
+export const MODEL_TITLE = 'モデル';
+
+/** モデルの表示（名前と版）。 */
+export function modelText(model: Pick<EpsilonModelInfo, 'displayName' | 'version'>): string {
+  return `${model.displayName} ${model.version}`;
+}
+
 interface EpsilonSettingsProps {
   /** 取り込んだら自動で解析するか（`epsilon_auto`。無ければ入）。 */
   auto: boolean;
   /** 自動の入切を保存する（設定ページの保存）。 */
   onAuto: (auto: boolean) => Promise<void> | void;
+  /** 判定に使う AI（`main_ai`。無ければ Mortal）。 */
+  mainAi?: MainAi;
+  /** 判定に使う AI を保存する。渡さなければ、この選びを出さない。 */
+  onMainAi?: (ai: MainAi) => Promise<void> | void;
+  /** 使うモデルを保存する（`epsilon_model`。エンジンの既定のモデルを選んだときは null）。渡さなければ、モデルの選びを出さない。 */
+  onModel?: (model: string | null) => Promise<void> | void;
 }
 
-export function EpsilonSettings({ auto, onAuto }: EpsilonSettingsProps) {
+export function EpsilonSettings({ auto, onAuto, mainAi = 'mortal', onMainAi, onModel }: EpsilonSettingsProps) {
   const [status, setStatus] = useState<EpsilonStatus | null>(null);
   const [progress, setProgress] = useState<EpsilonProgress | null>(null);
   const [queued, setQueued] = useState<EpsilonQueued | null>(null);
@@ -121,6 +166,20 @@ export function EpsilonSettings({ auto, onAuto }: EpsilonSettingsProps) {
     }
   };
 
+  const pickModel = async (key: string, isDefault: boolean) => {
+    if (onModel === undefined) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await onModel(isDefault ? null : key);
+      await refresh();
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const analyzeAll = async () => {
     setError(null);
     setBusy(true);
@@ -148,6 +207,8 @@ export function EpsilonSettings({ auto, onAuto }: EpsilonSettingsProps) {
   if (status === null) return null;
 
   const running = status.running || status.busy > 0;
+  const models = epsilonModelsOf(status);
+  const defaultKey = status.defaultModel === undefined || status.defaultModel === null ? null : epsilonModelKey(status.defaultModel);
   const shown = running && progress !== null ? `解析中 ${progress.done}/${progress.total}` : running ? '解析中' : null;
 
   return (
@@ -186,10 +247,71 @@ export function EpsilonSettings({ auto, onAuto }: EpsilonSettingsProps) {
             )}
           </div>
 
+          {status.available && status.model !== null && (
+            <div className="setting-row eps-model" role="group" aria-labelledby="epsilon-model-title">
+              <span className="eps-sub-lbl" id="epsilon-model-title">
+                {MODEL_TITLE}
+              </span>
+              {models.length > 1 && onModel !== undefined ? (
+                <MenuSelect
+                  className="sel-btn"
+                  label={`${MODEL_TITLE} ${modelText(status.model)}`}
+                  menuLabel={MODEL_TITLE}
+                  disabled={busy || running}
+                  items={models.map((model) => {
+                    const key = epsilonModelKey(model);
+                    const isDefault = key === defaultKey;
+                    return {
+                      key,
+                      label: modelText(model),
+                      ...(isDefault ? { hint: '既定' } : {}),
+                      checked: key === epsilonModelKey(status.model as EpsilonModelInfo),
+                      onSelect: () => void pickModel(key, isDefault),
+                    };
+                  })}
+                >
+                  <span className="sel-v">{modelText(status.model)}</span>
+                  <Icon name="chevronDown" className="sel-ic" />
+                </MenuSelect>
+              ) : (
+                <span className="selectable">{modelText(status.model)}</span>
+              )}
+              {status.modelNote !== undefined && status.modelNote !== null && (
+                <p className="quiet selectable" role="status">
+                  {status.modelNote}
+                </p>
+              )}
+            </div>
+          )}
+
           <label className="check">
             <input type="checkbox" checked={auto} onChange={(event) => void onAuto(event.target.checked)} />
             取り込んだら Epsilon で解析する
           </label>
+
+          {onMainAi !== undefined && (
+            <fieldset className="pills-set eps-sub" aria-describedby="epsilon-main-help">
+              <legend>{MAIN_AI_TITLE}</legend>
+              <div className="pills">
+                {MAIN_AI_CHOICES.map((choice) => (
+                  <label className="pill" key={choice.value}>
+                    <input
+                      type="radio"
+                      name="main-ai"
+                      value={choice.value}
+                      checked={mainAi === choice.value}
+                      disabled={mainAiDisabled(status.available, mainAi, choice.value)}
+                      onChange={() => void onMainAi(choice.value)}
+                    />
+                    <span>{choice.label}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="quiet" id="epsilon-main-help">
+                {status.available ? MAIN_AI_HELP : `Epsilon の解析エンジンが使えないので、選べません。${status.reason === null ? '' : `（${status.reason}）`}`}
+              </p>
+            </fieldset>
+          )}
 
           <div className="setting-row">
             <button

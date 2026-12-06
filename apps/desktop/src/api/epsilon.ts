@@ -10,7 +10,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 /** 半荘ごとの解析の進み具合を知らせるイベントの名前。 */
 export const EVENT_EPSILON_PROGRESS = 'epsilon-progress';
 
-/** エンジンの「これから使うモデル」（エンジンの `models.json` の `defaultModel`）。 */
+/** エンジンの「これから使うモデル」。設定で選んだモデルか、選んでいなければエンジンの `models.json` の `defaultModel`。 */
 export interface EpsilonModelInfo {
   id: string;
   revision: string;
@@ -38,6 +38,26 @@ export interface EpsilonStatus {
   running: boolean;
   /** 解析している・待っている半荘の数。 */
   busy: number;
+  /**
+   * エンジンの一覧にある、使えるモデルすべて（`models.json` の並び。R19）。`model` は、このうちの使っている 1 つ。
+   * 古い形（この項目が無い）の返り値は、`model` だけのモデルとして読む。
+   */
+  models?: EpsilonModelInfo[];
+  /** エンジンの既定のモデル（`defaultModel`）。 */
+  defaultModel?: EpsilonModelInfo | null;
+  /** 設定で選んだモデルが、エンジンの一覧に無くて、既定のモデルに戻したときの理由（R19）。 */
+  modelNote?: string | null;
+}
+
+/** モデルを選ぶ鍵（設定 `epsilon_model` の書き方。`<モデル>@<版>`）。 */
+export function epsilonModelKey(model: Pick<EpsilonModelInfo, 'id' | 'revision'>): string {
+  return `${model.id}@${model.revision}`;
+}
+
+/** 状態から、エンジンの一覧にある使えるモデルすべて（無ければ、使っているモデルだけ。使えないときは空）。 */
+export function epsilonModelsOf(status: Pick<EpsilonStatus, 'model' | 'models'>): EpsilonModelInfo[] {
+  if (status.models !== undefined && status.models.length > 0) return status.models;
+  return status.model === null ? [] : [status.model];
 }
 
 /** 半荘 1 つの解析の状態。 */

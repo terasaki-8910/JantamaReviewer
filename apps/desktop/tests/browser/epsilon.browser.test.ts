@@ -902,3 +902,111 @@ describe('F26 設定の「Epsilon の解析」の欄（実ブラウザ）', () =
     });
   }
 });
+
+// ---- 画面（設定のページの「判定に使う AI」と「モデル」。docs/epsilon-ui.md の 10 章。見本・未承認）----
+
+const PRISM = { id: 'epsilon-prism', revision: 'v760', displayName: 'Epsilon-Prism', version: 'v760' };
+const NEXT = { id: 'epsilon-prism', revision: 'v800', displayName: 'Epsilon-Prism', version: 'v800' };
+const ONE_MODEL = { status: { ...ENGINE_OK, models: [PRISM], defaultModel: PRISM, modelNote: null } };
+const TWO_MODELS = { status: { ...ENGINE_OK, models: [PRISM, NEXT], defaultModel: PRISM, modelNote: null } };
+
+/** 偽物が受けた命令の呼び出し（命令の名前で絞る）。 */
+const callsOf = (page: Page, cmd: string) =>
+  page.evaluate(
+    (name) => (window as unknown as { __jrCalls: Array<{ cmd: string; args: unknown }> }).__jrCalls.filter((c) => c.cmd === name).map((c) => c.args),
+    cmd,
+  );
+
+describe('R19 設定の「判定に使う AI」と「モデル」（実ブラウザ）', () => {
+  it('モデルが 1 つ: 使っているモデルを文字で出し、選ぶボタンは出ない。「判定に使う AI」の 2 択は、Mortal が選ばれている', { timeout: 90_000 }, async () => {
+    const { group, problems, close } = await openSettings(ONE_MODEL);
+    try {
+      const row = group.getByRole('group', { name: 'モデル' });
+      expect((await row.textContent())?.replace(/\s+/g, ' ').trim()).toBe('モデルEpsilon-Prism v760');
+      expect(await row.getByRole('button').count()).toBe(0);
+      const choices = group.getByRole('group', { name: '判定に使う AI' });
+      expect(await choices.getByRole('radio').count()).toBe(2);
+      expect(await choices.getByRole('radio', { name: /^Mortal（Epsilon/ }).isChecked()).toBe(true);
+      expect(await choices.getByRole('radio', { name: /^Epsilon（Mortal/ }).isEnabled()).toBe(true);
+      expect(problems).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  it('モデルが 2 つ: 選ぶボタンが出て、開くと 2 つ並ぶ。既定でないほうを選ぶと、設定 epsilon_model に「モデル@版」を保存する', { timeout: 90_000 }, async () => {
+    const { page, group, problems, close } = await openSettings(TWO_MODELS);
+    try {
+      const button = group.getByRole('button', { name: 'モデル Epsilon-Prism v760' });
+      expect(await button.textContent()).toBe('Epsilon-Prism v760');
+      await button.click();
+      const menu = page.getByRole('menu', { name: 'モデル' });
+      await menu.waitFor();
+      expect(await menu.getByRole('menuitemradio').allTextContents()).toEqual([expect.stringContaining('Epsilon-Prism v760'), 'Epsilon-Prism v800']);
+      await menu.getByRole('menuitemradio', { name: 'Epsilon-Prism v800' }).click();
+      await page.waitForFunction(() => (window as unknown as { __jrCalls: Array<{ cmd: string }> }).__jrCalls.some((c) => c.cmd === 'set_settings'));
+      const saved = (await callsOf(page, 'set_settings')) as Array<{ settings: { epsilon_model?: string | null } }>;
+      expect(saved.at(-1)?.settings.epsilon_model).toBe('epsilon-prism@v800');
+      expect(problems).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  it('Epsilon を選ぶと、設定 main_ai に epsilon を保存する。使えないときは、2 つとも押せず、理由が出る', { timeout: 90_000 }, async () => {
+    const usable = await openSettings(ONE_MODEL);
+    try {
+      await usable.group.getByRole('radio', { name: /^Epsilon（Mortal/ }).check();
+      await usable.page.waitForFunction(() => (window as unknown as { __jrCalls: Array<{ cmd: string }> }).__jrCalls.some((c) => c.cmd === 'set_settings'));
+      const saved = (await callsOf(usable.page, 'set_settings')) as Array<{ settings: { main_ai?: string } }>;
+      expect(saved.at(-1)?.settings.main_ai).toBe('epsilon');
+      expect(usable.problems).toEqual([]);
+    } finally {
+      await usable.close();
+    }
+    const missing = await openSettings({});
+    try {
+      const choices = missing.group.getByRole('group', { name: '判定に使う AI' });
+      for (const radio of await choices.getByRole('radio').all()) expect(await radio.isDisabled()).toBe(true);
+      expect(await choices.textContent()).toContain('Epsilon の解析エンジンが使えないので、選べません。（Epsilon の解析エンジンが見つかりません）');
+      expect(await missing.group.getByRole('group', { name: 'モデル' }).count()).toBe(0);
+    } finally {
+      await missing.close();
+    }
+  });
+
+  for (const width of [390, 1280]) {
+    it(`幅 ${width}px: モデルの行と「判定に使う AI」が窓に収まり、横スクロールが出ない。axe の重大な違反が 0 件（ライト・ダーク。モデル 1 つ・2 つ・戻した理由つき）`, { timeout: 240_000 }, async () => {
+      const note = '選んだモデル（old-model@v1）はエンジンの一覧に無いので、既定の Epsilon-Prism v760 を使います';
+      const variants = [ONE_MODEL, TWO_MODELS, { status: { ...TWO_MODELS.status, modelNote: note } }];
+      for (const scheme of SCHEMES) {
+        for (const epsilon of variants) {
+          const { page, group, problems, close } = await openSettings(epsilon, { width, scheme });
+          try {
+            const o = await page.evaluate(() => {
+              const box = document.querySelector('[aria-labelledby="epsilon-title"]') as HTMLElement;
+              const inside = (el: Element) => {
+                const r = el.getBoundingClientRect();
+                const b = box.getBoundingClientRect();
+                return r.left >= b.left - 0.5 && r.right <= b.right + 0.5;
+              };
+              return {
+                scroll: document.documentElement.scrollWidth,
+                client: document.documentElement.clientWidth,
+                rowInside: Array.from(box.querySelectorAll('.eps-model, .eps-model > *, .eps-sub, .eps-sub .pill')).every(inside),
+              };
+            });
+            const name = `@${width} ${scheme} ${epsilon.status.modelNote ?? (epsilon.status.models.length > 1 ? '2 つ' : '1 つ')}`;
+            expect(o.scroll, name).toBeLessThanOrEqual(o.client);
+            expect(o.rowInside, `${name} 欄の中`).toBe(true);
+            expect(await group.getByRole('group', { name: 'モデル' }).isVisible()).toBe(true);
+            expect(seriousViolations(await runAxe(page)), name).toEqual([]);
+            expect(problems).toEqual([]);
+          } finally {
+            await close();
+          }
+        }
+      }
+    });
+  }
+});

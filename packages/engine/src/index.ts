@@ -113,6 +113,7 @@ export * from './decision-ref';
 export * from './disagreement';
 export * from './epsilon';
 export * from './epsilon-view';
+export * from './epsilon-main';
 export * from './discard-compare';
 export * from './fu-detail';
 export * from './fine-miss';

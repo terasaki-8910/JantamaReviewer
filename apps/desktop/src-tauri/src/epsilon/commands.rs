@@ -73,6 +73,21 @@ pub struct EpsilonStatus {
     pub busy: usize,
 }
 
+/// `epsilon_status`・`choose_epsilon_engine_dir` の返り値: エンジンの状態（`EpsilonStatus` の項目はそのまま）に、モデルの選びの材料を足したもの。
+/// 項目は `EpsilonStatus` と同じ階層に並ぶ（画面は、足した項目を、無いものとして読めるように、省いてよい項目として扱う）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EpsilonStatusView {
+    #[serde(flatten)]
+    pub status: EpsilonStatus,
+    /// エンジンの一覧にある、使えるモデルすべて（`models.json` の並び。使えないときは空）。`status.model` は、このうちの使っている 1 つ。
+    pub models: Vec<EpsilonModel>,
+    /// エンジンの既定のモデル（`defaultModel`）。
+    pub default_model: Option<EpsilonModel>,
+    /// 設定で選んだモデルが、エンジンの一覧に無くて、既定のモデルに戻したときの理由。
+    pub model_note: Option<String>,
+}
+
 /// `epsilon_analyze` の返り値: 待ちに足した結果。解析は、これから裏で動く。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -143,13 +158,19 @@ fn locate_now(app: &AppHandle) -> Result<Located, String> {
     if !platform::EPSILON_SUPPORTED {
         return Err("Epsilon の解析は、Windows の版だけで使えます".to_string());
     }
-    let setting = settings_of(app).epsilon_engine_dir;
+    let settings = settings_of(app);
     let env = std::env::var_os(ENGINE_DIR_ENV);
     let programs = platform::programs_dir();
-    locate_epsilon_engine(setting.as_deref(), env.as_deref(), programs.as_deref())
+    // 設定で選んだモデルに合わせる（無い・一覧に無いときは、エンジンの既定）。状態・解析・結果の読みは、どれもこの結果を使うので、同じモデルを指す
+    locate_epsilon_engine(
+        settings.epsilon_engine_dir.as_deref(),
+        env.as_deref(),
+        programs.as_deref(),
+    )
+    .map(|located| located.choosing(settings.epsilon_model.as_deref()))
 }
 
-fn status_of(app: &AppHandle) -> EpsilonStatus {
+fn status_of(app: &AppHandle) -> EpsilonStatusView {
     let settings = settings_of(app);
     let snapshot = app.state::<EpsilonState>().snapshot();
     let base = EpsilonStatus {
@@ -163,17 +184,32 @@ fn status_of(app: &AppHandle) -> EpsilonStatus {
         running: snapshot.running,
         busy: snapshot.busy,
     };
-    match locate_now(app) {
-        Ok(found) => EpsilonStatus {
-            available: true,
-            engine_dir: Some(found.dir.to_string_lossy().into_owned()),
-            source: Some(found.source.name().to_string()),
-            model: Some(EpsilonModel::from(&found.model)),
-            ..base
+    view_of(base, locate_now(app))
+}
+
+/// 探した結果から、画面に渡す状態を作る（エンジンを動かさず、アプリの状態も使わないので、偽のエンジンのフォルダで確かめられる）。
+fn view_of(base: EpsilonStatus, located: Result<Located, String>) -> EpsilonStatusView {
+    match located {
+        Ok(found) => EpsilonStatusView {
+            status: EpsilonStatus {
+                available: true,
+                engine_dir: Some(found.dir.to_string_lossy().into_owned()),
+                source: Some(found.source.name().to_string()),
+                model: Some(EpsilonModel::from(&found.model)),
+                ..base
+            },
+            models: found.models.iter().map(EpsilonModel::from).collect(),
+            default_model: Some(EpsilonModel::from(&found.default_model)),
+            model_note: found.model_note,
         },
-        Err(reason) => EpsilonStatus {
-            reason: Some(reason),
-            ..base
+        Err(reason) => EpsilonStatusView {
+            status: EpsilonStatus {
+                reason: Some(reason),
+                ..base
+            },
+            models: Vec::new(),
+            default_model: None,
+            model_note: None,
         },
     }
 }
@@ -347,7 +383,7 @@ pub fn cancel_before_exit(app: &AppHandle) {
 pub async fn epsilon_status(
     app: AppHandle,
     window: WebviewWindow,
-) -> Result<EpsilonStatus, String> {
+) -> Result<EpsilonStatusView, String> {
     ensure_main(&window)?;
     blocking(move || status_of(&app)).await
 }
@@ -359,7 +395,7 @@ pub async fn choose_epsilon_engine_dir(
     app: AppHandle,
     window: WebviewWindow,
     path: Option<String>,
-) -> Result<EpsilonStatus, String> {
+) -> Result<EpsilonStatusView, String> {
     ensure_main(&window)?;
     blocking(move || {
         let chosen = path
@@ -470,6 +506,100 @@ pub async fn read_epsilon_result(
 mod tests {
     use super::*;
     use serde_json::json;
+    use std::fs;
+    use std::path::Path;
+
+    const TWO_MODELS: &str = r#"{
+      "models": [
+        {"modelId": "epsilon-prism", "revision": "v760", "displayName": "Epsilon-Prism", "version": "v760", "sha256": "90b3"},
+        {"modelId": "epsilon-prism", "revision": "v800", "displayName": "Epsilon-Prism", "version": "v800", "sha256": "aa11"}
+      ],
+      "defaultModel": {"modelId": "epsilon-prism", "revision": "v760"}
+    }"#;
+
+    fn fake_engine(dir: &Path, models: &str) {
+        for path in [
+            super::super::locate::java_path(dir),
+            super::super::locate::jar_path(dir),
+            super::super::locate::models_path(dir),
+        ] {
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, b"x").unwrap();
+        }
+        fs::write(super::super::locate::models_path(dir), models).unwrap();
+    }
+
+    fn base() -> EpsilonStatus {
+        EpsilonStatus {
+            supported: true,
+            available: false,
+            engine_dir: None,
+            source: None,
+            model: None,
+            reason: None,
+            auto: true,
+            running: false,
+            busy: 0,
+        }
+    }
+
+    #[test]
+    fn the_status_lists_the_models_of_the_engine_and_names_the_one_in_use() {
+        let tmp = tempfile::tempdir().unwrap();
+        fake_engine(tmp.path(), TWO_MODELS);
+        let found = |wanted: Option<&str>| {
+            locate_epsilon_engine(Some(tmp.path()), None, None).map(|l| l.choosing(wanted))
+        };
+        // 選んでいない: エンジンの既定を使い、2 つの一覧と既定を渡す
+        let view = view_of(base(), found(None));
+        assert!(view.status.available);
+        assert_eq!(view.status.model.as_ref().unwrap().revision, "v760");
+        assert_eq!(
+            view.models
+                .iter()
+                .map(|m| m.revision.as_str())
+                .collect::<Vec<_>>(),
+            ["v760", "v800"]
+        );
+        assert_eq!(view.default_model.as_ref().unwrap().revision, "v760");
+        assert_eq!(view.model_note, None);
+        // 一覧にあるモデルを選ぶ: それを使う。一覧と既定は変わらない
+        let view = view_of(base(), found(Some("epsilon-prism@v800")));
+        assert_eq!(view.status.model.as_ref().unwrap().revision, "v800");
+        assert_eq!(view.models.len(), 2);
+        assert_eq!(view.default_model.as_ref().unwrap().revision, "v760");
+        assert_eq!(view.model_note, None);
+        // 一覧に無いモデルを選んでいる: 既定に戻し、理由を渡す
+        let view = view_of(base(), found(Some("epsilon-prism@v999")));
+        assert_eq!(view.status.model.as_ref().unwrap().revision, "v760");
+        let note = view.model_note.expect("理由がある");
+        assert!(note.contains("epsilon-prism@v999"), "{note}");
+        // エンジンが使えない: 一覧は空、理由は、使えない理由
+        let view = view_of(base(), Err("見つかりません".into()));
+        assert!(!view.status.available);
+        assert_eq!(view.status.reason.as_deref(), Some("見つかりません"));
+        assert!(view.models.is_empty());
+        assert!(view.default_model.is_none() && view.model_note.is_none());
+    }
+
+    #[test]
+    fn analysis_and_the_stored_result_use_the_model_in_use() {
+        // 解析（`run_one_batch`・`plan_missing`）も、結果の読み（`read_epsilon_result`）も、`locate_now` の `model.key` を使う。
+        // その鍵が、選びに従うことを確かめる（結果は、モデルごとのファイル名で置くので、切り替えても、前の結果が残る）。
+        let tmp = tempfile::tempdir().unwrap();
+        fake_engine(tmp.path(), TWO_MODELS);
+        let default = locate_epsilon_engine(Some(tmp.path()), None, None).unwrap();
+        let chosen = default.clone().choosing(Some("epsilon-prism@v800"));
+        assert_ne!(default.model.key, chosen.model.key);
+        assert_ne!(
+            result_file::result_file_name(&default.model.key),
+            result_file::result_file_name(&chosen.model.key)
+        );
+        assert_eq!(
+            result_file::result_file_name(&chosen.model.key),
+            "epsilon-prism@v800.json.gz"
+        );
+    }
 
     #[test]
     fn the_progress_event_and_the_dtos_carry_the_names_and_shapes_the_screen_listens_for() {
@@ -510,6 +640,67 @@ mod tests {
                 "reason": null, "auto": true, "running": false, "busy": 0
             })
         );
+        // モデルの選びの材料は、`EpsilonStatus` の項目と同じ階層に足す（`EpsilonStatus` の形は変えない）
+        let prism = EpsilonModel {
+            id: "epsilon-prism".into(),
+            revision: "v760".into(),
+            display_name: "Epsilon-Prism".into(),
+            version: "v760".into(),
+        };
+        let other = EpsilonModel {
+            id: "other".into(),
+            revision: "v1".into(),
+            display_name: "Other".into(),
+            version: "v1".into(),
+        };
+        let view = EpsilonStatusView {
+            status: EpsilonStatus {
+                supported: true,
+                available: true,
+                engine_dir: None,
+                source: None,
+                model: Some(other.clone()),
+                reason: None,
+                auto: true,
+                running: false,
+                busy: 0,
+            },
+            models: vec![prism.clone(), other.clone()],
+            default_model: Some(prism.clone()),
+            model_note: Some("理由".into()),
+        };
+        let value = serde_json::to_value(&view).unwrap();
+        assert_eq!(
+            value["model"],
+            json!({"id": "other", "revision": "v1", "displayName": "Other", "version": "v1"})
+        );
+        assert_eq!(value["models"].as_array().unwrap().len(), 2);
+        assert_eq!(value["models"][0]["id"], "epsilon-prism");
+        assert_eq!(value["defaultModel"]["id"], "epsilon-prism");
+        assert_eq!(value["modelNote"], "理由");
+        assert_eq!(value["supported"], true);
+        assert_eq!(value["busy"], 0);
+        assert!(value.get("status").is_none(), "{value}");
+        let unavailable = serde_json::to_value(EpsilonStatusView {
+            status: EpsilonStatus {
+                supported: true,
+                available: false,
+                engine_dir: None,
+                source: None,
+                model: None,
+                reason: Some("見つかりません".into()),
+                auto: true,
+                running: false,
+                busy: 0,
+            },
+            models: Vec::new(),
+            default_model: None,
+            model_note: None,
+        })
+        .unwrap();
+        assert_eq!(unavailable["models"], json!([]));
+        assert_eq!(unavailable["defaultModel"], json!(null));
+        assert_eq!(unavailable["modelNote"], json!(null));
         assert_eq!(
             serde_json::to_value(EpsilonQueued {
                 queued: vec!["a".into()],

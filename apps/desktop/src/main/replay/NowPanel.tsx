@@ -6,6 +6,7 @@
  * 隠す切り替え（F25、U-66）を入れているときは、一覧の代わりに、静かな 1 行と「出す」。
  * Epsilon の評価（F26）は、自分の判断の手番に、同じ隠す設定で出す（docs/epsilon-ui.md の 4 章・9 章）。打牌以外の判断は Mortal の一覧の下、
  * 打牌の判断は、Mortal の評価が手牌の上の棒で、右の欄に一覧が無いので、右の欄の Epsilon の一覧だけ（9.2）。
+ * 設定「判定に使う AI」が Epsilon のとき（R19）は、Epsilon の一覧を Mortal の一覧の前に出す（docs/epsilon-ui.md の 10 章）。
  */
 import type { Decision, ReplayScene, ReplayTimeline, TimelineStep } from '@jantama/engine';
 import type { ReactNode } from 'react';
@@ -17,6 +18,7 @@ import { InfoTip } from '../InfoTip';
 import { Evaluation } from '../study/Evaluation';
 import { KIND_NAME } from '../study/labels';
 import type { Bar } from '../study/reveal';
+import { useMainAi } from '../study/StudyProvider';
 import { deltaItems, resultText, sceneSubText, sceneTags, stepText, turnLabel } from './replayModel';
 
 interface NowPanelProps {
@@ -78,6 +80,11 @@ export function NowPanel({ timeline, step, scenes, answered, go, above, evaluati
   const end = step.kind === 'end' && kyoku !== undefined ? kyoku.end : null;
   const doneCount = scenes.filter((scene) => answered.has(scene.key)).length;
   const mortalListShown = evaluation !== null && evaluation.length > 0;
+  const epsilonFirst = useMainAi() === 'epsilon';
+  const epsilonList =
+    step.decision === null ? null : (
+      <BrowseEpsilon decision={step.decision} dora={dora} hidden={aiHidden} mortalListShown={mortalListShown} onShow={onShowAi} />
+    );
   return (
     <section className="answer" aria-label="いまの一手と、この半荘の場面">
       {above}
@@ -103,11 +110,11 @@ export function NowPanel({ timeline, step, scenes, answered, go, above, evaluati
           </div>
         )}
       </div>
+      {/* Epsilon を主にする設定（R19）のときは、Epsilon の一覧を、Mortal の一覧の前に出す。既定（Mortal）は、いままでの順 */}
+      {epsilonFirst && epsilonList}
       {mortalListShown && !aiHidden && <Evaluation bars={evaluation} discard={false} dora={dora} />}
       {/* Epsilon（F26）の評価: 自分の判断の手番で、同じ隠す設定に従う（結果が無い・使えないときは何も出さない）。打牌の判断にも出す（9.2） */}
-      {step.decision !== null && (
-        <BrowseEpsilon decision={step.decision} dora={dora} hidden={aiHidden} mortalListShown={mortalListShown} onShow={onShowAi} />
-      )}
+      {!epsilonFirst && epsilonList}
       {mortalListShown && aiHidden && <AiOffNote onShow={onShowAi} />}
       <div className="scenes-h">
         <div className="sec-head">

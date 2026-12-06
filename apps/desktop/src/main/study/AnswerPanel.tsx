@@ -10,7 +10,9 @@
  */
 import {
   CAUSE_CHOICES,
+  MAIN_AI_NAMES,
   choiceText,
+  judgedByOtherAi,
   plainTile,
   recordMakaMove,
   tileKind,
@@ -24,6 +26,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type R
 
 import type { AnswerMode, AnswerRow } from '../../api/types';
 import { AgreementTag } from '../epsilon/AgreementTag';
+import { useEpsilonVerdict } from '../epsilon/EpsilonContext';
 import { EpsilonEvaluation } from '../epsilon/EpsilonEvaluation';
 import { Icon } from '../Icon';
 import type { ShownMemo } from '../memos';
@@ -39,6 +42,7 @@ import { AnswerBar, type ResolveControl } from './AnswerBar';
 import { AnswerTabs, type TabSpec } from './AnswerTabs';
 import { CloseCallNote } from './CloseCallNote';
 import { DEFAULT_TAB_LABEL, visibleRevealTabs } from './revealTabs';
+import { useMainAi } from './StudyProvider';
 import { UkeireSection } from './UkeireSection';
 import { YakuSection } from './YakuSection';
 import { useAnswerNotes } from './useAnswerNotes';
@@ -342,12 +346,12 @@ function AnsweringForm({ decision, quiz, pickedTile, options, calledFrom, dora, 
 // ---- 答え合わせのあと ----
 
 /** 出題の答え合わせで、次の予定の理由。保存してあった答えを開いたときは、理由を出さない（前の決まりで予定を立てた答えがあるため）。 */
-function quizWhy(verdict: NonNullable<QuizAnswer['verdict']>): string | null {
+function quizWhy(verdict: NonNullable<QuizAnswer['verdict']>, aiName = 'AI'): string | null {
   if (!verdict.fresh) return null;
   if (!verdict.correct) return verdict.requeued ? '間違えたので、この回の最後にもう一度出します' : '間違えたので、1日後に出します';
   if (verdict.reselected) return '答えを選び直したので、1日後に出します';
-  if (verdict.intervalDays > 1) return 'AI の1位と同じ手を一発で答えたので、1日を飛ばします';
-  return '正解ですが AI の1位ではないので、1日後に出します';
+  if (verdict.intervalDays > 1) return `${aiName} の1位と同じ手を一発で答えたので、1日を飛ばします`;
+  return `正解ですが ${aiName} の1位ではないので、1日後に出します`;
 }
 
 /**
@@ -358,34 +362,63 @@ function quizWhy(verdict: NonNullable<QuizAnswer['verdict']>): string | null {
  * - リーチ（E-63）: リーチかダマかが確率の大きいほうで、切る牌がその側の候補の1位の半分以上
  * `rule` が無いときは、打牌の言い方（前の形の呼び出し）。
  */
-export function verdictRuleText(model: Pick<RevealModel, 'matchesTop' | 'topProbability' | 'topText'> & Partial<Pick<RevealModel, 'rule' | 'correct' | 'riichi'>>): string {
+export function verdictRuleText(
+  model: Pick<RevealModel, 'matchesTop' | 'topProbability' | 'topText'> & Partial<Pick<RevealModel, 'rule' | 'correct' | 'riichi' | 'judgedBy' | 'verdictLine'>>,
+): string {
   const top = formatProbability(model.topProbability);
   const label = model.topText === null ? top : `${model.topText} ${top}`;
+  // 判定に使った AI の名前。Epsilon で判定したときだけ名指しする（Mortal の判定は、いままでどおり「AI」）
+  const ai = model.judgedBy === 'epsilon' ? MAIN_AI_NAMES.epsilon : 'AI';
   if (model.rule === 'max') {
-    if (model.matchesTop) return 'AI の1位の手です（確率が最大のボタンだけが正解）';
-    if (model.correct === true) return `AI の1位（${label}）と同じ確率なので正解です（確率が最大のボタンは、どれも正解）`;
+    if (model.matchesTop) return `${ai} の1位の手です（確率が最大のボタンだけが正解）`;
+    if (model.correct === true) return `${ai} の1位（${label}）と同じ確率なので正解です（確率が最大のボタンは、どれも正解）`;
     return `正解は、確率が最大のボタン（${label}）だけです`;
   }
   if (model.rule === 'riichi') {
-    if (model.matchesTop) return 'AI の1位の手です（リーチかダマかと、切る牌が、どちらも1位）';
-    const line = model.riichi === null || model.riichi === undefined ? '' : `（${model.riichi.line}）`;
+    if (model.matchesTop) return `${ai} の1位の手です（リーチかダマかと、切る牌が、どちらも1位）`;
+    const lineText = model.verdictLine ?? (model.riichi === null || model.riichi === undefined ? null : model.riichi.line);
+    const line = lineText === null ? '' : `（${lineText}）`;
     return `正解は、リーチかダマかが確率の大きいほう${line}で、切る牌がその候補の1位の半分以上の手`;
   }
-  if (model.matchesTop) return 'AI の1位の手です（1位か、1位の確率の半分以上の手が正解）';
-  return `正解は、AI の1位（${label}）か、その半分の ${formatProbability(model.topProbability / 2)} 以上の手`;
+  if (model.matchesTop) return `${ai} の1位の手です（1位か、1位の確率の半分以上の手が正解）`;
+  return `正解は、${ai} の1位（${label}）か、その半分の ${formatProbability(model.topProbability / 2)} 以上の手`;
 }
 
 /** 前の決まりで判定した答えの一言（保存してある判定が、いまの決まりと違い、前の決まりと同じとき）。 */
 export const LEGACY_VERDICT_TEXT = 'この答えは、前の決まり（AI の確率 5% 以上で正解）で判定しました';
 
+/** 保存してある判定を、もう一方の AI がしたとき（判定に使う AI の設定を替えたあとに開いた答えで、判定が食い違うとき）の一言。 */
+export function judgedByText(ai: 'mortal' | 'epsilon'): string {
+  return `この答えは、${MAIN_AI_NAMES[ai]} で判定しました`;
+}
+
+/** 設定が Epsilon なのに Mortal で判定したときの、静かな一言（結果が無い半荘 / この判断に評価が当てはまらない）。 */
+export const JUDGE_NOTE_TEXT = {
+  'no-result': 'この半荘は Epsilon の結果が無いので、Mortal で判定しました',
+  'no-eval': 'この局面は Epsilon の評価が無いので、Mortal で判定しました',
+} as const;
+
 /** 答え合わせの結果（正解か・次の予定）。 */
 function Verdict({ decision, quiz, model, agreement }: { decision: Decision; quiz: QuizAnswer; model: RevealModel; agreement?: ReactNode }) {
   const verdict = quiz.verdict;
+  // 設定を替える前に判定した答えか（Epsilon 判定のとき、もう一方は Mortal の判定。Mortal 判定のとき、もう一方は Epsilon の判定〔読めたとき〕）
+  const epsilonHere = useEpsilonVerdict(decision, quiz.choice);
   if (verdict === null || quiz.choice === null) return null;
   const what = choiceText(decision, quiz.choice);
+  const aiName = model.judgedBy === 'epsilon' ? MAIN_AI_NAMES.epsilon : 'AI';
+  const otherAi = judgedByOtherAi(
+    verdict.correct,
+    model.correct,
+    model.judgedBy === 'epsilon' ? model.mortalCorrect : model.judgeNote === null ? epsilonHere : null,
+    model.judgedBy,
+  );
+  const legacyMatch = verdict.correct !== model.correct && verdict.correct === model.legacyCorrect;
+  // 前の決まりの一言は、Mortal で判定するときは先（いままでどおり）。Epsilon で判定するときは、Mortal の判定と同じ答えを「Mortal で判定しました」と先に言う
+  const other = model.judgedBy === 'epsilon' ? otherAi : legacyMatch ? null : otherAi;
+  const legacy = model.judgedBy === 'epsilon' ? otherAi === null && legacyMatch : legacyMatch;
   const previous = verdict.previousDays ?? 1;
   let why: string | null;
-  if (quiz.row?.mode === 'quiz') why = quizWhy(verdict);
+  if (quiz.row?.mode === 'quiz') why = quizWhy(verdict, aiName);
   else if (!verdict.correct) why = verdict.requeued ? '間違えたので、間隔を 1日に戻し、この回の最後にもう一度出します' : '間違えたので、間隔を 1日に戻します';
   else if (verdict.reselected) why = `答えを選び直したので、間隔は伸ばしません（${previous}日のまま）`;
   else why = `間隔 ${previous}日 → ${verdict.intervalDays}日`;
@@ -397,10 +430,18 @@ function Verdict({ decision, quiz, model, agreement }: { decision: Decision; qui
           {verdict.correct ? '正解' : '不正解'}
         </span>
         <span className="v-text">
-          {what} は AI が {formatProbability(model.probability)} の確率で選ぶ手です
+          {what} は {aiName} が {formatProbability(model.probability)} の確率で選ぶ手です
           <span className="v-rule">{verdictRuleText(model)}</span>
-          {verdict.correct !== model.correct && verdict.correct === model.legacyCorrect && (
-            <span className="v-rule v-old">{LEGACY_VERDICT_TEXT}</span>
+          {legacy && <span className="v-rule v-old">{LEGACY_VERDICT_TEXT}</span>}
+          {other !== null && (
+            <span className="v-rule v-old" data-note="judged-by">
+              {judgedByText(other)}
+            </span>
+          )}
+          {model.judgeNote !== null && (
+            <span className="v-rule v-old" data-note="judge-fallback">
+              {JUDGE_NOTE_TEXT[model.judgeNote]}
+            </span>
           )}
         </span>
       </p>
@@ -495,6 +536,8 @@ function Reveal({ decision, quiz, model, row, dora, nextLabel, onNext, focusOnMo
   }, [focusOnMount]);
 
   const notes = useAnswerNotes(row);
+  // 判定に使う AI の設定（R19）。Epsilon を主にするときは、Epsilon の一覧を先に（Mortal の一覧の前）出す
+  const epsilonMain = useMainAi() === 'epsilon';
   const discard = decision.kind === 'discard';
   // Mortal の評価の一覧が、この欄の中にあるか。打牌の判断は、手牌の上の棒で出す（U-43）ので、棒の出ない過去の盤面のときだけ、この欄の中。
   // 鳴き・リーチ・和了・カンの判断は、いつもこの欄の中
@@ -533,11 +576,18 @@ function Reveal({ decision, quiz, model, row, dora, nextLabel, onNext, focusOnMo
         decision={decision}
         quiz={quiz}
         model={model}
-        agreement={<AgreementTag decision={decision} choice={choice} mortalCorrect={quiz.verdict?.correct ?? false} />}
+        agreement={
+          <AgreementTag
+            decision={decision}
+            choice={choice}
+            mortalCorrect={model.judgedBy === 'epsilon' ? model.mortalCorrect : (quiz.verdict?.correct ?? false)}
+          />
+        }
       />
-      <CloseCallNote decision={decision} />
-      {/* Epsilon の評価（F26）。Mortal の一覧がこの欄に無い判断（手牌の上の棒の打牌）は、判定のすぐ下へ。1280×800 の窓で、スクロールせずに見出しと最初の行が見える（9.3） */}
-      {!mortalListHere && <EpsilonEvaluation decision={decision} choice={choice} dora={dora} />}
+      <CloseCallNote decision={model.verdictDecision} />
+      {/* Epsilon の評価（F26）。Mortal の一覧がこの欄に無い判断（手牌の上の棒の打牌）は、判定のすぐ下へ。1280×800 の窓で、スクロールせずに見出しと最初の行が見える（9.3）。
+          Epsilon を主にする設定（R19）のときは、Mortal の一覧がこの欄にある判断も、同じ位置（Mortal の一覧の前） */}
+      {(!mortalListHere || epsilonMain) && <EpsilonEvaluation decision={decision} choice={choice} dora={dora} />}
       <div className="q-sec">
         <h2 className="sec-title sr-only" id="reveal-h" tabIndex={-1} ref={headingRef}>
           自分の答え
@@ -565,8 +615,8 @@ function Reveal({ decision, quiz, model, row, dora, nextLabel, onNext, focusOnMo
       ) : (
         (!discard || past) && <Evaluation bars={model.bars} discard={discard} dora={dora} />
       )}
-      {/* Mortal の一覧がこの欄にあるときは、そのすぐ下（Mortal が先。R18-1 の「両方」） */}
-      {mortalListHere && <EpsilonEvaluation decision={decision} choice={choice} dora={dora} />}
+      {/* Mortal の一覧がこの欄にあるときは、そのすぐ下（Mortal が先。R18-1 の「両方」）。Epsilon を主にするときは、上に出したので、ここには出さない */}
+      {mortalListHere && !epsilonMain && <EpsilonEvaluation decision={decision} choice={choice} dora={dora} />}
       {extraTabs.length === 0 ? (
         defaultSections
       ) : (
