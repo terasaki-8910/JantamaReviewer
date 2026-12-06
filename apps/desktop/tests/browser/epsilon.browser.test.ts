@@ -626,3 +626,115 @@ describe('F26 半荘のページの帯（実ブラウザ）', () => {
     });
   }
 });
+
+// ---- 画面（設定のページの「Epsilon の解析」の欄。docs/epsilon-ui.md の 6 章）----
+
+async function openSettings(
+  epsilon: Scenario['epsilon'],
+  options: { width?: number; scheme?: (typeof SCHEMES)[number]; platform?: unknown } = {},
+): Promise<{ page: Page; problems: string[]; group: ReturnType<Page['getByRole']>; close: () => Promise<void> }> {
+  const context = await browser.newContext({
+    viewport: { width: options.width ?? 1280, height: 900 },
+    colorScheme: options.scheme ?? 'light',
+    reducedMotion: 'reduce',
+    deviceScaleFactor: 1,
+  });
+  const page = await context.newPage();
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`console.error: ${message.text()}`);
+  });
+  await page.addInitScript(tauriMockScript(quizScenario(epsilon)));
+  await page.goto(new URL('index.html', server.url).toString());
+  await waitForMainReady(page);
+  await ensureSidebar(page);
+  await page.getByRole('button', { name: '設定' }).click();
+  await page.getByRole('heading', { level: 1, name: '設定' }).waitFor();
+  const group = page.getByRole('group', { name: 'Epsilon の解析' });
+  await group.waitFor();
+  await group.scrollIntoViewIfNeeded();
+  return { page, problems, group, close: () => context.close() };
+}
+
+describe('F26 設定の「Epsilon の解析」の欄（実ブラウザ）', () => {
+  it('使える・使えない・Mac の 3 つの状態の 1 行。使えるときは、フォルダ・自動のチェック・まとめての解析が出る', { timeout: 90_000 }, async () => {
+    const usable = await openSettings({ status: ENGINE_OK });
+    try {
+      expect(await usable.group.textContent()).toContain('使えます: Epsilon-Prism v760（環境変数）');
+      expect(await usable.group.getByRole('checkbox', { name: '取り込んだら Epsilon で解析する' }).isChecked()).toBe(true);
+      expect(await usable.group.getByRole('button', { name: '結果の無い半荘を解析する' }).isEnabled()).toBe(true);
+      expect(usable.problems).toEqual([]);
+    } finally {
+      await usable.close();
+    }
+    const missing = await openSettings({});
+    try {
+      expect(await missing.group.textContent()).toContain('使えません: Epsilon の解析エンジンが見つかりません');
+      expect(await missing.group.getByRole('button', { name: '結果の無い半荘を解析する' }).isDisabled()).toBe(true);
+      expect(await missing.group.getByRole('button', { name: 'フォルダを選ぶ' }).isEnabled()).toBe(true);
+    } finally {
+      await missing.close();
+    }
+    const mac = await openSettings({ status: { supported: false, reason: 'この OS では使えません' } });
+    try {
+      expect(await mac.group.textContent()).toContain('この OS では使えません（Windows だけ）');
+      expect(await mac.group.getByRole('checkbox').count()).toBe(0);
+    } finally {
+      await mac.close();
+    }
+  });
+
+  it('まとめての解析: 名前を渡さずに頼み、返り値の数を出す。解析中は進み具合と止めるが出る', { timeout: 90_000 }, async () => {
+    const { page, group, problems, close } = await openSettings({ results: READY, status: ENGINE_OK });
+    try {
+      await group.getByRole('button', { name: '結果の無い半荘を解析する' }).click();
+      await group.getByText(/^足した \d+・解析済み \d+・結果を取り込む前 \d+$/).waitFor();
+      const calls = await page.evaluate(() =>
+        (window as unknown as { __jrCalls: Array<{ cmd: string; args: unknown }> }).__jrCalls.filter((c) => c.cmd === 'epsilon_analyze'),
+      );
+      expect(calls).toEqual([{ cmd: 'epsilon_analyze', args: { sessionIds: null } }]);
+      // 3 つの半荘: 結果のある FX-4（解析済み）、結果の無い 1 つ（足した）、結果を取り込んでいない 1 つ
+      expect(await group.getByText(/^足した/).textContent()).toBe('足した 1・解析済み 1・結果を取り込む前 1');
+      // 待ちに入ったので、「解析中」と「止める」が出て、解析のボタンは押せない。止めると消える
+      await group.getByRole('button', { name: '止める' }).waitFor();
+      expect(await group.getByRole('button', { name: '結果の無い半荘を解析する' }).isDisabled()).toBe(true);
+      await group.getByRole('button', { name: '止める' }).click();
+      await group.getByRole('button', { name: '止める' }).waitFor({ state: 'detached' });
+      expect(await group.getByRole('button', { name: '結果の無い半荘を解析する' }).isEnabled()).toBe(true);
+      expect(problems).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  for (const width of [390, 768, 1280]) {
+    it(`幅 ${width}px: 欄が窓に収まり、横スクロールが出ない。axe の重大な違反が 0 件（ライト・ダーク。使える・使えない）`, { timeout: 180_000 }, async () => {
+      for (const scheme of SCHEMES) {
+        for (const epsilon of [{ status: ENGINE_OK }, {}] as const) {
+          const { page, group, problems, close } = await openSettings(epsilon, { width, scheme });
+          try {
+            const o = await page.evaluate(() => {
+              const box = document.querySelector('[aria-labelledby="epsilon-title"]')?.getBoundingClientRect();
+              return {
+                scroll: document.documentElement.scrollWidth,
+                client: document.documentElement.clientWidth,
+                left: box?.left ?? 0,
+                right: box?.right ?? 0,
+              };
+            });
+            const name = `@${width} ${scheme} ${epsilon.status === undefined ? '使えない' : '使える'}`;
+            expect(o.scroll, name).toBeLessThanOrEqual(o.client);
+            expect(o.left, `${name} 左`).toBeGreaterThanOrEqual(0);
+            expect(o.right, `${name} 右`).toBeLessThanOrEqual(o.client);
+            expect(await group.isVisible()).toBe(true);
+            expect(seriousViolations(await runAxe(page)), name).toEqual([]);
+            expect(problems).toEqual([]);
+          } finally {
+            await close();
+          }
+        }
+      }
+    });
+  }
+});

@@ -11,6 +11,7 @@ import {
 } from '../api/tauri';
 import type { HelperStatus, InputStatus, Orientation, Settings } from '../api/types';
 import { platform } from '../shared/platform';
+import { EpsilonSettings } from './epsilon/EpsilonSettings';
 import { describeTrigger, formatClock } from './format';
 import { ReadsModelBlock } from './ReadsModelBlock';
 import { RecordsBlock } from './RecordsBlock';
@@ -506,6 +507,8 @@ export function SettingsPage({ onRecordsModal, onRecordsReplaced, recordsNotice 
           </div>
 
           <ReadsModelBlock />
+
+          <EpsilonSettings auto={settings.epsilon_auto !== false} onAuto={(auto) => update({ epsilon_auto: auto })} />
 
           <UpdateBlock />
         </div>
