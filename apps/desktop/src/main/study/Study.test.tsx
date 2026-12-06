@@ -283,7 +283,7 @@ describe('U-15 今日の出題の一覧', () => {
     expect(items).toHaveLength(count);
     expect(items[0]?.textContent).toMatch(/^6/);
     // 残りの行に、迷いの印は無い（迷いの問題は、先に今日の組に入る）
-    expect(rest.querySelector('.q-tag')).toBeNull();
+    expect(rest.querySelector('.tag')).toBeNull();
     expect(screen.getByText('迷い1件は、どの局面か決まっていません。半荘のページで選ぶと、ここに入ります。')).toBeInTheDocument();
   });
 
