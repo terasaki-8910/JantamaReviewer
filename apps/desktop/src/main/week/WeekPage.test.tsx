@@ -600,11 +600,17 @@ describe('U-30 答えの無い週', () => {
     expect(screen.queryByRole('button', { name: '局面の種類の説明' })).toBeNull();
   });
 
-  it('ひとことは、決まった 1 文「この週はまだ問題を解いていません。」', async () => {
+  it('答えの無い週は、ひとことを出さない（区画ごとの「この週は、答えた問題がありません。」の 2 文だけが、空の週を言う）', async () => {
     const { user } = setup(onlyThisWeek());
     await openWeek(user);
+    expect(document.querySelector('.page > .lede')).not.toBeNull();
     await user.click(prevButton());
-    expect(textOf(document.querySelector('.page > .lede'))).toBe('この週はまだ問題を解いていません。');
+    expect(range()).toBe('9月28日（月）〜10月4日（日）');
+    expect(document.querySelector('.lede')).toBeNull();
+    expect(document.body.textContent).not.toContain('まだ問題を解いていません');
+    // 頭は、数の帯（ひとことの段の分の余白も残さない）
+    expect(document.querySelector('.page')?.firstElementChild?.matches('section')).toBe(true);
+    expect(screen.getAllByText('この週は、答えた問題がありません。')).toHaveLength(2);
   });
 
   it('答えが 1 つも無く、半荘も無くても、今週の空の形で開ける（0 と —）', async () => {

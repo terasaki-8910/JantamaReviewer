@@ -89,6 +89,7 @@ export function WeekPage({ sessions, summaries }: WeekPageProps) {
   }
   const summary = byWeek.get(week);
   if (summary === undefined) return null;
+  const ledeSentences = weekLedeSentences(summary);
   const previousWeek = addDays(week, -7);
   const windowProps = { weeks, byWeek, summary, isCurrent };
   const importedSection = imported === null ? null : <ImportedStatsSection stats={imported} />;
@@ -139,14 +140,16 @@ export function WeekPage({ sessions, summaries }: WeekPageProps) {
         </div>
       </header>
       <div className="page">
-        {/* ひとこと: その週を言う決まった文（数だけから作る。判断ごとの AI の答えは入れない） */}
-        <p className="lede wk-lede">
-          {weekLedeSentences(summary).map((sentence) => (
-            <span className="wk-lede-s" key={sentence}>
-              {sentence}
-            </span>
-          ))}
-        </p>
+        {/* ひとこと: その週を言う決まった文（数だけから作る。判断ごとの AI の答えは入れない）。答えの無い週は、段ごと出さない（各区画が「この週は、…がありません。」と言う） */}
+        {ledeSentences.length > 0 && (
+          <p className="lede wk-lede">
+            {ledeSentences.map((sentence) => (
+              <span className="wk-lede-s" key={sentence}>
+                {sentence}
+              </span>
+            ))}
+          </p>
+        )}
         <TilesSection summary={summary} isCurrent={isCurrent} />
         <CausesSection {...windowProps} week={week} />
         <PhaseSection summary={summary} />
