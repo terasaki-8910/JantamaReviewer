@@ -166,7 +166,7 @@ describe('R19 設定: モデル', () => {
     setup({ epsilon_status: () => TWO_MODELS });
     const group = await openSection();
     const row = within(group).getByRole('group', { name: MODEL_TITLE });
-    const button = within(row).getByRole('button', { name: 'モデルを選ぶ（いま Epsilon-Prism v760）' });
+    const button = within(row).getByRole('button', { name: 'モデル Epsilon-Prism v760' });
     expect(button.textContent).toBe('Epsilon-Prism v760');
     await userEvent.setup().click(button);
     const menu = screen.getByRole('menu', { name: MODEL_TITLE });
@@ -190,13 +190,13 @@ describe('R19 設定: モデル', () => {
     );
     const group = await openSection();
     const user = userEvent.setup();
-    await user.click(within(group).getByRole('button', { name: 'モデルを選ぶ（いま Epsilon-Prism v760）' }));
+    await user.click(within(group).getByRole('button', { name: 'モデル Epsilon-Prism v760' }));
     await user.click(within(screen.getByRole('menu', { name: MODEL_TITLE })).getByRole('menuitemradio', { name: 'Epsilon-Prism v800' }));
-    await waitFor(() => expect(within(group).getByRole('button', { name: 'モデルを選ぶ（いま Epsilon-Prism v800）' })).toBeInTheDocument());
+    await waitFor(() => expect(within(group).getByRole('button', { name: 'モデル Epsilon-Prism v800' })).toBeInTheDocument());
     expect(savedSettings(mock).map((settings) => settings.epsilon_model)).toEqual(['epsilon-prism@v800']);
-    await user.click(within(group).getByRole('button', { name: 'モデルを選ぶ（いま Epsilon-Prism v800）' }));
+    await user.click(within(group).getByRole('button', { name: 'モデル Epsilon-Prism v800' }));
     await user.click(within(screen.getByRole('menu', { name: MODEL_TITLE })).getByRole('menuitemradio', { name: /^Epsilon-Prism v760/ }));
-    await waitFor(() => expect(within(group).getByRole('button', { name: 'モデルを選ぶ（いま Epsilon-Prism v760）' })).toBeInTheDocument());
+    await waitFor(() => expect(within(group).getByRole('button', { name: 'モデル Epsilon-Prism v760' })).toBeInTheDocument());
     expect(savedSettings(mock).map((settings) => settings.epsilon_model)).toEqual(['epsilon-prism@v800', null]);
   });
 

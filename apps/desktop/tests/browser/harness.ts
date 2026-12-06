@@ -242,6 +242,10 @@ export interface EpsilonScenario {
     auto: boolean;
     running: boolean;
     busy: number;
+    /** 使えるモデルの一覧・エンジンの既定・選んだモデルが一覧に無くて戻したときの理由（R19。無ければ、モデルの選びは出ない）。 */
+    models: Array<{ id: string; revision: string; displayName: string; version: string }>;
+    defaultModel: { id: string; revision: string; displayName: string; version: string } | null;
+    modelNote: string | null;
   }>;
   /** `choose_epsilon_engine_dir` が失敗する理由（使えないフォルダ）。 */
   chooseError?: string;

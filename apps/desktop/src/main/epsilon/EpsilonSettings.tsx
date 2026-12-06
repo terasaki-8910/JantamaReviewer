@@ -255,7 +255,7 @@ export function EpsilonSettings({ auto, onAuto, mainAi = 'mortal', onMainAi, onM
               {models.length > 1 && onModel !== undefined ? (
                 <MenuSelect
                   className="sel-btn"
-                  label={`${MODEL_TITLE}を選ぶ（いま ${modelText(status.model)}）`}
+                  label={`${MODEL_TITLE} ${modelText(status.model)}`}
                   menuLabel={MODEL_TITLE}
                   disabled={busy || running}
                   items={models.map((model) => {
