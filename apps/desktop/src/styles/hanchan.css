@@ -1665,6 +1665,12 @@ a.btn:hover {
   padding-inline: var(--s3);
 }
 
+/* 「ほか N 件」の、開けることを示す下向きの山形（文字のあと。静かなボタンのまま） */
+.review-order .ro-more .ic {
+  width: 16px;
+  height: 16px;
+}
+
 @container main (width < 600px) {
   .ro-row {
     grid-template-columns: auto minmax(0, 1fr) var(--s4);
