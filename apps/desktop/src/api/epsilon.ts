@@ -1,5 +1,5 @@
 /**
- * Epsilon の解析（F26。下書きで、ユーザーの承認はまだ）の、Rust 側のコマンドの窓口と、やり取りするデータの型。
+ * Epsilon の解析（F26）の、Rust 側のコマンドの窓口と、やり取りするデータの型。
  * 画面（webview）から通信やエンジンには触れず、すべてこのコマンド越しに行う。呼べるのは検討画面だけ（ウィジェットは呼ばない）。
  * 型のフィールド名は、Rust 側の JSON（`src-tauri/src/epsilon/commands.rs`。camelCase）に合わせている。
  * 結果の文書（`read_epsilon_result` の `text`）の読み取りと、JantamaReviewer の判断への当てはめは、`@jantama/engine` の `epsilon`。

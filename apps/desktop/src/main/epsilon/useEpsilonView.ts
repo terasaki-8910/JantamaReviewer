@@ -1,5 +1,5 @@
 /**
- * 半荘の Epsilon の結果を、JantamaReviewer の判断に当てはめて、画面に出す前に用意する（F26。下書きで、ユーザーの承認はまだ）。
+ * 半荘の Epsilon の結果を、JantamaReviewer の判断に当てはめて、画面に出す前に用意する（F26）。
  *
  * この時点では、画面の部品は、まだこれを使わない（見た目は、画面の作り直しのあとで決める）。呼ぶ側が決めた `enabled` と、取り込み済みの半荘（`game`）が
  * 揃ったときだけ、結果を読む（`epsilonApi.readResult`）。読んだ文書を `readEpsilonResultText` で読み取り、`alignEpsilon` で判断に当てはめる。

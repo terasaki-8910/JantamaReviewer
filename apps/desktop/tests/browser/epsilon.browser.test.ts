@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * 実ブラウザの偽物（harness の Tauri の偽物）が、Epsilon の解析（F26。下書き）の命令に、Rust 側と同じ決まりで答えることを確かめる。
+ * 実ブラウザの偽物（harness の Tauri の偽物）が、Epsilon の解析（F26）の命令に、Rust 側と同じ決まりで答えることを確かめる。
  * 偽物の答えのあとの節（「F26 答えの欄」以降）は、画面の部品が Epsilon の評価を出す様子を、実ブラウザで確かめる（docs/epsilon-ui.md の 3 章）。
  *
  * - 結果のある半荘は `read_epsilon_result` が文書の文字を返し、その文字は、エンジンの読み取りと当てはめを通る。無い半荘は null

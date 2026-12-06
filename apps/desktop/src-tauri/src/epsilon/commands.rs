@@ -1,4 +1,4 @@
-//! Epsilon の解析（F26。下書きで、ユーザーの承認はまだ）の Tauri コマンド（`apps/desktop/src/api/epsilon.ts` の窓口と、名前・引数・返り値・知らせを合わせる）。
+//! Epsilon の解析（F26）の Tauri コマンド（`apps/desktop/src/api/epsilon.ts` の窓口と、名前・引数・返り値・知らせを合わせる）。
 //!
 //! 呼べるのは検討画面だけ（ウィジェットの窓から呼ばれたら断る）。エンジンを探す（`locate_epsilon_engine`）のと、エンジンを起こす
 //! （`Engine::start`）のと、まとめて解析する（`run_batch`）のは、このファイルだけ（`tests/safety.rs` の S-5 が確かめる）。

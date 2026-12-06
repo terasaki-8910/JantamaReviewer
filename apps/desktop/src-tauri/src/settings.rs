@@ -176,11 +176,11 @@ pub struct Settings {
     /// 盤面の「読み」（他家の聴牌と待ち。F23）を入にしているか（既定は切）。この PC だけの値なので、`skipped_update_version` と同じく、
     /// 同期（`sync::local::SETTING_NAMES`）にも書き出し（`PortableSettings`）にも入れず、記録を読み込んでも、いまのまま残る。
     pub reads_visible: bool,
-    /// Epsilon AI Reviewer の解析エンジン（`resources\engine`）のフォルダ（F26。下書きで、ユーザーの承認はまだ）。選んでいなければ `None` で、
+    /// Epsilon AI Reviewer の解析エンジン（`resources\engine`）のフォルダ（F26）。選んでいなければ `None` で、
     /// そのときは環境変数 `JANTAMA_EPSILON_ENGINE`、次に今のユーザーへのインストール先から探す。この PC だけの値なので、
     /// 同期（`sync::local::SETTING_NAMES`）にも書き出し（`PortableSettings`）にも入れず、記録を読み込んでも、いまのまま残る。
     pub epsilon_engine_dir: Option<PathBuf>,
-    /// 取り込みに成功した半荘を、Epsilon でも自動で解析するか（F26。既定は入。下書きで、既定を入にするかはユーザーが決める）。
+    /// 取り込みに成功した半荘を、Epsilon でも自動で解析するか（F26。既定は入。2026-12-06 の確認シート 18 回目、R18-3 で決まった）。
     /// エンジンが見つかるときだけ働く。この PC だけの値で、同期にも書き出しにも入れない。
     pub epsilon_auto: bool,
 }

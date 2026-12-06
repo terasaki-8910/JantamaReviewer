@@ -722,7 +722,7 @@ export type EpsilonBadMoveRule = { kind: 'prob'; below: number } | { kind: 'loss
 
 /**
  * 悪手の基準の仮の既定（実戦の手の確率が 5% より低い。Mortal の悪手の基準と同じ値）。
- * Epsilon での既定の基準は、ユーザーが後で決める（SPEC F26 の未決事項）。決まるまで、呼ぶ側は基準を渡して使う。
+ * 画面の基準は R18-2 で決まった `EPSILON_AUTHOR_BAD_MOVE_RULE`（損失 0.005 以上。epsilon-view.ts）。この値は、比べの試験のためだけに残す。
  */
 export const DEFAULT_EPSILON_BAD_MOVE_RULE: EpsilonBadMoveRule = { kind: 'prob', below: 0.05 };
 
@@ -748,7 +748,7 @@ export function isEpsilonBadMove(judgement: EpsilonJudgement, rule: EpsilonBadMo
   return judgement.loggedLoss !== null && judgement.loggedLoss >= rule.atLeast;
 }
 
-/** 判断の評価から、一致率・実戦の手の損失の平均・悪手の数を出す。基準は引数（既定は決まっていない。`DEFAULT_EPSILON_BAD_MOVE_RULE` は仮）。 */
+/** 判断の評価から、一致率・実戦の手の損失の平均・悪手の数を出す。基準は引数（画面は R18-2 の `EPSILON_AUTHOR_BAD_MOVE_RULE`。`DEFAULT_EPSILON_BAD_MOVE_RULE` は比べの試験のためだけ）。 */
 export function epsilonMetrics(judgements: Iterable<EpsilonJudgement>, rule: EpsilonBadMoveRule): EpsilonMetrics {
   let decisions = 0;
   let agreed = 0;

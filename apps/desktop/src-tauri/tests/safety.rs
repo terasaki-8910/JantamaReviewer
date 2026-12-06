@@ -14,7 +14,7 @@
 //!   本体はエンジンに依存しない）。エンジンは推論の部品（tract）を持つので、S-3 の crate の一覧は、本体にだけ当てる。
 //!   本体の側の決まり: エンジンを呼ぶのは `reads/engine_runner.rs` の 1 か所で、渡すのは `read --report --model --out` の 3 つのパスだけ
 //!   （プロセスを起こす所は、補助プログラムの設定のほかは、ここだけ）。
-//!   F26（下書き。ユーザーの承認はまだ）: プロセスを起こす所に、Epsilon の解析エンジンを動かす `epsilon/runner.rs` が 1 か所足される。
+//!   F26（2026-12-06 の確認シート 18 回目、R18-5 で承認）: プロセスを起こす所に、Epsilon の解析エンジンを動かす `epsilon/runner.rs` が 1 か所足される。
 //!   渡す引数は決まった 8 つ・環境は決まった 12 の変数だけで、エンジンを起こす・探すのは `epsilon/commands.rs` だけ（下の S-5 の F26 の検査）。
 //! - macOS（段階 1 から。`analysis/mac/README.md` 4 章）: 画面を続けて取り続ける・ほかのアプリの要素を読む・入力を送る・
 //!   ほかのプロセスに触れる・外部プロセスで撮影する・デバッグ用の権限を付ける API と部品。静止画 1 枚の撮影・入力のタップ・
@@ -4307,7 +4307,7 @@ fn main_src_files_containing(needle: &str) -> Vec<String> {
 #[test]
 fn s5_the_main_crate_starts_a_process_in_three_places_the_helper_setup_the_engine_runner_and_the_epsilon_runner(
 ) {
-    // F26（下書き。ユーザーの承認はまだ）: 2 か所だった一覧に、Epsilon の解析エンジンを動かす `epsilon/runner.rs` を足した。
+    // F26（2026-12-06 の確認シート 18 回目、R18-5 で承認）: 2 か所だった一覧に、Epsilon の解析エンジンを動かす `epsilon/runner.rs` を足した。
     // 足したのは、この 1 か所だけ。起こすもの・渡すものの決まりは、下の `f26_the_epsilon_runner_*` が確かめる。
     assert_eq!(
         main_src_files_containing("Command::new("),
@@ -4593,12 +4593,12 @@ fn d8_neither_the_sync_nor_the_export_names_the_reads_file_or_the_models() {
     }
 }
 
-// ---- F26（下書き。ユーザーの承認はまだ）: Epsilon の解析エンジンを動かす層の線引き ----
+// ---- F26（2026-12-06 の確認シート 18 回目、R18-5 で承認）: Epsilon の解析エンジンを動かす層の線引き ----
 //
 // Epsilon AI Reviewer（GPL-3.0 の別のプログラム）の解析エンジンを、インストール済みのものを探して、別のプロセスとして呼ぶ（`src/epsilon/`）。
 // これは、S-5 の「本体がプロセスを起こす所」の一覧への、2 つ目の足し込み（1 つ目は F24 の `reads/engine_runner.rs`）。
 // 足したのは `epsilon/runner.rs` の 1 か所で、起こすのは、探したエンジンの `runtime\bin\java.exe` だけ。引数は決まった 8 つ、環境は決まった 12 の
-// 変数だけ（本体の環境から JVM の設定 3 つを除く）。ユーザーの承認が下りるまで、この下書きの一覧は、確認ページで見せる対象。
+// 変数だけ（本体の環境から JVM の設定 3 つを除く）。この一覧は、2026-12-06 の確認シート 18 回目（R18-5）で承認された。
 
 /// `const NAME: ... = [ ... ];` の中の、文字（`"..."`）を、書いてある順にすべて取り出す（`\\` は 1 つの `\` として読む）。
 fn string_literals_of_const(text: &str, name: &str) -> Vec<String> {

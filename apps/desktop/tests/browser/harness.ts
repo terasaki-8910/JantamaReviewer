@@ -225,7 +225,7 @@ export interface SyncScenario {
 }
 
 /**
- * Epsilon の解析（F26。下書き）への、偽物の答え。無ければ、エンジンは見つからず、結果は 1 つも無い。
+ * Epsilon の解析（F26）への、偽物の答え。無ければ、エンジンは見つからず、結果は 1 つも無い。
  * 解析（`epsilon_analyze`）は待ちに足すだけで、進み具合は、試験が `window.__jrEmit('epsilon-progress', …)` で送る（Rust 側と同じ作り）。
  */
 export interface EpsilonScenario {
