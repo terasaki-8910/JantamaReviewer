@@ -620,7 +620,7 @@ fieldset.setting.split:not(:first-child) {
 @container main (width >= 640px) {
   /*
     部品は、名前のすぐ右に置く（行の右端には寄せない）。名前の列は一定の幅（10rem）で、部品はその右に続く。説明は両方の列にまたがって、行の下。
-    チェックは、名前の文字のすぐ後ろ。行の幅（.settings の 720px）は変えない（行どうしの区切りの罫は、どの行も同じ長さ）。
+    チェックは、今までどおり四角が名前の前（Windows・macOS のチェックの並び）。行の幅（.settings の 720px）は変えない（行どうしの区切りの罫は、どの行も同じ長さ）。
     足す設定の行は、このクラス（.setting.split・.settings > .setting > .check）だけで、この並びになる
   */
   .setting.split {
@@ -650,7 +650,6 @@ fieldset.setting.split:not(:first-child) {
   }
 
   .settings > .setting > .check {
-    flex-direction: row-reverse;
     justify-self: start;
     gap: var(--s3);
   }

@@ -153,9 +153,10 @@ function Shell({ solvedProblems, recordsNotice, startOnSettings, onRecordsReplac
   );
   const rows = useMemo(() => buildListRows(sessions ?? [], summaries), [sessions, summaries]);
   const sessionIds = useMemo(() => new Set(rows.map((row) => row.id)), [rows]);
-  // 結果を取り込んだ半荘がまだ 1 つも無い（初めて起動した・全部が「取り込み前」）あいだは、サイドバーの「検討結果を取り込む」を塗りにする。
-  // 半荘の一覧を読むまでは決めない（取り込み済みの人に、起動のたびに塗りが一瞬出ないように）
-  const noImportedYet = sessions !== null && !rows.some((row) => row.imported);
+  // 半荘がまだ 1 つも無い（初めて起動した）あいだは、サイドバーの「検討結果を取り込む」を塗りにする（どの画面にも塗りのボタンが無いため）。
+  // 「取り込み前」の半荘があるときは、その半荘のページに塗りの「この半荘に検討結果を取り込む」があるので、縁のまま。
+  // 半荘の一覧を読むまでは決めない（半荘のある人に、起動のたびに塗りが一瞬出ないように）
+  const noSessionsYet = sessions !== null && sessions.length === 0;
   const available = useCallback((candidate: View) => isViewAvailable(candidate, sessionIds), [sessionIds]);
   const canGoBack = stepTarget(nav, -1, available) !== null;
   const canGoForward = stepTarget(nav, 1, available) !== null;
@@ -518,7 +519,7 @@ function Shell({ solvedProblems, recordsNotice, startOnSettings, onRecordsReplac
           toggleRef={sidebar.sideToggleRef}
           sideRef={sidebar.sideRef}
           onImport={choose(openImport)}
-          importPrimary={noImportedYet}
+          importPrimary={noSessionsYet}
           onSettings={choose(() => push({ kind: 'settings' }))}
           onToggleTheme={toggleTheme}
           todayCount={study.todayUnanswered}

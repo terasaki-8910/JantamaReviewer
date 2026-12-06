@@ -66,7 +66,7 @@ beforeEach(() => {
 });
 
 describe('サイドバーの「検討結果を取り込む」', () => {
-  it('サイドバーの上に置く。押すと取り込みのページになり、いまのページに印が付く（結果を取り込んだ半荘がまだ無いあいだは、塗りの主なボタン）', async () => {
+  it('サイドバーの上に置く。押すと取り込みのページになり、いまのページに印が付く（半荘がまだ無いあいだは塗りの主なボタン。取り込みのページを開くと、いまのページの印の縁）', async () => {
     installTauriMock({ handlers: importHandlers([]) });
     const user = userEvent.setup();
     render(<App />);
@@ -91,15 +91,17 @@ describe('サイドバーの「検討結果を取り込む」', () => {
     await user.click(button);
     expect(await screen.findByRole('heading', { level: 1, name: IMPORT_BUTTON })).toBeInTheDocument();
     expect(button).toHaveAttribute('aria-current', 'page');
+    expect(button).not.toHaveClass('primary');
     expect(screen.getByRole('button', { name: '設定' })).not.toHaveAttribute('aria-current');
   });
 
-  it('結果を取り込んだ半荘がまだ無い（取り込み前の半荘だけ）あいだも、塗りの主なボタン', async () => {
+  it('取り込み前の半荘しか無いときは、縁のボタン（その半荘のページに、塗りの「この半荘に検討結果を取り込む」がある）', async () => {
     installTauriMock({ handlers: importHandlers([recordedSession()]) });
     render(<App />);
     await screen.findByRole('heading', { level: 1, name: /\d+月\d+日/ });
     const button = within(screen.getByRole('complementary', { name: 'サイドバー' })).getByRole('button', { name: IMPORT_BUTTON });
-    await waitFor(() => expect(button).toHaveClass('primary'));
+    expect(button).toHaveClass('btn', 'import');
+    expect(button).not.toHaveClass('primary');
   });
 
   it('結果を取り込んだ半荘が 1 つでもあれば、縁のボタン（塗りなし。ページの主な操作と競わない）。読み込みの途中も縁のまま', async () => {
