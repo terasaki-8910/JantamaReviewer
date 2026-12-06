@@ -2,7 +2,7 @@
  * 出題の画面（`QuizScreen`）を、1 問だけ、取り込んだ半荘や保存先を使わずに動かすための道具（試験のデータで、画面の部品ではない）。
  * 答えの一覧は、本物の `StudyProvider` と同じく、記録・メモの保存で更新する（取り消しの積み重ねも本物）。
  */
-import { findDecisionByKey, problemId, type Decision, type ImportedGame } from '@jantama/engine';
+import { findDecisionByKey, problemId, type Decision, type ImportedGame, type MainAi } from '@jantama/engine';
 import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useRef, useState } from 'react';
@@ -10,6 +10,7 @@ import { vi, type Mock } from 'vitest';
 
 import type { AnswerMode, AnswerNotes, AnswerRow, NewAnswer, SessionRecord } from '../src/api/types';
 import { SettingsLinkProvider } from '../src/main/reads/settingsLink';
+import type { EpsilonMainState } from '../src/main/study/epsilonMainStore';
 import { QuizScreen } from '../src/main/study/QuizScreen';
 import { resolveCommand } from '../src/main/study/resolveEdits';
 import { StudyProvider, type StudyValue } from '../src/main/study/StudyProvider';
@@ -55,6 +56,11 @@ export interface QuizOptions {
   closeCallRatio?: number;
   /** 設定の「解析のモデル」を開く関数（読みの案内の「設定を開く」。F23）。シェルの外では無い（既定は無し）。 */
   openModelSettings?: () => void;
+  /**
+   * 判定に使う AI（設定の `main_ai`。R19）と、半荘の Epsilon の判定の状態。渡さなければ（既定）、`StudyValue` に何も足さず、昔からの画面のまま
+   * （Mortal で判定する）。`state` が無いときは、結果が無い半荘（`none`）。
+   */
+  main?: { ai: MainAi; state?: EpsilonMainState };
 }
 
 export interface QuizProbe {
@@ -126,6 +132,12 @@ function HarnessInner({ decision, imported, probe, ...options }: HarnessProps) {
     locate: () => null,
     gameState: () => undefined,
     session: () => undefined,
+    ...(options.main === undefined
+      ? {}
+      : {
+          mainAi: options.main.ai,
+          mainFor: (): EpsilonMainState | undefined => options.main?.state ?? { status: 'none', reason: null },
+        }),
     reloadSessions: async () => undefined,
     appendMore: async () => null,
     closeCalls: { items: [], answered: 0, unanswered: 0, remaining: 0, moreCount: 0, start: () => undefined, showMore: () => undefined },
