@@ -583,7 +583,7 @@ fieldset.setting:not(:first-child) {
   複数の部品を持つ欄（迷いマークのボタン・データの保存先・記録の書き出し・同期・窓を探す語・読み取りモデル・更新）の題は、
   16px・太字・墨（4.4 の節の見出し）。欄の中の小さな見出し（同期の欄の項目名など）は、そのまま。
   1 つの部品だけの行（選択肢・チェック）の名前は、14px・太字・墨（欄の題より一段下の「行の名前」）。
-  1 つの部品だけの行（.split の選択肢、チェック）は、幅 640px 以上で「名前と説明は左、部品は右」の 2 列。640px 未満は今までの 1 列。
+  1 つの部品だけの行（.split の選択肢、チェック）は、幅 640px 以上で「名前の右に部品（説明は行の下）」の並び。640px 未満は今までの 1 列。
   本文（.main）の幅で決める（窓の幅ではなく、サイドバーを除いた幅。.main が container）。複数の部品を持つ欄は、部品に幅が要るので、1 列のまま。
 */
 .settings legend.lbl,
@@ -618,8 +618,14 @@ fieldset.setting.split:not(:first-child) {
 }
 
 @container main (width >= 640px) {
+  /*
+    部品は、名前のすぐ右に置く（行の右端には寄せない）。名前の列は一定の幅（10rem）で、部品はその右に続く。説明は両方の列にまたがって、行の下。
+    チェックは、今までどおり四角が名前の前（Windows・macOS のチェックの並び）。行の幅（.settings の 720px）は変えない（行どうしの区切りの罫は、どの行も同じ長さ）。
+    足す設定の行は、このクラス（.setting.split・.settings > .setting > .check）だけで、この並びになる
+  */
   .setting.split {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: 10rem auto;
+    justify-content: start;
     column-gap: var(--s5);
   }
 
@@ -632,7 +638,7 @@ fieldset.setting.split:not(:first-child) {
   }
 
   .setting.split > .quiet {
-    grid-column: 1;
+    grid-column: 1 / -1;
     grid-row: 2;
     max-width: 62ch;
   }
@@ -644,8 +650,8 @@ fieldset.setting.split:not(:first-child) {
   }
 
   .settings > .setting > .check {
-    flex-direction: row-reverse;
-    justify-content: space-between;
+    justify-self: start;
+    gap: var(--s3);
   }
 
   .settings > .setting > .check + .quiet {
@@ -909,7 +915,7 @@ fieldset.setting.split:not(:first-child) {
   gap: var(--s3);
 }
 
-/* サイドバーの「検討結果を取り込む」: 副のボタン（縁あり・塗りなし）に、緑のアイコン。ページの主な操作と競わない（UI の一新 5.1）。高さは項目の行と同じ 36px */
+/* サイドバーの「検討結果を取り込む」: 副のボタン（縁あり・塗りなし）に、緑のアイコン。ページの主な操作と競わない（UI の一新 5.1。例外は下の、取り込んだ半荘がまだ無いあいだ）。高さは項目の行と同じ 36px */
 .import {
   width: 100%;
   justify-content: flex-start;
@@ -920,6 +926,11 @@ fieldset.setting.split:not(:first-child) {
 
 .btn.import .ic {
   color: var(--accent);
+}
+
+/* 結果を取り込んだ半荘がまだ無いあいだは、塗りの主なボタン（.btn.primary）。塗りの上で緑のアイコンは見えないので、文字と同じ色にする */
+.btn.primary.import .ic {
+  color: inherit;
 }
 
 .import-flow {

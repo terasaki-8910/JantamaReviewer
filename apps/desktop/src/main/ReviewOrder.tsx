@@ -6,7 +6,8 @@
  *   （`replay/replayModel.ts` の `sceneTags`・`sceneSubText`。読むだけで、変えない）。押すと、通して見る画面のその答える場面を開く
  *   （迷いのカードの「この局面を解く」と同じ呼び出し）
  * - 場面の一覧は、通して見る画面と同じ作り方（`listReplayScenes`）。ただし、悪手を広げる設定（`includeAll`）は使わず、いつも標準の線（AI の確率 5% 未満）
- * - 初めは 5 行まで。残りは「ほか N 件」で開く（開いたら、そのボタンは無くなり、キーボードの位置は最初に増えた行へ移る）
+ * - 初めは 5 行まで。残りは「ほか N 件」で開く（文字のあとに下向きの山形のアイコンを置いて、開けることを示す。aria-expanded は、見えているあいだは false。
+ *   開いたら、そのボタンは無くなり、キーボードの位置は最初に増えた行へ移る）
  * - 解決した場面は、薄く残す（色だけにせず、「解決」の文字も添える。通して見る画面の一覧と同じ言い方）
  * - AI の値・差・AI の手・実戦の手は出さない（SPEC F3）。出すのは、場面の種類（細かいミス・悪手・迷い）と、場所と、手の種類・向聴数だけ
  *
@@ -123,12 +124,14 @@ export function ReviewOrder({ report, markKeys, resolvedKeys, onOpen }: ReviewOr
         <button
           type="button"
           className="btn quiet ro-more"
+          aria-expanded="false"
           onClick={() => {
             focusExtra.current = true;
             setExpanded(true);
           }}
         >
           ほか {hidden} 件
+          <Icon name="chevronDown" />
         </button>
       )}
     </section>
