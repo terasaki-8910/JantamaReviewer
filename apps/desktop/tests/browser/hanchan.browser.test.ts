@@ -371,13 +371,24 @@ describe('F9 迷いのカードの形（実ブラウザ）', () => {
     }
   });
 
-  it('1280px では 3 列、390px では 1 列。画像のない迷いも、同じ大きさの箱', async () => {
+  it('どの幅でも 1 行 1 枚（1 列）。1280px では写真が左・本文が右の横長のカード、390px では写真が上。画像のない迷いも、同じ大きさの箱', async () => {
     const wide = await open();
     try {
-      const xs = await wide.page.evaluate(() =>
-        Array.from(document.querySelectorAll('.mcard')).map((el) => Math.round(el.getBoundingClientRect().left)),
+      const cards = await wide.page.evaluate(() =>
+        Array.from(document.querySelectorAll('.mcard')).map((el) => {
+          const c = el.getBoundingClientRect();
+          const thumb = el.querySelector('.mthumb')?.getBoundingClientRect();
+          const body = el.querySelector('.mbody')?.getBoundingClientRect();
+          return {
+            left: Math.round(c.left),
+            top: Math.round(c.top),
+            sideBySide: thumb !== undefined && body !== undefined && thumb.right <= body.left + 0.5 && thumb.top >= c.top - 0.5 && thumb.bottom <= c.bottom + 0.5,
+          };
+        }),
       );
-      expect(new Set(xs).size).toBe(3);
+      expect(new Set(cards.map((card) => card.left)).size).toBe(1);
+      expect(new Set(cards.map((card) => card.top)).size).toBe(cards.length);
+      expect(cards.every((card) => card.sideBySide)).toBe(true);
     } finally {
       await wide.context.close();
     }
@@ -389,6 +400,15 @@ describe('F9 迷いのカードの形（実ブラウザ）', () => {
         Array.from(document.querySelectorAll('.mcard')).map((el) => Math.round(el.getBoundingClientRect().left)),
       );
       expect(new Set(xs).size).toBe(1);
+      // 写真は本文の上（狭い幅）
+      const stacked = await narrow.page.evaluate(() =>
+        Array.from(document.querySelectorAll('.mcard')).every((el) => {
+          const thumb = (el.querySelector('.mthumb') ?? el.querySelector('.mthumb-empty'))?.getBoundingClientRect();
+          const body = el.querySelector('.mbody')?.getBoundingClientRect();
+          return thumb !== undefined && body !== undefined && thumb.bottom <= body.top + 0.5;
+        }),
+      );
+      expect(stacked).toBe(true);
       const empty = await narrow.page.locator('.mthumb-empty').boundingBox();
       const full = await narrow.page.locator('.mthumb').first().boundingBox();
       expect(Math.round(empty?.width ?? 0)).toBe(Math.round(full?.width ?? -1));
@@ -404,7 +424,7 @@ describe('F9 迷いのカードの形（実ブラウザ）', () => {
       const places = await page.evaluate(() =>
         [1, 2, 3].map((n) => {
           const cardEl = Array.from(document.querySelectorAll<HTMLElement>('article.mcard'))[n - 1] as HTMLElement;
-          const button = cardEl.querySelector('.msub .link-btn') as HTMLElement;
+          const button = cardEl.querySelector('.msub .btn.quiet') as HTMLElement;
           const c = cardEl.getBoundingClientRect();
           const b = button.getBoundingClientRect();
           return { right: Math.round((c.right - b.right) * 10) / 10, top: Math.round((b.top - c.top) * 10) / 10 };
@@ -1348,8 +1368,8 @@ describe('E-27 離れている（実ブラウザ。読み直したあとの FX-4
           expect(shape.iconStroke).toBe(shape.textColor);
           expect(shape.iconFill).toBe('none');
           expect(shape.order).toEqual(['msub', 'mfar', 'malt']);
-          // 文は長いので、カードの幅（390px の 1 列でも、1280px の 3 列でも）では 2 行に折り返す。
-          expect(shape.lines).toBeGreaterThanOrEqual(2);
+          // 文は長いので、幅 390px（写真が上で、本文がカードの幅いっぱい）では 2 行に折り返す。1280px の横長のカードは本文が広く、1 行に収まってよい。
+          expect(shape.lines).toBeGreaterThanOrEqual(width === 390 ? 2 : 1);
 
           const m = await overflow(page);
           expect(m.scroll, `scrollWidth ${m.scroll} > clientWidth ${m.client}`).toBeLessThanOrEqual(m.client);

@@ -64,14 +64,19 @@
   margin: 0;
 }
 
-/* ================= 迷いの画像カード ================= */
+/*
+  ================= 迷いの画像カード（UI の一新 3.3: 1 行 1 枚の横長のカード） =================
+  左に写真（16:9 の箱。画像は切り取らず箱に収める）、右に本文（1 行目: 「迷いN」・時刻・右端に「この局面を解く」）。
+  本文の幅が 600px 未満（幅 390px の窓など）では、写真が上・本文が下の 1 列。
+  写真の部品（.mthumb・.mthumb-empty）は、出題・通して見る画面の「迷いのスクショ」の欄も使うので、横長の並びは .mcard の中だけに書く
+*/
 .marks {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(264px, 1fr));
-  gap: var(--s4);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s3);
 }
 
 .marks > li {
@@ -79,10 +84,15 @@
 }
 
 .mcard {
+  --photo-w: clamp(16rem, 36%, 24rem);
+
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-columns: var(--photo-w) minmax(0, 1fr);
+  align-items: start;
   min-width: 0;
-  background: var(--surface);
+
+  /* 写真の列は、カードの高さいっぱいの淡い地（写真より本文が高いとき、写真の上下が白く抜けない） */
+  background: linear-gradient(to right, var(--hover) var(--photo-w), var(--surface) var(--photo-w));
   border: 1px solid var(--line-strong);
   border-radius: var(--r3);
   overflow: hidden;
@@ -176,6 +186,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
   padding: 10px 12px 12px;
   border-top: 1px solid var(--line);
 }
@@ -185,6 +196,59 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--s2);
+}
+
+/*
+  横長のカードの本文: 写真の右。区切りは左の細い罫。1 行目は、「迷いN」・時刻を左に、「この局面を解く」（副のボタン）を右端に置く
+  （狭い幅では、ボタンが次の行へ回ってもよい）。余白は、写真の高さに合わせて少し広げる
+*/
+.mcard > .mbody {
+  align-self: stretch;
+  padding: var(--s3) var(--s4) 12px;
+  border-top: 0;
+  border-left: 1px solid var(--line);
+}
+
+.mcard .mtop {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--s1) var(--s3);
+  margin-bottom: var(--s1);
+}
+
+.mcard .mtop .solve {
+  margin-left: auto;
+}
+
+.mcard .solve .ic {
+  width: 16px;
+  height: 16px;
+}
+
+/* 写真の箱は、写真の列の中の真ん中に置く（本文のほうが高いとき、上下に同じだけ地が見える） */
+.mcard > .mthumb,
+.mcard > .mthumb-empty {
+  align-self: center;
+}
+
+@container main (width < 600px) {
+  .mcard {
+    grid-template-columns: minmax(0, 1fr);
+    background: var(--surface);
+  }
+
+  .mcard > .mthumb,
+  .mcard > .mthumb-empty {
+    align-self: start;
+  }
+
+  .mcard > .mbody {
+    align-self: auto;
+    padding: 10px 12px 12px;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
 }
 
 .mlabel {
@@ -242,9 +306,10 @@
   overflow-wrap: anywhere;
 }
 
-.msub .link-btn {
-  min-height: 24px;
+.msub .btn.quiet {
   flex: none;
+  margin-block: -3px;
+  margin-right: calc(-1 * var(--s2));
 }
 
 /* 推定の印。選んだのではないので、色は付けない（枠だけ）。「選んである」は、accent の札 */
@@ -1089,9 +1154,14 @@ body.lb-open {
   margin-top: var(--s1);
 }
 
-/* メモの欄の下の「この局面を解く」は、欄から少し離す（下端に置くボタンなので、メモが無いときの余白は、これまでのまま） */
-.mcard .memo + .msolve {
-  padding-top: var(--s3);
+/* 横長のカードでは、メモの 2 つの欄（候補・理由）を、本文の幅が足りるときは横に並べる（本文の幅が狭いときは縦） */
+.mcard .memo {
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  column-gap: var(--s4);
+}
+
+.mcard .memo > .quiet {
+  grid-column: 1 / -1;
 }
 
 /* 迷いマークの無いメモのカード: 画像の代わりに、同じ大きさの箱（カードの高さがそろう） */
