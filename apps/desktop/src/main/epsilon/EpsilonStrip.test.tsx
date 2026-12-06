@@ -4,6 +4,7 @@
  * Epsilon が使えないとき帯の HTML が変わらないことは、`unavailable-hanchan.test.tsx`。
  */
 import { epsilonMetrics, EPSILON_AUTHOR_BAD_MOVE_RULE, formatRatePercent, alignEpsilon, importReportText, readEpsilonResultText } from '@jantama/engine';
+import { listen } from '@tauri-apps/api/event';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -51,6 +52,11 @@ const cellTexts = () =>
 
 async function ready() {
   await waitFor(() => expect(metrics()).not.toBeNull());
+}
+
+/** 帯が進み具合の知らせを聞き始めるまで待つ（聞く前に送った知らせは届かない。重い時に落ちないように）。 */
+async function listening() {
+  await waitFor(() => expect(vi.mocked(listen).mock.calls.some(([event]) => event === 'epsilon-progress')).toBe(true));
 }
 
 /** FX-4 の Epsilon の数（エンジンの計算）。画面の文字は、この値を書いたもの。 */
@@ -134,10 +140,12 @@ describe('F26 半荘の帯: 結果が無いときの状態', () => {
   it('解析を待っている間は、1 つの欄「Epsilon」と値「解析中」。終わったら 2 つの欄になる', async () => {
     const mock = setup({ epsilon_status: () => STATUS, read_epsilon_result: () => null });
     await ready();
-    await waitFor(() => expect(cellTexts().some((text) => text.startsWith('Epsilon'))).toBe(false));
+    // 状態が届くと、結果が無く自動が入なので、まず 1 つの欄「Epsilon 解析する」（届く前の一瞬は Epsilon の欄が無いので、それを待たない）
+    await waitFor(() => expect(cellTexts()[3]).toBe('Epsilon 解析する'));
+    await listening();
     act(() => mock.emit('epsilon-progress', { sessionId: SESSION.id, done: 1, total: 4, state: 'running', error: null }));
-    await waitFor(() => expect(cellTexts()).toHaveLength(4));
-    expect(cellTexts()[3]).toBe('Epsilon 解析中');
+    await waitFor(() => expect(cellTexts()[3]).toBe('Epsilon 解析中'));
+    expect(cellTexts()).toHaveLength(4);
     expect(metrics()?.querySelectorAll('.eps-state')).toHaveLength(1);
   });
 
@@ -149,6 +157,7 @@ describe('F26 半荘の帯: 結果が無いときの状態', () => {
     expect(cellTexts()[3]).toBe('Epsilon 解析する');
     await userEvent.setup().click(button);
     expect(mock.calls().filter((call) => call.cmd === 'epsilon_analyze')).toEqual([{ cmd: 'epsilon_analyze', args: { sessionIds: [SESSION.id] } }]);
+    await listening();
     act(() => mock.emit('epsilon-progress', { sessionId: SESSION.id, done: 0, total: 1, state: 'queued', error: null }));
     await waitFor(() => expect(cellTexts()[3]).toBe('Epsilon 解析中'));
   });
@@ -173,6 +182,7 @@ describe('F26 半荘の帯: 結果が無いときの状態', () => {
     const mock = setup({ epsilon_status: () => STATUS, read_epsilon_result: () => null, epsilon_analyze: analyze });
     await ready();
     await waitFor(() => expect(mock.count('read_epsilon_result')).toBeGreaterThan(0));
+    await listening();
     act(() => mock.emit('epsilon-progress', { sessionId: SESSION.id, done: 1, total: 1, state: 'failed', error: 'java が止まりました' }));
     const again = await screen.findByRole('button', { name: 'もう一度' });
     expect(again.getAttribute('title')).toBe('java が止まりました');
