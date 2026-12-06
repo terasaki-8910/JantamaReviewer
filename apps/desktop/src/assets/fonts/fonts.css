@@ -1,0 +1,28 @@
+/*
+  fonts.css: 同梱の書体 Zen Maru Gothic の @font-face（確認シート 19 回目 R19-7「全部を丸ゴシックに」で承認）。
+  SIL Open Font License 1.1 の書体で、フォルダの OFL.txt を添えてある（表示は THIRD_PARTY_NOTICES.md）。
+  読むのは同じフォルダのファイルだけで、通信しない（CSP の font-src 'self' で足りる）。
+  ファイルは woff2 で、画面に出る字（JIS X 0208 の全部・ASCII・アプリの文言・使っている記号）だけに絞ってある。
+  字の形は変えず、使わない字を落としただけ（ヒントと、残した字に関わる OpenType の機能は残し、名前の記録の著作権とライセンスの文も残してある）。
+  元の書体に無い字（画面に出るのは ✕ と 碰。≤ ≥ ▾ ✓ はコメントにだけある）は、--font-body・--font-head の次の書体（OS のゴシック）で出る。
+  使われるまで読み込まれない（font-display: swap。読むまでは、スタックの次の書体で出す）。
+  数字: OpenType の tnum が無い（font-variant-numeric: tabular-nums は効かない）。桁をそろえる所は --font-mono（IBM Plex Mono）を使う。
+  使う所: tokens.css の --font-body・--font-head。検討画面（main/main.tsx）とウィジェット（widget/main.tsx）の両方が、この CSS を読む。
+*/
+
+/* Zen Maru Gothic: 400・700 */
+@font-face {
+  font-family: 'Zen Maru Gothic';
+  src: url('./zenmarugothic/ZenMaruGothic-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Zen Maru Gothic';
+  src: url('./zenmarugothic/ZenMaruGothic-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}

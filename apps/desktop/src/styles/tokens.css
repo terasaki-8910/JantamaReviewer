@@ -10,6 +10,9 @@
   The values are the ones approved in round 8 (R8-2); they are copied as they are.
   The hanchan page adds --scrim / --on-scrim, the image viewer's backdrop and the text and controls drawn on it
   (round 7, R7-4; the values of the approved sample's tokens.css, copied as they are).
+
+  Round 19 (R19-7, approved 2026-12-06): --font-body and --font-head are both Zen Maru Gothic (bundled, assets/fonts/fonts.css);
+  the Mincho of --font-head is gone. The OS Gothic fonts stay behind it as the fallback (a glyph the bundled subset lacks, e.g. U+2715, comes from there).
 */
 :root {
   --bg: #F4F4F4;
@@ -26,8 +29,8 @@
   --focus: #1B6A49;
   --on-accent: #FFFFFF;
 
-  --font-body: 'BIZ UDPGothic', 'Yu Gothic UI', 'Meiryo', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', sans-serif;
-  --font-head: 'Zen Old Mincho', 'Yu Mincho', serif;
+  --font-body: 'Zen Maru Gothic', 'BIZ UDPGothic', 'Yu Gothic UI', 'Meiryo', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', sans-serif;
+  --font-head: 'Zen Maru Gothic', 'BIZ UDPGothic', 'Yu Gothic UI', 'Meiryo', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
 
   --s1: 4px;
