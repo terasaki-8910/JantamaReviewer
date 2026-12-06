@@ -1,6 +1,6 @@
 # UI の一新 段階 B: 半荘のページ（B1）の記録
 
-branch `feature/ui-refresh-b1`（`feature/ui-refresh` の b1c25d8 から）。作ったのは、項目ごとに 1 つのコミット。
+branch `feature/ui-refresh-b1`（`feature/ui-refresh` の 270e9a6 から）。作ったのは、項目ごとに 1 つのコミット。
 `docs/ui-refresh.md` の第 8 節に、マージのあとで取り込む。
 
 ## 1. この半荘の数の帯
