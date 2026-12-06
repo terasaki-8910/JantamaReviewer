@@ -4,6 +4,9 @@
  *
  * 卓の列に、卓・手牌と、右の欄が横に並ぶ配置のときだけ測る（その配置では、置く場所が `container-type: size` の枠になる）。
  * 縦に並ぶ配置・測れない環境（試験の jsdom）では測らず、`fallbackCompact`（呼ぶ側が決める）を返す。
+ *
+ * `rows`・`riichiAny` は、配置を決める単位の最大を渡す: 出題は、その問題の局。通して見る画面は、半荘全体（局ごとに渡すと、段の少ない局だけが
+ * 大きい配置に入り、局をまたぐと卓の高さが約 17px 跳ねる。U-65）。
  */
 import { createContext, useCallback, useRef, useState } from 'react';
 
