@@ -4,10 +4,12 @@
  * 局の終わりでは、「この局が終わりました」と、結果（和了・放銃・流局）と点の増減を出す。
  * 答える場面ではない自分の判断の手番は、AI の評価を出す: 打牌以外の判断は、ここに一覧（打牌の判断は、手牌の上の棒。U-43）。
  * 隠す切り替え（F25、U-66）を入れているときは、一覧の代わりに、静かな 1 行と「出す」。
+ * Epsilon の評価（F26）は、Mortal の一覧の下に、同じ手番・同じ隠す設定で出す（docs/epsilon-ui.md の 4 章）。
  */
 import type { ReplayScene, ReplayTimeline, TimelineStep } from '@jantama/engine';
 import type { ReactNode } from 'react';
 
+import { EpsilonEvaluation } from '../epsilon/EpsilonEvaluation';
 import { Icon } from '../Icon';
 import { InfoTip } from '../InfoTip';
 import { Evaluation } from '../study/Evaluation';
@@ -66,6 +68,10 @@ export function NowPanel({ timeline, step, scenes, answered, go, above, evaluati
         )}
       </div>
       {evaluation !== null && evaluation.length > 0 && !aiHidden && <Evaluation bars={evaluation} discard={false} dora={dora} />}
+      {/* Epsilon（F26）の評価: Mortal の一覧の下。同じ手番で、同じ隠す設定に従う（結果が無い・使えないときは何も出さない） */}
+      {evaluation !== null && evaluation.length > 0 && !aiHidden && step.decision !== null && (
+        <EpsilonEvaluation decision={step.decision} choice={null} dora={dora} />
+      )}
       {evaluation !== null && evaluation.length > 0 && aiHidden && (
         <p className="ai-off-note">
           AI の評価を隠しています。

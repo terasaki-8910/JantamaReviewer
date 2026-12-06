@@ -333,3 +333,127 @@ describe('F26 答えの欄（実ブラウザ。docs/epsilon-ui.md の 3 章）',
     });
   }
 });
+
+// ---- 画面（通して見る画面の、答える場面でない判断。docs/epsilon-ui.md の 4 章）----
+
+/** FX-4 の半荘のページを開いて、通して見る画面にする。 */
+async function openReplayOf(
+  epsilon: Scenario['epsilon'],
+  options: { width?: number; scheme?: (typeof SCHEMES)[number]; hidden?: boolean } = {},
+): Promise<{ page: Page; problems: string[]; close: () => Promise<void> }> {
+  const context = await browser.newContext({
+    viewport: { width: options.width ?? 1280, height: 900 },
+    colorScheme: options.scheme ?? 'light',
+    reducedMotion: 'reduce',
+    deviceScaleFactor: 1,
+  });
+  const page = await context.newPage();
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`console.error: ${message.text()}`);
+  });
+  await page.clock.setFixedTime(NOW);
+  await page.addInitScript(tauriMockScript(quizScenario(epsilon)));
+  if (options.hidden === true) await page.addInitScript(() => window.localStorage.setItem('jantama.aiHidden', '1'));
+  await page.goto(new URL('index.html', server.url).toString());
+  await waitForMainReady(page);
+  await waitForSidebarCounts(page, 20_000);
+  await ensureSidebar(page);
+  await page.getByRole('navigation', { name: '半荘の一覧' }).getByText('19:09').click();
+  await page.getByRole('heading', { level: 1, name: /19:09/ }).waitFor();
+  await page.getByRole('button', { name: 'この半荘を通して見る' }).click();
+  await page.locator('.pbar').waitFor();
+  return { page, problems, close: () => context.close() };
+}
+
+/** 「次の自分の判断」（→）で、答える場面でない鳴きの判断（右の欄に Mortal の一覧が出る手番）まで進む。 */
+async function toBrowseCall(page: Page): Promise<void> {
+  for (let count = 0; count < 60; count += 1) {
+    await page.keyboard.press('ArrowRight');
+    const here = await page.evaluate(() => ({
+      browse: document.querySelector('.qz[data-state="browse"]') !== null,
+      note: document.querySelector('.now-d')?.textContent ?? '',
+      list: document.querySelector('section.answer .q-sec .bars') !== null,
+    }));
+    if (here.browse && here.list) return;
+  }
+  throw new Error('答える場面でない、Mortal の一覧が出る判断が見つからなかった');
+}
+
+describe('F26 通して見る画面（実ブラウザ。答える場面でない判断）', () => {
+  it('Mortal の一覧が出る手番だけ、その下に Epsilon の欄。名札は「実戦」で、札は無い。打牌の手番には出ない', { timeout: 120_000 }, async () => {
+    const { page, problems, close } = await openReplayOf({ results: READY });
+    try {
+      // 半荘の頭（自分の判断の前）には、無い
+      expect(await page.locator('[data-ai="epsilon"]').count()).toBe(0);
+      await toBrowseCall(page);
+      await page.locator('[data-ai="epsilon"]').waitFor();
+      await page.getByRole('heading', { level: 2, name: 'AIの評価（Epsilon）' }).waitFor();
+      expect(await page.locator('[data-ai="epsilon-verdict"]').count()).toBe(0);
+      const tags = await page.locator('[data-ai="epsilon"] .btag').allTextContents();
+      expect(tags.some((tag) => tag.startsWith('実戦'))).toBe(true);
+      expect(tags.some((tag) => tag.includes('自分'))).toBe(false);
+      // Mortal の一覧の下にある（縦の位置が、Mortal の一覧より下）
+      const order = await page.evaluate(() => {
+        const mortal = document.querySelector('section.answer .q-sec:has(.bars)')?.getBoundingClientRect();
+        const eps = document.querySelector('[data-ai="epsilon"]')?.getBoundingClientRect();
+        return { mortalBottom: mortal?.bottom ?? 0, epsTop: eps?.top ?? 0 };
+      });
+      expect(order.epsTop).toBeGreaterThanOrEqual(order.mortalBottom - 1);
+      // 打牌の手番へ進むと、右の欄の Epsilon は消える
+      await page.keyboard.press('Period');
+      await page.waitForFunction(() => document.querySelector('[data-ai="epsilon"]') === null);
+      expect(problems).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  it('「AI を隠す」を入れているとき、Epsilon の文字・data-ai は DOM に無い。「出す」で両方が出る', { timeout: 120_000 }, async () => {
+    const { page, problems, close } = await openReplayOf({ results: READY }, { hidden: true });
+    try {
+      for (let count = 0; count < 60; count += 1) {
+        await page.keyboard.press('ArrowRight');
+        if ((await page.locator('.ai-off-note').count()) > 0) break;
+      }
+      await page.locator('.ai-off-note').waitFor();
+      const hidden = await page.evaluate(() => ({ text: document.body.textContent ?? '', html: document.body.innerHTML }));
+      expect(hidden.text).not.toMatch(/Epsilon|ほぼ同等|やや損/);
+      expect(hidden.html).not.toMatch(/data-ai="epsilon|eps-/);
+      await page.getByRole('button', { name: '出す' }).click();
+      await page.locator('[data-ai="epsilon"]').waitFor();
+      expect(problems).toEqual([]);
+    } finally {
+      await close();
+    }
+  });
+
+  for (const width of [390, 768, 1280]) {
+    it(`幅 ${width}px: 横スクロールが出ない。欄は窓の中。axe の重大な違反が 0 件（ライト・ダーク）`, { timeout: 180_000 }, async () => {
+      for (const scheme of SCHEMES) {
+        const { page, problems, close } = await openReplayOf({ results: READY }, { width, scheme });
+        try {
+          await toBrowseCall(page);
+          await page.locator('[data-ai="epsilon"]').waitFor();
+          const o = await page.evaluate(() => {
+            const box = document.querySelector('[data-ai="epsilon"]')?.getBoundingClientRect();
+            return {
+              scroll: document.documentElement.scrollWidth,
+              client: document.documentElement.clientWidth,
+              left: box?.left ?? 0,
+              right: box?.right ?? 0,
+            };
+          });
+          expect(o.scroll, `@${width} ${scheme}`).toBeLessThanOrEqual(o.client);
+          expect(o.left, `@${width} ${scheme} 左`).toBeGreaterThanOrEqual(0);
+          expect(o.right, `@${width} ${scheme} 右`).toBeLessThanOrEqual(o.client);
+          expect(seriousViolations(await runAxe(page)), `@${width} ${scheme}`).toEqual([]);
+          expect(problems).toEqual([]);
+        } finally {
+          await close();
+        }
+      }
+    });
+  }
+});

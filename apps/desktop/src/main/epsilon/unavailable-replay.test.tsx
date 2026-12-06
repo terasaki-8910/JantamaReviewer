@@ -3,30 +3,21 @@
  * Epsilon の部品を足す前と同じ（F26 の画面。設計 1 章）。比べる元（`__baseline__/replay-*.txt`）は、Epsilon の部品を足す前の画面から取った。
  * 使えない状態は 4 つ（unavailable-quiz.test.tsx と同じ）。「AI を隠す」を入れている画面も確かめる。
  */
-import {
-  buildReplayTimeline,
-  actualChoice,
-  keyOfDecision,
-  listReplayScenes,
-  problemId,
-  type Decision,
-  type ImportedGame,
-} from '@jantama/engine';
+import { actualChoice, keyOfDecision, type Decision } from '@jantama/engine';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { REPORT_TEXTS, local, seedSession, type ReportKey } from '../../../tests/fake-sessions';
-import { answerRow, gameOf } from '../../../tests/fake-study';
+import { local, seedSession, type ReportKey } from '../../../tests/fake-sessions';
+import { answerRow } from '../../../tests/fake-study';
 import { normalizedBodyHtml } from '../../../tests/html-baseline';
+import { SESSION_ID, partition, studyValue } from '../../../tests/replay-harness';
 import { installTauriMock, baseSettings } from '../../../tests/tauri-mock';
 import { SettingsLinkProvider } from '../reads/settingsLink';
 import { ReplayScreen } from '../replay/ReplayScreen';
-import { EpsilonScope } from './EpsilonScope';
 import { AI_HIDDEN_KEY } from '../replay/useAiHidden';
-import { StudyProvider, type StudyValue } from '../study/StudyProvider';
-import type { StudyModel } from '../study/studyModel';
+import { StudyProvider } from '../study/StudyProvider';
 import { UndoProvider } from '../undo/UndoProvider';
-import type { AnswerRow } from '../../api/types';
+import { EpsilonScope } from './EpsilonScope';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), convertFileSrc: (path: string) => path }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
@@ -47,68 +38,6 @@ const UNAVAILABLE: Record<string, Record<string, (args: unknown) => unknown>> = 
     read_epsilon_result: () => null,
   },
 };
-
-const EMPTY_MODEL: StudyModel = {
-  problems: [],
-  today: { items: [], answered: 0, unanswered: 0, resolvedOnly: 0, rest: [], undecidedMarks: 0, sessionCount: 0, moreCount: 0 },
-  due: [],
-  ahead: [],
-  nextDue: null,
-};
-
-const noopAsync = async () => undefined;
-
-function studyValue(sessionId: string, answers: AnswerRow[]): StudyValue {
-  return {
-    ready: true,
-    error: null,
-    studyDay: '2026-10-09',
-    threshold: 0.05,
-    dailyCount: 5,
-    closeCallRatio: 0.25,
-    highlightDora: false,
-    resolvedIds: new Set<string>(),
-    doubtOnly: false,
-    answers,
-    model: EMPTY_MODEL,
-    todayUnanswered: 0,
-    dueCount: 0,
-    locate: () => null,
-    gameState: () => undefined,
-    session: () => undefined,
-    reloadSessions: noopAsync,
-    appendMore: async () => null,
-    closeCalls: { items: [], answered: 0, unanswered: 0, remaining: 0, moreCount: 0, start: () => undefined, showMore: () => undefined },
-    retryQueue: [],
-    addRetry: () => undefined,
-    settleRetry: () => undefined,
-    setResolved: noopAsync,
-    recordAnswer: async (answer) => answerRow({ ...answer, id: 100, causes: answer.causes ?? [], principle: answer.principle ?? '', maka_move: answer.maka_move ?? null }),
-    updateNotes: async (id) => answerRow({ id, session_id: sessionId, decision_key: 'x' }),
-  };
-}
-
-const SESSION_ID = 'sess-replay';
-const games = new Map<ReportKey, ImportedGame>();
-const gameFor = (report: ReportKey) => {
-  const found = games.get(report) ?? gameOf(report);
-  games.set(report, found);
-  return found;
-};
-
-/** 場面（悪手の場面）になる判断と、ならない自分の判断。 */
-function partition(report: ReportKey, includeAll: boolean) {
-  const game = gameFor(report);
-  const timeline = buildReplayTimeline(game);
-  const scenes = listReplayScenes(timeline, game.decisions, { markKeys: [], includeAll, resolvedKeys: new Set() });
-  const sceneKeys = new Set(scenes.map((scene) => scene.key));
-  const first = (predicate: (decision: Decision) => boolean) => game.decisions.find(predicate);
-  return {
-    game,
-    scene: (kind: Decision['kind']) => first((d) => d.kind === kind && sceneKeys.has(keyOfDecision(d))),
-    browse: (kind: Decision['kind']) => first((d) => d.kind === kind && !sceneKeys.has(keyOfDecision(d))),
-  };
-}
 
 interface Scenario {
   name: string;
@@ -144,8 +73,6 @@ describe('F26 Epsilon が使えないとき、通して見る画面は、Epsilon
         window.localStorage.setItem(AI_HIDDEN_KEY, scenario.hidden === true ? '1' : '0');
         installTauriMock({ handlers: { get_settings: () => ({ ...baseSettings, show_all_mismatches: scenario.answered }), ...handlers } });
         const session = seedSession(local(2026, 10, 9, 19, 9), { id: SESSION_ID, report: scenario.report }).session;
-        void REPORT_TEXTS;
-        void problemId;
         render(
           <UndoProvider>
             <StudyProvider value={studyValue(SESSION_ID, answers)}>
