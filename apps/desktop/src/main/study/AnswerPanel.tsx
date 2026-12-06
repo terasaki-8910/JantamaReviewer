@@ -466,7 +466,7 @@ function Maka({ decision, model, move, onChange }: { decision: Decision; model: 
             <>
               MAKA：打<span className="mono">{tileLabel(move as TileCode)}</span>
               {record !== null && model.topTile !== null && record.equalsMortalTop !== null && (
-                <span className="q-chip">
+                <span className="q-chip tag">
                   {record.equalsMortalTop ? 'Mortal の1位と同じ' : `Mortal の1位（打${tileLabel(model.topTile)}）と食い違い`}
                 </span>
               )}

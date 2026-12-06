@@ -228,10 +228,10 @@ export function ReplayScreen({ session, game, startKey }: ReplayScreenProps) {
   const sceneChips =
     scene === null ? null : (
       <ul className="q-chips" aria-label="この場面">
-        <li className="q-chip">{shantenTag(scene.decision.shanten)}</li>
-        <li className="q-chip">実戦：{actualText(scene.decision)}</li>
+        <li className="q-chip tag">{shantenTag(scene.decision.shanten)}</li>
+        <li className="q-chip tag">実戦：{actualText(scene.decision)}</li>
         {sceneTags(scene).map((tag) => (
-          <li className={`q-chip ${tag.kind === 'doubt' ? 'is-doubt' : 'is-mis'}`} key={tag.text}>
+          <li className={`q-chip tag ${tag.kind === 'doubt' ? 'doubt is-doubt' : 'mis is-mis'}`} key={tag.text}>
             {tag.text}
           </li>
         ))}

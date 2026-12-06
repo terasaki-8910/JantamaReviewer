@@ -128,15 +128,8 @@
   padding: 0;
 }
 
+/* 見出し・卓の上の札。見た目は共通の .tag（app.css。TSX が tag を足してある。迷いは .tag.doubt、悪手は .tag.mis） */
 .q-chip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  padding: 0 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  font-size: 12.5px;
-  line-height: 1.2;
   white-space: nowrap;
 }
 
@@ -1341,6 +1334,19 @@
   margin: 0;
 }
 
+/*
+  答えの欄の節の見出し（UI の一新 5.4）: 4.4 の「太字・墨」を、詰めた欄に合わせた 14px で（.sec-title.compact の 13px・薄墨から。余白は同じ）。
+  欄の中の項目の名前（理由・候補。.field > label）は 13px の太字のまま、節の見出しより一段小さい。
+  「差の原因」（legend.lbl）と、MAKA の欄の開閉の行（.q-maka summary）も、節の見出しなので同じ 14px。
+*/
+.answer .sec-title.compact,
+.answer .pills-set legend.lbl {
+  font-size: var(--fs-3);
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: 0;
+}
+
 .q-sec {
   display: grid;
   gap: 6px;
@@ -1933,7 +1939,7 @@
   align-items: center;
   gap: 6px;
   min-height: 36px;
-  font-size: 13px;
+  font-size: var(--fs-3);
   font-weight: 700;
   list-style: none;
   cursor: pointer;
@@ -2523,15 +2529,6 @@ li:has(> .qrow.next) + li > .qrow {
   .table {
     --rw: min(var(--rw-w), max(36px, min(46px, var(--rw-h))));
   }
-}
-
-.qhead .q-chips .q-chip.is-doubt {
-  background: var(--accent-fill);
-  border-color: var(--accent);
-}
-
-.qhead .q-chips .q-chip.is-mis {
-  border-color: var(--ink);
 }
 
 /* ================= 受け入れ枚数の行（押せる行）と、詳しい表示 ================= */
