@@ -3021,8 +3021,13 @@ button.qrow.next {
   overflow-wrap: anywhere;
 }
 
-/* 半荘を通して見る画面で、答える前に出す、終局直後のメモの欄（答えのフォームの下に、罫線で区切って置く）。欄の罫線は、メモの欄どうしの間だけ */
-.answer > .memo-editor {
+/*
+  半荘を通して見る画面で、答える前に出す、終局直後のメモの欄（答えのフォームの下に、罫線で区切って置く）。欄の罫線は、メモの欄どうしの間だけ。
+  欄は、スクロールする本文（.answer-scroll）の直下に入っているので、そちらも選ぶ（これまでは、`.answer >` だけで、罫線も余白も当たらず、
+  見出しが押せるかどうかの一言に詰まっていた。見出しが太字・墨になって目立つ）
+*/
+.answer > .memo-editor,
+.answer-scroll > .memo-editor {
   margin-top: var(--s4);
   padding-top: var(--s3);
   border-top: 1px solid var(--line);
