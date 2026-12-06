@@ -63,7 +63,11 @@ function setup(sessions: Seed[] = recent()) {
 
 const textOf = (element: Element | null) => (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const span = () => textOf(document.querySelector('.st-span'));
-const tiles = () => within(screen.getByRole('list', { name: '成績の数' })).getAllByRole('listitem').map((li) => textOf(li));
+/** 数の段の 3 本の帯（UI の一新 3.3）。名前は、帯の上のラベル。 */
+const STRIPS = ['順位', '局', 'AI との比較'] as const;
+const strip = (name: (typeof STRIPS)[number]) => within(screen.getByRole('list', { name })).getAllByRole('listitem').map((li) => textOf(li));
+/** 3 本の帯の欄を、上から順に並べたもの（これまでの 11 枚の札の並びと同じ）。 */
+const tiles = () => STRIPS.flatMap((name) => strip(name));
 const rangeGroup = () => screen.getByRole('group', { name: '範囲' });
 const checkedRange = () => (within(rangeGroup()).getAllByRole('radio') as HTMLInputElement[]).find((radio) => radio.checked);
 const figure = (id: string) => document.querySelector<HTMLElement>(`figure[data-fig="${id}"]`) as HTMLElement;
@@ -120,6 +124,27 @@ describe('U-59 成績の画面: サイドバーの「成績」から開く', () 
       '類似度88.91159判断',
       '悪手率8.8%102 / 1159判断（確率 5% 未満）',
     ]);
+  });
+
+  it('数の段は、ラベルつきの帯 3 本: 順位（3 欄）・局（5 欄）・AI との比較（3 欄）。カードの格子ではなく、帯 1 本が 1 枚の面。数・もとの数・並びは U-59 のまま', async () => {
+    const { user } = setup();
+    await openStats(user);
+    const labels = (name: (typeof STRIPS)[number]) => [...screen.getByRole('list', { name }).querySelectorAll('.ms-label')].map((label) => textOf(label));
+    expect(labels('順位')).toEqual(['平均順位', '1位率', '4位率']);
+    expect(labels('局')).toEqual(['和了率', '放銃率', '立直率', '副露率', '平均和了点']);
+    expect(labels('AI との比較')).toEqual(['AI 一致率', '類似度', '悪手率']);
+    expect(strip('順位')).toHaveLength(3);
+    expect(strip('局')).toHaveLength(5);
+    expect(strip('AI との比較')).toHaveLength(3);
+    const lists = STRIPS.map((name) => screen.getByRole('list', { name }));
+    for (const list of lists) {
+      expect(list).toHaveClass('metric-strip');
+      for (const cell of list.querySelectorAll('li')) expect([...cell.children].map((child) => child.className)).toEqual(['ms-label', 'ms-value', 'ms-sub']);
+    }
+    // 帯のラベルは、「主な数」の下の小見出し。順位の割合・推移の「順位」の節（h2）とは別
+    expect(screen.getByRole('heading', { level: 2, name: '主な数' })).toBeInTheDocument();
+    expect([...document.querySelectorAll('.page h3')].map((h) => textOf(h))).toEqual([...STRIPS]);
+    expect(document.querySelectorAll('.metric-strip')).toHaveLength(3);
   });
 
   it('順位の割合（横棒）と、順位の推移（点と線）。どちらも「表で見る」で同じ数の表になる', async () => {
@@ -190,7 +215,7 @@ describe('U-59 成績の画面: サイドバーの「成績」から開く', () 
     await openStats(user, 1);
     await user.click(within(rangeGroup()).getByRole('radio', { name: '1か月' }));
     expect(await screen.findByText('この範囲に取り込んだ半荘はありません。')).toBeInTheDocument();
-    expect(screen.queryByRole('list', { name: '成績の数' })).toBeNull();
+    for (const name of STRIPS) expect(screen.queryByRole('list', { name })).toBeNull();
     cleanup();
     const none = setup([seedSession(local(2026, 10, 9, 19, 0), { id: 'g-raw' })]);
     await openStats(none.user, 0);

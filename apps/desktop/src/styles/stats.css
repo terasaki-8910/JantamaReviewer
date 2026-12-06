@@ -1,13 +1,7 @@
 /*
-  stats.css: 成績の画面（F8、U-59）。図の部品（数の札・横棒・折れ線・表）は week.css のものを使い、ここは並べ方と、順位の点だけ。
+  stats.css: 成績の画面（F8、U-59）。図の部品（指標の帯の並べ方・横棒・折れ線・表）は week.css のものを使い、ここは並べ方と、順位の点だけ。
   色は書かない。すべて tokens.css のトークンから。順位の点は墨（--ink）の小さな丸で、平均の線（accent）と見分ける。
 */
-
-.st-title {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-}
 
 .st-head {
   display: grid;
@@ -21,7 +15,7 @@
 
 .st-span {
   margin: 0;
-  font-size: 13.5px;
+  font-size: var(--fs-2);
   color: var(--muted);
 }
 
@@ -39,4 +33,40 @@
 
 .st-bars {
   max-width: 560px;
+}
+
+/*
+  数の段: ラベルつきの帯 3 本（順位 3 欄・局 5 欄・AI との比較 3 欄）。並べ方（列・折り返し・罫）は、week.css の .metric-strip.wk-tiles。
+  本文の幅が 700px 以上のときは、3 欄の帯の幅を、5 欄の帯の 3/5 にする。どの帯も、欄の幅が同じになり、縦の罫が帯をまたいでそろう。
+  700px 未満は、どの帯も本文の幅いっぱい（3 欄は 3 列、420px 未満は 2 列。5 欄は 3 列・2 列）。
+*/
+.st-strips {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.st-strip-set {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.st-strip-set > .sec-title {
+  margin: 0;
+}
+
+.metric-strip.st-strip-3 {
+  --cols: 3;
+}
+
+@container main (width >= 700px) {
+  .metric-strip.st-strip-3 {
+    max-width: calc(100% * 3 / 5);
+  }
+}
+
+/* もとの数の補足が折り返すときは、かっこの注を切らずに、まとめて次の行へ */
+.st-keep {
+  white-space: nowrap;
 }
