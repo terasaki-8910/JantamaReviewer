@@ -6,6 +6,7 @@ import { api } from '../api/tauri';
 import type { RatingEntry, SelfRatingValue, SessionRecord } from '../api/types';
 import { RATING_GLYPH, RatingShape } from '../shared/RatingShape';
 import { AiMetricsLine } from './AiMetricsLine';
+import { EpsilonStripCells } from './epsilon/EpsilonStripCells';
 import { formatClock, formatSessionTitle } from './format';
 import { GradeBadge } from './GradeBadge';
 import { ExtraMemos } from './ExtraMemos';
@@ -288,7 +289,12 @@ export function SessionPage({
                 </span>
               </span>
             )}
-            {aiMetrics !== null && aiMetrics.decisions > 0 && <AiMetricsLine metrics={aiMetrics} />}
+            {aiMetrics !== null && aiMetrics.decisions > 0 && (
+              <AiMetricsLine
+                metrics={aiMetrics}
+                extra={report === null ? null : <EpsilonStripCells sessionId={session.id} report={report} />}
+              />
+            )}
             <span className="ms-cell">
               <span className="ms-label">迷い</span> <span className="ms-value">{session.marks.length}</span>
             </span>

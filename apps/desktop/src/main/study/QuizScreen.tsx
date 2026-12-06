@@ -14,6 +14,8 @@ import { actualText, keyOfDecision, listDecisionRefs, shantenTag, type DecisionR
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { AnswerMode, AnswerRow } from '../../api/types';
+import { EpsilonProvider } from '../epsilon/EpsilonContext';
+import { useEpsilonView } from '../epsilon/useEpsilonView';
 import { resolveMarks, type ResolvedMark } from '../markCards';
 import { memosForDecision } from '../memos';
 import { useQuizReads } from '../reads/ReadsWork';
@@ -96,6 +98,8 @@ export function QuizScreen({
   const past = step < last;
   const work = useQuizWork({ decision, sessionId: session.id, mode, board, past, existing, previousIntervalDays, onAnswered, practice });
   // 読み（F23）: 答え合わせのあとにだけ作る（答える前は null）
+  // Epsilon（F26）: 答え合わせのあとにだけ読む（答える前は、結果も読まず、画面にも出さない。U-1）
+  const epsilon = useEpsilonView(session.id, game, work.revealed);
   const { work: reads, reserved: readsReserved } = useQuizReads({ sessionId: session.id, game, decision, past, revealed: work.revealed });
   const info = useMemo(() => boardInfoOf(decision.board, steps), [decision.board, steps]);
   // 卓の列に卓・手牌と答えの欄が横に並ぶ配置は、卓を置く場所の高さを測って、卓の列を狭くした配置にするかを決める（縦に並ぶ配置は、いつも大きい配置のまま）
@@ -238,5 +242,9 @@ export function QuizScreen({
       </p>
     </div>
   );
-  return <TableAreaContext.Provider value={fit.bindArea}>{screen}</TableAreaContext.Provider>;
+  return (
+    <EpsilonProvider value={epsilon}>
+      <TableAreaContext.Provider value={fit.bindArea}>{screen}</TableAreaContext.Provider>
+    </EpsilonProvider>
+  );
 }

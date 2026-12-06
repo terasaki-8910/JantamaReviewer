@@ -10,6 +10,7 @@
  * 割合の「%」は単位（`.ms-unit`）に分けるが、文字としては「88.6%」のまま。
  */
 import { formatRatePercent, formatSimilarity, type AiMetrics } from '@jantama/engine';
+import type { ReactNode } from 'react';
 
 import { InfoTip } from './InfoTip';
 
@@ -23,7 +24,11 @@ function splitUnit(value: string): { num: string; unit: string } {
   return value.endsWith('%') ? { num: value.slice(0, -1), unit: '%' } : { num: value, unit: '' };
 }
 
-export function AiMetricsLine({ metrics }: { metrics: AiMetrics }) {
+/**
+ * `extra`: Mortal の 3 つの欄と説明のあとに、同じ `div.head-metrics` の中へ足す欄（Epsilon の欄。F26。docs/epsilon-ui.md の 5 章）。
+ * 足す欄も、この箱の作りの決まり（class はこれだけ・中に div を入れない・`data-ai` を付けない）に従う。何も足さないとき（null）は、今までと同じ HTML。
+ */
+export function AiMetricsLine({ metrics, extra = null }: { metrics: AiMetrics; extra?: ReactNode }) {
   const { matchRate, similarity, badMoveRate } = metrics;
   if (matchRate === null || similarity === null || badMoveRate === null) return null;
   const items = [
@@ -46,6 +51,7 @@ export function AiMetricsLine({ metrics }: { metrics: AiMetrics }) {
         );
       })}
       <InfoTip label="AI 一致率・類似度・悪手率の説明">{aiMetricsHint(metrics)}</InfoTip>
+      {extra}
     </div>
   );
 }

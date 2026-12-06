@@ -1,0 +1,1226 @@
+<div>
+<div class="rp" data-compact="1">
+<div class="pbar" role="region" aria-label="半荘を進める">
+<div class="pb-row top">
+<div class="pb-title">
+<h1 class="pb-h">東2局 11巡目</h1>
+<p class="pb-sub">0本場・残り25枚</p>
+</div>
+<button type="button" class="btn sm kyoku-btn" aria-haspopup="menu" aria-expanded="false" aria-label="局を選ぶ：東2局">
+<span id="kyoku-name">東2局</span>
+<svg class="ic stage-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6">
+</path>
+</svg>
+</button>
+<div class="pb-steps" role="group" aria-label="進める・戻る">
+<button type="button" class="btn sm" id="b-pkyoku" aria-label="前の局" title="前の局（Shift+←）">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<polygon points="19 20 9 12 19 4 19 20">
+</polygon>
+<line x1="5" x2="5" y1="19" y2="5">
+</line>
+</svg>
+<span class="lbl">前の局</span>
+</button>
+<button type="button" class="btn sm has-text" id="b-pdec" aria-label="前の判断" title="前の判断（←）">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m11 17-5-5 5-5">
+</path>
+<path d="m18 17-5-5 5-5">
+</path>
+</svg>
+<span class="lbl keep">前の判断</span>
+</button>
+<button type="button" class="btn sm" id="b-prev" aria-label="1手戻る" title="1手戻る（,）">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m15 18-6-6 6-6">
+</path>
+</svg>
+<span class="lbl">1手</span>
+</button>
+<span class="pos" id="pos">手 <b>62</b> / 74</span>
+<button type="button" class="btn sm" id="b-next" aria-label="1手進む" title="1手進む（.）">
+<span class="lbl">1手</span>
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6">
+</path>
+</svg>
+</button>
+<button type="button" class="btn sm has-text" id="b-ndec" aria-label="次の判断" title="次の判断（→）">
+<span class="lbl keep">次の判断</span>
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 17 5-5-5-5">
+</path>
+<path d="m13 17 5-5-5-5">
+</path>
+</svg>
+</button>
+<button type="button" class="btn sm" id="b-nkyoku" aria-label="次の局" title="次の局（Shift+→）">
+<span class="lbl">次の局</span>
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<polygon points="5 4 15 12 5 20 5 4">
+</polygon>
+<line x1="19" x2="19" y1="5" y2="19">
+</line>
+</svg>
+</button>
+</div>
+<span class="pb-break" aria-hidden="true">
+</span>
+<div class="pb-jumps">
+<div class="jump" data-kind="mismatch" role="group" aria-label="悪手の場面へ飛ぶ">
+<span class="jump-l" title="悪手 8か所">
+<span class="shape" aria-hidden="true">
+</span>
+<span class="jl-t">
+<span class="jl-name">悪手</span> <b>8</b>
+<span class="sr-only">か所</span>
+</span>
+</span>
+<button type="button" class="btn sm jprev" id="j-mismatch-prev" aria-label="前の悪手へ" title="前の悪手へ（↑）" disabled="">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m15 18-6-6 6-6">
+</path>
+</svg>
+</button>
+<button type="button" class="btn sm jnext" id="j-mismatch-next" title="次の悪手へ（あと7か所）（↓）">
+<span class="sr-only">次の悪手へ</span>
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6">
+</path>
+</svg>
+<span class="sr-only">あと</span>
+<span class="jc">7</span>
+<span class="sr-only">か所</span>
+</button>
+</div>
+<div class="jump" data-kind="doubt" role="group" aria-label="自分の迷いの場面へ飛ぶ">
+<span class="jump-l" title="自分の迷い 0か所">
+<span class="shape" aria-hidden="true">
+</span>
+<span class="jl-t">
+<span class="jl-name">自分の迷い</span> <b>0</b>
+<span class="sr-only">か所</span>
+</span>
+</span>
+<button type="button" class="btn sm jprev" id="j-doubt-prev" aria-label="前の迷いへ" title="前の迷いへ（Shift+↑）" disabled="">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m15 18-6-6 6-6">
+</path>
+</svg>
+</button>
+<button type="button" class="btn sm jnext" id="j-doubt-next" title="これ以降の迷いはありません" disabled="">
+<span class="sr-only">次の迷いへ</span>
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6">
+</path>
+</svg>
+<span class="sr-only">あと</span>
+<span class="jc">0</span>
+<span class="sr-only">か所</span>
+</button>
+<button type="button" class="btn sm fm-toggle" id="j-fine-miss" aria-pressed="false" title="入れると、前・次の迷いと迷いの数が、細かいミス（迷ったうえで実戦が AI の1位と違った場面）だけになります">
+<span class="fm-mark" aria-hidden="true">
+</span>
+<span class="fm-t">細かいミスだけ</span>
+</button>
+</div>
+</div>
+<div class="pb-end">
+<div class="keyhelp">
+<button type="button" class="icon-btn key-btn" aria-label="キーの一覧と割り当て" title="キーの一覧と割り当て" aria-haspopup="dialog" aria-expanded="false">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M10 8h.01">
+</path>
+<path d="M12 12h.01">
+</path>
+<path d="M14 8h.01">
+</path>
+<path d="M16 12h.01">
+</path>
+<path d="M18 8h.01">
+</path>
+<path d="M6 8h.01">
+</path>
+<path d="M7 16h10">
+</path>
+<path d="M8 12h.01">
+</path>
+<rect width="20" height="16" x="2" y="4" rx="2">
+</rect>
+</svg>
+</button>
+</div>
+</div>
+</div>
+<div>
+<div class="tl">
+<div class="tl-pins up">
+</div>
+<div class="tl-track" role="slider" tabindex="0" aria-label="半荘の中の位置（左右の矢印で1手ずつ）" aria-valuemin="1" aria-valuemax="289" aria-valuenow="142" aria-valuetext="東2局 11巡目（手 62 / 74）">
+<span class="tl-fill" style="--p: 0.4896;">
+</span>
+<span class="tl-seg" style="flex: 80 1 0px;">
+<span class="long">東1局</span>
+<span class="short">東1</span>
+</span>
+<span class="tl-seg" style="flex: 74 1 0px;">
+<span class="long">東2局</span>
+<span class="short">東2</span>
+</span>
+<span class="tl-seg" style="flex: 48 1 0px;">
+<span class="long">東2局1本場</span>
+<span class="short">東2-1</span>
+</span>
+<span class="tl-seg" style="flex: 26 1 0px;">
+<span class="long">東3局</span>
+<span class="short">東3</span>
+</span>
+<span class="tl-seg" style="flex: 61 1 0px;">
+<span class="long">東3局1本場</span>
+<span class="short">東3-1</span>
+</span>
+<span class="tl-cursor" style="--p: 0.4896;">
+</span>
+</div>
+<div class="tl-pins down">
+<button type="button" class="pin mis" data-key="k1h0e12" data-step="141" data-done="1" data-resolved="0" aria-label="悪手 東2局 11巡目 打牌（解答済み）" title="悪手 東2局 11巡目 打牌（解答済み）" aria-current="true" style="left: 12px;">
+</button>
+<button type="button" class="pin mis" data-key="k1h1e6" data-step="178" data-done="0" data-resolved="0" aria-label="悪手 東2局1本場 5巡目 打牌" title="悪手 東2局1本場 5巡目 打牌" style="left: 12px;">
+</button>
+<button type="button" class="pin mis" data-key="k1h1e9" data-step="193" data-done="0" data-resolved="0" aria-label="悪手 東2局1本場 8巡目 打牌" title="悪手 東2局1本場 8巡目 打牌" style="left: 12px;">
+</button>
+<button type="button" class="pin mis small" data-key="k2h0e4" data-step="225" data-done="0" data-resolved="0" aria-label="悪手 東3局 5巡目 打牌" title="悪手 東3局 5巡目 打牌" style="left: 12px;">
+</button>
+<button type="button" class="pin mis" data-key="k2h1e2" data-step="241" data-done="0" data-resolved="0" aria-label="悪手 東3局1本場 3巡目 打牌" title="悪手 東3局1本場 3巡目 打牌" style="left: 12px;">
+</button>
+<button type="button" class="pin mis small" data-key="k2h1e3" data-step="246" data-done="0" data-resolved="0" aria-label="悪手 東3局1本場 4巡目 打牌" title="悪手 東3局1本場 4巡目 打牌" style="left: 12px;">
+</button>
+<button type="button" class="pin mis small" data-key="k2h1e8" data-step="266" data-done="0" data-resolved="0" aria-label="悪手 東3局1本場 8巡目 打牌" title="悪手 東3局1本場 8巡目 打牌" style="left: 12px;">
+</button>
+<button type="button" class="pin mis" data-key="k2h1e16" data-step="286" data-done="0" data-resolved="0" aria-label="悪手 東3局1本場 12巡目 打牌" title="悪手 東3局1本場 12巡目 打牌" style="left: 12px;">
+</button>
+</div>
+</div>
+</div>
+<p class="sr-only" aria-live="polite">東2局 11巡目</p>
+</div>
+<div class="qz" data-state="revealed" data-dora="off">
+<div class="work">
+<section class="board-col" aria-label="盤面と手牌" data-view="now">
+<div class="board-tools">
+<ul class="q-chips" aria-label="この場面">
+<li class="q-chip tag">1向聴</li>
+<li class="q-chip tag">実戦：打8p</li>
+<li class="q-chip tag mis is-mis">悪手</li>
+</ul>
+<span class="reads-group">
+<button type="button" class="btn sm fm-toggle" data-reads="toggle" aria-pressed="false" title="入れると、手牌の下に牌ごとの待たれる確率、他家の聴牌の確率を出します（R）">読み</button>
+</span>
+<span class="infotip">
+<button type="button" class="infotip-btn" aria-label="盤面の見方" aria-describedby="<id0>">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10">
+</circle>
+<path d="M12 16v-4">
+</path>
+<path d="M12 8h.01">
+</path>
+</svg>
+</button>
+</span>
+</div>
+<div class="table-wrap">
+<div class="table-area">
+<div class="table" role="group" aria-label="卓（4人の河・副露・点数）" style="--rows: 3; --ri: 0;">
+<div class="corner tl">
+</div>
+<div class="zone top">
+<ol class="river" aria-label="対面（南家）の河">
+<li class="rt">
+<span class="tile ">
+<img alt="一索" draggable="false" src="/tiles/Sou1.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="一筒" draggable="false" src="/tiles/Pin1.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="東" draggable="false" src="/tiles/Ton.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile called">
+<img alt="白（鳴かれた牌）" draggable="false" src="/tiles/Haku.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="南" draggable="false" src="/tiles/Nan.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile tg called">
+<img alt="東（ツモ切り）（鳴かれた牌）" draggable="false" src="/tiles/Ton.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile tg">
+<img alt="中（ツモ切り）" draggable="false" src="/tiles/Chun.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile tg">
+<img alt="南（ツモ切り）" draggable="false" src="/tiles/Nan.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="五索" draggable="false" src="/tiles/Sou5.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="八萬" draggable="false" src="/tiles/Man8.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile tg">
+<img alt="七筒（ツモ切り）" draggable="false" src="/tiles/Pin7.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile tg">
+<img alt="四索（ツモ切り）" draggable="false" src="/tiles/Sou4.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="九萬" draggable="false" src="/tiles/Man9.svg">
+</span>
+</li>
+</ol>
+</div>
+<div class="corner tr">
+<ul class="melds" aria-label="下家の副露">
+<li class="meld" data-kind="ポン">
+<span class="mt">
+<span class="tile">
+<img alt="白" draggable="false" src="/tiles/Haku.svg">
+</span>
+</span>
+<span class="mt">
+<span class="tile">
+<img alt="白" draggable="false" src="/tiles/Haku.svg">
+</span>
+</span>
+<span class="mt sw">
+<span class="tile">
+<img alt="白" draggable="false" src="/tiles/Haku.svg">
+</span>
+</span>
+</li>
+<li class="meld" data-kind="ポン">
+<span class="mt">
+<span class="tile">
+<img alt="東" draggable="false" src="/tiles/Ton.svg">
+</span>
+</span>
+<span class="mt">
+<span class="tile">
+<img alt="東" draggable="false" src="/tiles/Ton.svg">
+</span>
+</span>
+<span class="mt sw">
+<span class="tile">
+<img alt="東" draggable="false" src="/tiles/Ton.svg">
+</span>
+</span>
+</li>
+<li class="meld" data-kind="チー">
+<span class="mt sw">
+<span class="tile">
+<img alt="九筒" draggable="false" src="/tiles/Pin9.svg">
+</span>
+</span>
+<span class="mt">
+<span class="tile">
+<img alt="七筒" draggable="false" src="/tiles/Pin7.svg">
+</span>
+</span>
+<span class="mt">
+<span class="tile">
+<img alt="八筒" draggable="false" src="/tiles/Pin8.svg">
+</span>
+</span>
+</li>
+</ul>
+</div>
+<div class="zone left">
+<ol class="river" aria-label="上家（西家）の河">
+<li class="rt">
+<span class="tile ">
+<img alt="北" draggable="false" src="/tiles/Pei.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile tg">
+<img alt="二索（ツモ切り）" draggable="false" src="/tiles/Sou2.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="發" draggable="false" src="/tiles/Hatsu.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="西" draggable="false" src="/tiles/Shaa.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile tg">
+<img alt="二索（ツモ切り）" draggable="false" src="/tiles/Sou2.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="一筒" draggable="false" src="/tiles/Pin1.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="一筒" draggable="false" src="/tiles/Pin1.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="四筒" draggable="false" src="/tiles/Pin4.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="三索" draggable="false" src="/tiles/Sou3.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="二筒" draggable="false" src="/tiles/Pin2.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="六索" draggable="false" src="/tiles/Sou6.svg">
+</span>
+</li>
+</ol>
+</div>
+<div class="center">
+<div class="score top">
+<span class="who">
+<span class="wind">南</span>
+<span class="rel">対面</span>
+</span>
+<span class="pts">22,000</span>
+</div>
+<div class="score left">
+<span class="who">
+<span class="wind">西</span>
+<span class="rel">上家</span>
+</span>
+<span class="pts">37,000</span>
+</div>
+<div class="info">
+<span class="round">東2局</span>
+<span class="honba">0本場</span>
+<span class="rest">残り<b>25</b>枚</span>
+</div>
+<span class="round-s" aria-hidden="true">東2局</span>
+<span class="dora" role="group" aria-label="ドラ表示牌 2m、ドラ 3m" data-n="1" style="--n: 1;">
+<span class="wall" aria-hidden="true">
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile">
+<img alt="" draggable="false" src="/tiles/Man2.svg">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+</span>
+<span class="dora-to">
+<span class="dora-arrow" aria-hidden="true">→</span>
+<span class="dora-l" aria-hidden="true">ドラ</span>
+<span class="dora-t">
+<span class="tile">
+<img alt="" draggable="false" src="/tiles/Man3.svg">
+</span>
+</span>
+</span>
+</span>
+<div class="score right">
+<span class="who">
+<span class="wind oya">東<span class="sr-only">（親）</span>
+</span>
+<span class="rel">下家</span>
+</span>
+<span class="pts">22,000</span>
+</div>
+<div class="score bottom me">
+<span class="who">
+<span class="wind">北</span>
+<span class="rel">自分</span>
+</span>
+<span class="pts">19,000</span>
+</div>
+</div>
+<div class="zone right">
+<ol class="river" aria-label="下家（東家）の河">
+<li class="rt">
+<span class="tile ">
+<img alt="一萬" draggable="false" src="/tiles/Man1.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="北" draggable="false" src="/tiles/Pei.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="中" draggable="false" src="/tiles/Chun.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="一索" draggable="false" src="/tiles/Sou1.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="八索" draggable="false" src="/tiles/Sou8.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile tg">
+<img alt="三索（ツモ切り）" draggable="false" src="/tiles/Sou3.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="八萬" draggable="false" src="/tiles/Man8.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="一筒" draggable="false" src="/tiles/Pin1.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile tg">
+<img alt="西（ツモ切り）" draggable="false" src="/tiles/Shaa.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="四筒" draggable="false" src="/tiles/Pin4.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile tg">
+<img alt="一萬（ツモ切り）" draggable="false" src="/tiles/Man1.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="二筒" draggable="false" src="/tiles/Pin2.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile tg">
+<img alt="六索（ツモ切り）" draggable="false" src="/tiles/Sou6.svg">
+</span>
+</li>
+</ol>
+</div>
+<div class="corner bl">
+</div>
+<div class="zone bottom">
+<ol class="river" aria-label="自分（北家）の河">
+<li class="rt">
+<span class="tile ">
+<img alt="中" draggable="false" src="/tiles/Chun.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="九筒" draggable="false" src="/tiles/Pin9.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile tg">
+<img alt="南（ツモ切り）" draggable="false" src="/tiles/Nan.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile tg">
+<img alt="發（ツモ切り）" draggable="false" src="/tiles/Hatsu.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile tg">
+<img alt="八索（ツモ切り）" draggable="false" src="/tiles/Sou8.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile tg">
+<img alt="九萬（ツモ切り）" draggable="false" src="/tiles/Man9.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile tg">
+<img alt="一索（ツモ切り）" draggable="false" src="/tiles/Sou1.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile ">
+<img alt="四索" draggable="false" src="/tiles/Sou4.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile tg called">
+<img alt="九筒（ツモ切り）（鳴かれた牌）" draggable="false" src="/tiles/Pin9.svg">
+</span>
+</li>
+<li class="rt">
+<span class="tile tg">
+<img alt="九索（ツモ切り）" draggable="false" src="/tiles/Sou9.svg">
+</span>
+</li>
+</ol>
+</div>
+<div class="corner br">
+</div>
+<div class="hzone right">
+<button type="button" class="ohand" data-seat="1" data-open="0" aria-pressed="false" aria-label="他家の手牌を開く" aria-describedby="<id1>">
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+</button>
+<span class="sr-only" id="<id1>">下家の手牌（裏向き 4枚）。押すと、他家 3 人の手牌が開きます</span>
+</div>
+<div class="hzone top">
+<button type="button" class="ohand" data-seat="2" data-open="0" aria-pressed="false" aria-label="他家の手牌を開く" aria-describedby="<id2>">
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+</button>
+<span class="sr-only" id="<id2>">対面の手牌（裏向き 13枚）。押すと、他家 3 人の手牌が開きます</span>
+</div>
+<div class="hzone left">
+<button type="button" class="ohand" data-seat="3" data-open="0" aria-pressed="false" aria-label="他家の手牌を開く" aria-describedby="<id3>">
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+<span class="tile back" aria-hidden="true">
+</span>
+</button>
+<span class="sr-only" id="<id3>">上家の手牌（裏向き 13枚）。押すと、他家 3 人の手牌が開きます</span>
+</div>
+</div>
+</div>
+</div>
+<div class="hand-wrap" data-kind="discard">
+<div class="hand" role="group" aria-label="手牌（右端がツモ牌）">
+<span class="slot">
+<span class="ai-bar" aria-hidden="true" data-ai="bar" style="--h: 2px;">
+<span class="ai-fill">
+</span>
+</span>
+<button type="button" class="tile tile-btn" aria-pressed="false" aria-label="二萬を切る" tabindex="-1" disabled="">
+<img alt="二萬" draggable="false" src="/tiles/Man2.svg">
+</button>
+<span class="mks" aria-hidden="true">
+</span>
+</span>
+<span class="slot">
+<span class="ai-bar" aria-hidden="true" data-ai="bar" style="--h: 2px;">
+<span class="ai-fill">
+</span>
+</span>
+<button type="button" class="tile tile-btn" aria-pressed="false" aria-label="二萬を切る" tabindex="-1" disabled="">
+<img alt="二萬" draggable="false" src="/tiles/Man2.svg">
+</button>
+<span class="mks" aria-hidden="true">
+</span>
+</span>
+<span class="slot">
+<span class="ai-bar" aria-hidden="true" data-ai="bar" style="--h: 2px;">
+<span class="ai-fill">
+</span>
+</span>
+<button type="button" class="tile tile-btn" aria-pressed="false" aria-label="三萬を切る" tabindex="-1" disabled="">
+<img alt="三萬" draggable="false" src="/tiles/Man3.svg">
+</button>
+<span class="mks" aria-hidden="true">
+</span>
+</span>
+<span class="slot">
+<span class="ai-bar" aria-hidden="true" data-ai="bar" style="--h: 2px;">
+<span class="ai-fill">
+</span>
+</span>
+<button type="button" class="tile tile-btn" aria-pressed="false" aria-label="五萬を切る" tabindex="-1" disabled="">
+<img alt="五萬" draggable="false" src="/tiles/Man5.svg">
+</button>
+<span class="mks" aria-hidden="true">
+</span>
+</span>
+<span class="slot">
+<span class="ai-bar" aria-hidden="true" data-ai="bar" style="--h: 2px;">
+<span class="ai-fill">
+</span>
+</span>
+<button type="button" class="tile tile-btn" aria-pressed="false" aria-label="六萬を切る" tabindex="-1" disabled="">
+<img alt="六萬" draggable="false" src="/tiles/Man6.svg">
+</button>
+<span class="mks" aria-hidden="true">
+</span>
+</span>
+<span class="slot">
+<span class="ai-bar" aria-hidden="true" data-ai="bar" style="--h: 2px;">
+<span class="ai-fill">
+</span>
+</span>
+<button type="button" class="tile tile-btn" aria-pressed="false" aria-label="五筒を切る" tabindex="-1" disabled="">
+<img alt="五筒" draggable="false" src="/tiles/Pin5.svg">
+</button>
+<span class="mks" aria-hidden="true">
+</span>
+</span>
+<span class="slot">
+<span class="ai-bar" aria-hidden="true" data-ai="bar" style="--h: 2px;">
+<span class="ai-fill">
+</span>
+</span>
+<button type="button" class="tile tile-btn" aria-pressed="false" aria-label="六筒を切る" tabindex="-1" disabled="">
+<img alt="六筒" draggable="false" src="/tiles/Pin6.svg">
+</button>
+<span class="mks" aria-hidden="true">
+</span>
+</span>
+<span class="slot">
+<span class="ai-bar" aria-hidden="true" data-ai="bar" style="--h: 2px;">
+<span class="ai-fill">
+</span>
+</span>
+<button type="button" class="tile tile-btn" aria-pressed="false" aria-label="七筒を切る" tabindex="-1" disabled="">
+<img alt="七筒" draggable="false" src="/tiles/Pin7.svg">
+</button>
+<span class="mks" aria-hidden="true">
+</span>
+</span>
+<span class="slot" data-mark="you act" data-ai="mark" data-ring="you">
+<span class="ai-bar" aria-hidden="true" data-ai="bar" style="--h: 2px;">
+<span class="ai-fill">
+</span>
+<span class="ai-num">&lt;0.1%</span>
+</span>
+<button type="button" class="tile tile-btn" aria-pressed="false" aria-label="八筒（自分・実戦）" tabindex="0" disabled="">
+<img alt="八筒" draggable="false" src="/tiles/Pin8.svg">
+</button>
+<span class="mks" aria-hidden="true">
+<span class="mk you">自分</span>
+</span>
+</span>
+<span class="slot" data-mark="top" data-ai="mark" data-ring="top">
+<span class="ai-bar is-top" aria-hidden="true" data-ai="bar" style="--h: 40px;">
+<span class="ai-fill">
+</span>
+<span class="ai-num">100.0%</span>
+</span>
+<button type="button" class="tile tile-btn" aria-pressed="false" aria-label="九筒（AI）" tabindex="-1" disabled="">
+<img alt="九筒" draggable="false" src="/tiles/Pin9.svg">
+</button>
+<span class="mks" aria-hidden="true">
+<span class="mk top">AI</span>
+</span>
+</span>
+<span class="slot">
+<span class="ai-bar" aria-hidden="true" data-ai="bar" style="--h: 2px;">
+<span class="ai-fill">
+</span>
+</span>
+<button type="button" class="tile tile-btn" aria-pressed="false" aria-label="四索を切る" tabindex="-1" disabled="">
+<img alt="四索" draggable="false" src="/tiles/Sou4.svg">
+</button>
+<span class="mks" aria-hidden="true">
+</span>
+</span>
+<span class="slot">
+<span class="ai-bar" aria-hidden="true" data-ai="bar" style="--h: 2px;">
+<span class="ai-fill">
+</span>
+</span>
+<button type="button" class="tile tile-btn" aria-pressed="false" aria-label="赤五索を切る" tabindex="-1" disabled="">
+<img alt="赤五索" draggable="false" src="/tiles/Sou5-Dora.svg">
+</button>
+<span class="mks" aria-hidden="true">
+</span>
+</span>
+<span class="slot">
+<span class="ai-bar" aria-hidden="true" data-ai="bar" style="--h: 2px;">
+<span class="ai-fill">
+</span>
+</span>
+<button type="button" class="tile tile-btn" aria-pressed="false" aria-label="六索を切る" tabindex="-1" disabled="">
+<img alt="六索" draggable="false" src="/tiles/Sou6.svg">
+</button>
+<span class="mks" aria-hidden="true">
+</span>
+</span>
+<span class="slot draw" data-mark="you act" data-ai="mark" data-ring="you">
+<span class="ai-bar" aria-hidden="true" data-ai="bar" style="--h: 2px;">
+<span class="ai-fill">
+</span>
+</span>
+<button type="button" class="tile tile-btn" aria-pressed="false" aria-label="八筒（ツモ牌）（自分・実戦）" tabindex="-1" disabled="">
+<img alt="八筒" draggable="false" src="/tiles/Pin8.svg">
+</button>
+<span class="mks" aria-hidden="true">
+<span class="mk act">実戦</span>
+</span>
+</span>
+</div>
+</div>
+<ul class="sr-only" aria-label="AIの評価" data-ai="bars-list">
+<li>打9p 100.0%</li>
+<li>打2m &lt;0.1%</li>
+<li>打6s &lt;0.1%</li>
+<li>打8p &lt;0.1%</li>
+<li>打4s &lt;0.1%</li>
+<li>打5p &lt;0.1%</li>
+<li>打6m &lt;0.1%</li>
+<li>打3m &lt;0.1%</li>
+<li>打7p &lt;0.1%</li>
+<li>打5m &lt;0.1%</li>
+<li>打赤5s &lt;0.1%</li>
+<li>打6p &lt;0.1%</li>
+</ul>
+</section>
+<section class="answer" aria-label="答え" id="answer" tabindex="-1">
+<div class="answer-bar">
+<button type="button" class="btn resolve-btn" id="resolve" aria-pressed="false">解決</button>
+<button type="button" class="btn primary lg block" id="next">次の場面へ</button>
+</div>
+<div class="answer-scroll">
+<div class="only-revealed q-review" id="review">
+<div class="q-sec verdict" data-ai="verdict" data-result="ok">
+<p class="v-main">
+<span class="v-badge">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M20 6 9 17l-5-5">
+</path>
+</svg>正解</span>
+<span class="v-text">打8p は AI が &lt;0.01% の確率で選ぶ手です<span class="v-rule">正解は、AI の1位（打9p 99.98%）か、その半分の 49.99% 以上の手</span>
+</span>
+</p>
+<div class="v-next">
+<p class="v-line">次の解き直し <b>1日後</b>（10月9日）</p>
+</div>
+</div>
+<div class="q-sec">
+<h2 class="sec-title sr-only" id="reveal-h" tabindex="-1">自分の答え</h2>
+<div class="summary">
+<span class="tiles">
+<span class="tile">
+<img alt="八筒" draggable="false" src="/tiles/Pin8.svg">
+</span>
+</span>
+<span class="what">
+<span class="who">自分</span>打8p</span>
+<p class="why">試験の理由</p>
+<p class="meta">答えるまで 0:38 · 選び直し 0回</p>
+</div>
+</div>
+<div class="q-sec">
+<div class="rv-tabs-box">
+<div class="rv-tabs" role="tablist" aria-label="答え合わせの内容">
+<button type="button" role="tab" id="<id4>-tab-default" aria-controls="<id4>-panel-default" aria-selected="true" tabindex="0" data-tab="default">受け入れ・役</button>
+<button type="button" role="tab" id="<id4>-tab-danger" aria-controls="<id4>-panel-danger" aria-selected="false" tabindex="-1" data-tab="danger">守備</button>
+</div>
+<div class="rv-panel" role="tabpanel" id="<id4>-panel-default" aria-labelledby="<id4>-tab-default">
+<div class="q-sec" data-ai="ukeire-box">
+<div class="sec-head">
+<h2 class="sec-title compact">受け入れ枚数</h2>
+<span class="infotip">
+<button type="button" class="infotip-btn" aria-label="受け入れ枚数の操作の説明" aria-describedby="uk-hint">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10">
+</circle>
+<path d="M12 16v-4">
+</path>
+<path d="M12 8h.01">
+</path>
+</svg>
+</button>
+</span>
+</div>
+<ul class="uk">
+<li class="uk-row you" data-ai="ukeire">
+<button type="button" class="uk-open" aria-haspopup="dialog" aria-expanded="false" aria-controls="ukpop" aria-describedby="uk-hint">
+<span class="uk-top">
+<span class="uk-tags">自分・実戦</span>
+<span class="uk-dis">打<span class="tile">
+<img alt="八筒" draggable="false" src="/tiles/Pin8.svg">
+</span>
+</span>
+<span class="uk-sh">1向聴</span>
+<span class="uk-n">15枚 <span class="uk-rem">残り11</span>
+</span>
+<span class="uk-more" aria-hidden="true">
+<svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6">
+</path>
+</svg>
+</span>
+</span>
+<span class="track" aria-hidden="true">
+<span class="fill" style="width: 78.9%;">
+</span>
+</span>
+</button>
+</li>
+<li class="uk-row top" data-ai="ukeire">
+<button type="button" class="uk-open" aria-haspopup="dialog" aria-expanded="false" aria-controls="ukpop" aria-describedby="uk-hint">
+<span class="uk-top">
+<span class="uk-tags">AI</span>
+<span class="uk-dis">打<span class="tile">
+<img alt="九筒" draggable="false" src="/tiles/Pin9.svg">
+</span>
+</span>
+<span class="uk-sh">1向聴</span>
+<span class="uk-n">16枚 <span class="uk-rem">残り12</span>
+</span>
+<span class="uk-more" aria-hidden="true">
+<svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6">
+</path>
+</svg>
+</span>
+</span>
+<span class="track" aria-hidden="true">
+<span class="fill" style="width: 84.2%;">
+</span>
+</span>
+</button>
+</li>
+<li class="uk-row max" data-ai="ukeire">
+<button type="button" class="uk-open" aria-haspopup="dialog" aria-expanded="false" aria-controls="ukpop" aria-describedby="uk-hint">
+<span class="uk-top">
+<span class="uk-tags">最大</span>
+<span class="uk-dis">打<span class="tile">
+<img alt="三萬" draggable="false" src="/tiles/Man3.svg">
+</span>
+</span>
+<span class="uk-sh">1向聴</span>
+<span class="uk-n">19枚 <span class="uk-rem">残り13</span>
+</span>
+<span class="uk-more" aria-hidden="true">
+<svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6">
+</path>
+</svg>
+</span>
+</span>
+<span class="track" aria-hidden="true">
+<span class="fill" style="width: 100%;">
+</span>
+</span>
+</button>
+</li>
+</ul>
+<p class="takeaway">AIの打牌のほうが受け入れが多い → 受け入れ枚数で差がついた</p>
+<div class="uk-links">
+<a class="q-link" href="https://tenhou.net/2/?q=22356m567889p456s" target="_blank" rel="noopener noreferrer">天鳳牌理で見る<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M15 3h6v6">
+</path>
+<path d="M10 14 21 3">
+</path>
+<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6">
+</path>
+</svg>
+</a>
+</div>
+</div>
+<div class="q-sec" data-ai="yaku-box">
+<div class="sec-head">
+<h2 class="sec-title compact">
+<button type="button" class="yk-toggle" aria-expanded="false" aria-controls="<id5>">
+<svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6">
+</path>
+</svg>役</button>
+</h2>
+<span class="infotip">
+<button type="button" class="infotip-btn" aria-label="役の欄の説明" aria-describedby="yk-hint">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10">
+</circle>
+<path d="M12 16v-4">
+</path>
+<path d="M12 8h.01">
+</path>
+</svg>
+</button>
+</span>
+</div>
+<p class="yk-summary">確定している役なし</p>
+</div>
+</div>
+<div class="rv-panel" role="tabpanel" id="<id4>-panel-danger" aria-labelledby="<id4>-tab-danger" hidden="">
+</div>
+</div>
+</div>
+<form class="q-sec learn" novalidate="" data-ai="learn">
+<fieldset class="pills-set">
+<legend class="lbl">差の原因<span class="legend-note">（当てはまるものをいくつでも）</span>
+</legend>
+<div class="pills">
+<label class="pill multi">
+<input type="checkbox" value="ukeire" name="cause">
+<span>
+<i class="bx" aria-hidden="true">
+<svg viewBox="0 0 24 24" focusable="false">
+<path d="M20 6 9 17l-5-5">
+</path>
+</svg>
+</i>受け入れ枚数</span>
+</label>
+<label class="pill multi">
+<input type="checkbox" value="shape" name="cause">
+<span>
+<i class="bx" aria-hidden="true">
+<svg viewBox="0 0 24 24" focusable="false">
+<path d="M20 6 9 17l-5-5">
+</path>
+</svg>
+</i>形の質</span>
+</label>
+<label class="pill multi">
+<input type="checkbox" value="value" name="cause">
+<span>
+<i class="bx" aria-hidden="true">
+<svg viewBox="0 0 24 24" focusable="false">
+<path d="M20 6 9 17l-5-5">
+</path>
+</svg>
+</i>打点</span>
+</label>
+<label class="pill multi">
+<input type="checkbox" value="defense" name="cause">
+<span>
+<i class="bx" aria-hidden="true">
+<svg viewBox="0 0 24 24" focusable="false">
+<path d="M20 6 9 17l-5-5">
+</path>
+</svg>
+</i>守備</span>
+</label>
+<label class="pill multi">
+<input type="checkbox" value="other" name="cause">
+<span>
+<i class="bx" aria-hidden="true">
+<svg viewBox="0 0 24 24" focusable="false">
+<path d="M20 6 9 17l-5-5">
+</path>
+</svg>
+</i>その他</span>
+</label>
+</div>
+</fieldset>
+<div class="field">
+<label for="principle">学んだ原則（1行）</label>
+<input class="input" id="principle" autocomplete="off" spellcheck="false" maxlength="80" type="text" value="" name="principle">
+</div>
+<details class="q-maka">
+<summary>
+<svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6">
+</path>
+</svg>MAKA の推した打牌<span class="opt">（任意）</span>
+</summary>
+<div class="maka-body">
+<div role="group" aria-label="MAKA の推した打牌">
+<ul class="maka-tiles">
+<li>
+<button type="button" class="mk-btn" aria-pressed="false" aria-label="二萬">
+<span class="tile">
+<img alt="" draggable="false" src="/tiles/Man2.svg">
+</span>
+</button>
+</li>
+<li>
+<button type="button" class="mk-btn" aria-pressed="false" aria-label="三萬">
+<span class="tile">
+<img alt="" draggable="false" src="/tiles/Man3.svg">
+</span>
+</button>
+</li>
+<li>
+<button type="button" class="mk-btn" aria-pressed="false" aria-label="五萬">
+<span class="tile">
+<img alt="" draggable="false" src="/tiles/Man5.svg">
+</span>
+</button>
+</li>
+<li>
+<button type="button" class="mk-btn" aria-pressed="false" aria-label="六萬">
+<span class="tile">
+<img alt="" draggable="false" src="/tiles/Man6.svg">
+</span>
+</button>
+</li>
+<li>
+<button type="button" class="mk-btn" aria-pressed="false" aria-label="五筒">
+<span class="tile">
+<img alt="" draggable="false" src="/tiles/Pin5.svg">
+</span>
+</button>
+</li>
+<li>
+<button type="button" class="mk-btn" aria-pressed="false" aria-label="六筒">
+<span class="tile">
+<img alt="" draggable="false" src="/tiles/Pin6.svg">
+</span>
+</button>
+</li>
+<li>
+<button type="button" class="mk-btn" aria-pressed="false" aria-label="七筒">
+<span class="tile">
+<img alt="" draggable="false" src="/tiles/Pin7.svg">
+</span>
+</button>
+</li>
+<li>
+<button type="button" class="mk-btn" aria-pressed="false" aria-label="八筒">
+<span class="tile">
+<img alt="" draggable="false" src="/tiles/Pin8.svg">
+</span>
+</button>
+</li>
+<li>
+<button type="button" class="mk-btn" aria-pressed="false" aria-label="九筒">
+<span class="tile">
+<img alt="" draggable="false" src="/tiles/Pin9.svg">
+</span>
+</button>
+</li>
+<li>
+<button type="button" class="mk-btn" aria-pressed="false" aria-label="四索">
+<span class="tile">
+<img alt="" draggable="false" src="/tiles/Sou4.svg">
+</span>
+</button>
+</li>
+<li>
+<button type="button" class="mk-btn" aria-pressed="false" aria-label="五索">
+<span class="tile">
+<img alt="" draggable="false" src="/tiles/Sou5.svg">
+</span>
+</button>
+</li>
+<li>
+<button type="button" class="mk-btn" aria-pressed="false" aria-label="六索">
+<span class="tile">
+<img alt="" draggable="false" src="/tiles/Sou6.svg">
+</span>
+</button>
+</li>
+</ul>
+</div>
+<p class="maka-note" aria-live="polite">入れなくても先へ進めます。MAKA は、自分の答えを出したあとに見てください。</p>
+</div>
+</details>
+</form>
+</div>
+</div>
+</section>
+</div>
+</div>
+</div>
+</div>
+<span class="infotip-pop legend-pop" id="<id0>" role="tooltip" hidden="">
+<ul class="legend" aria-label="凡例">
+<li>
+<span class="tile tg">
+<img alt="" draggable="false" src="/tiles/Chun.svg">
+</span>ツモ切り</li>
+<li>
+<span class="tile called">
+<img alt="" draggable="false" src="/tiles/Chun.svg">
+</span>鳴かれた牌</li>
+</ul>
+<p class="hands-hint">他家の手牌は、押すと3人とも開きます（もう一度押すと閉じます）</p>
+</span>
+<span class="infotip-pop" id="uk-hint" role="tooltip" hidden="">行を押すと、受け入れ牌と枚数・残りの一覧を開きます。</span>
+<span class="infotip-pop" id="yk-hint" role="tooltip" hidden="">確定している役は、その行動のあとの手が、どう和了っても付く役です（聴牌なら、どの待ちでも付く役）。近い役は、あと3枚以内で付く役（いちばん早い和了より、遠回りは1枚まで）です。立直・門前清自摸和・ドラは数えません。</span>

@@ -71,6 +71,13 @@ export interface Settings {
    * そのまま返すだけ（入切は `readsApi.setReadsVisible`）。試験の設定の見本には無くてよい（無ければ切）。
    */
   reads_visible?: boolean;
+  /**
+   * Epsilon AI Reviewer の解析エンジン（`resources\engine`）のフォルダ（F26。下書き）。選んでいなければ null か無し。この PC だけの値で、
+   * 同期にも書き出しにも入れない。画面は、受け取ったものをそのまま返すだけ（選ぶときは `epsilonApi.chooseEngineDir`）。
+   */
+  epsilon_engine_dir?: string | null;
+  /** 取り込みに成功した半荘を、Epsilon でも自動で解析するか（F26。下書き。既定は入。無ければ入）。この PC だけの値。 */
+  epsilon_auto?: boolean;
 }
 
 /** idle =半荘がまだ始まっていない、recording = 記録中、error = 保存先を開けない。 */

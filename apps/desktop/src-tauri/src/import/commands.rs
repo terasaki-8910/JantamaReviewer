@@ -246,6 +246,8 @@ pub async fn save_report(
         (id, core.app_state())
     };
     emit_state(&app, &state);
+    // Epsilon でも解析する（F26。設定が入で、エンジンが見つかるときだけ。待ちに足すだけで、取り込みの成否には関わらない）
+    crate::epsilon::commands::queue_after_import(&app, &id);
     Ok(id)
 }
 

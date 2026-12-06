@@ -23,6 +23,7 @@ import '../styles/stats.css';
 import '../styles/export.css';
 import '../styles/sync.css';
 import '../styles/update.css';
+import '../styles/epsilon.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

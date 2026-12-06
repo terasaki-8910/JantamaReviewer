@@ -18,15 +18,17 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { FX4_ID as FX4_REPORT_ID } from '../import-fixtures';
 import { ensureSidebar } from './harness';
-import { startTour, stopTour, runTour, type TourEnv, type TourStep } from './tour-runner';
+import { MAIN_SIZES, startTour, stopTour, runTour, type TourEnv, type TourStep } from './tour-runner';
 import {
   COPIED,
   ERROR_STATE,
+  FX4_ID,
   IMPORT_DONE,
   LONG_CANDIDATES,
   LONG_REASON,
   NO_LINK,
   RECORDING_STATE,
+  epsilonScenario,
   firstLaunchScenario,
   importScenario,
   noStudyScenario,
@@ -491,6 +493,123 @@ function buildSteps(): TourStep[] {
         await shot('main', '出題（Tab で本文に入った）', { full: 'never' });
         await pressTab(page, 3);
         await shot('later', '出題（本文でさらに Tab を 3 回）', { full: 'never' });
+      },
+    },
+    ...epsilonSteps(reads),
+  ];
+}
+
+/** Epsilon（F26）の場面。幅 1280 のライトとダーク、幅 390 のライトだけ（docs/epsilon-ui.md の 7 章）。Epsilon を足した豊富な場面で撮る。 */
+function epsilonSteps(reads: ReturnType<typeof richReads>): TourStep[] {
+  const withResult = epsilonScenario(true);
+  const sizes = MAIN_SIZES.filter((size) => size.width !== 768);
+  const skip: TourStep['skip'] = (size, scheme) => size.width === 390 && scheme === 'dark';
+  return [
+    {
+      no: '17',
+      name: 'epsilon-quiz',
+      open: { scenario: withResult, reads },
+      sizes,
+      skip,
+      async run({ page, shot }) {
+        await openRow(page, 1);
+        await answerCurrent(page);
+        await page.locator('[data-ai="epsilon"]').waitFor();
+        await shot('after', '出題の答え合わせのあと（判定の欄の 2 つの AI の判定の札と、「AIの評価（Epsilon）」の欄）');
+        await page.locator('[data-ai="epsilon"]').scrollIntoViewIfNeeded();
+        await shot('after-eps', '出題の答え合わせのあと（Epsilon の欄まで進めた）', { full: 'never' });
+      },
+    },
+    {
+      no: '17',
+      name: 'epsilon-replay',
+      open: { scenario: withResult, reads },
+      sizes,
+      skip,
+      async run({ page, shot, note }) {
+        await waitHanchan(page);
+        await openReplay(page);
+        // 答える場面でない自分の判断（鳴きなど。右の欄に Mortal の一覧が出る手番）まで進める
+        let found = false;
+        for (let count = 0; count < 60 && !found; count += 1) {
+          await page.keyboard.press('ArrowRight');
+          found = await page.evaluate(
+            () => document.querySelector('.qz[data-state="browse"]') !== null && document.querySelector('section.answer .q-sec .bars') !== null,
+          );
+        }
+        if (found) {
+          await page.locator('[data-ai="epsilon"]').waitFor();
+          await shot('browse', '半荘を通して見る（答える場面でない鳴きの判断。Mortal の一覧の下に Epsilon の欄）');
+        } else {
+          note('答える場面でない、Mortal の一覧が出る判断が見つからなかった');
+        }
+        await page
+          .getByRole('group', { name: '悪手の場面へ飛ぶ' })
+          .getByRole('button', { name: /^次の悪手へ/ })
+          .click();
+        await page.locator('.qz[data-state="answering"]').waitFor();
+        await answerCurrent(page);
+        await page.locator('[data-ai="epsilon"]').waitFor();
+        await shot('answer', '半荘を通して見る（悪手の場面の答え合わせのあと。札と Epsilon の欄）');
+        await page.locator('[data-ai="epsilon"]').scrollIntoViewIfNeeded();
+        await shot('answer-eps', '半荘を通して見る（悪手の場面の答え合わせのあと。Epsilon の欄まで進めた）', { full: 'never' });
+      },
+    },
+    {
+      no: '17',
+      name: 'epsilon-hanchan',
+      open: { scenario: withResult, reads },
+      sizes,
+      skip,
+      async run({ page, shot }) {
+        await waitHanchan(page);
+        await page.getByRole('button', { name: 'Epsilon 一致率・悪手率の説明' }).waitFor();
+        await shot('top', '半荘のページ（見出しの数の帯に Epsilon 一致率・Epsilon 悪手率）', { full: 'never' });
+        await page.getByRole('button', { name: 'Epsilon 一致率・悪手率の説明' }).click();
+        await page.getByRole('tooltip').filter({ hasText: 'Epsilon-Prism（v760）と比べた数です' }).waitFor();
+        await shot('tip', '半荘のページ（Epsilon の説明のアイコンを開いた）', { full: 'never' });
+      },
+    },
+    {
+      no: '17',
+      name: 'epsilon-hanchan-ask',
+      open: { scenario: epsilonScenario(false), reads },
+      sizes,
+      skip,
+      async run({ page, shot }) {
+        await waitHanchan(page);
+        await page.getByRole('button', { name: '解析する' }).waitFor();
+        await shot('ask', '半荘のページ（結果が無く、エンジンが使えるとき。帯に「解析する」）', { full: 'never' });
+        await page.getByRole('button', { name: '解析する' }).click();
+        await page.evaluate(
+          (sessionId) =>
+            (window as unknown as { __jrEmit: (event: string, payload: unknown) => void }).__jrEmit('epsilon-progress', {
+              sessionId,
+              state: 'running',
+              done: 0,
+              total: 1,
+              error: null,
+            }),
+          FX4_ID,
+        );
+        await page.getByText('解析中', { exact: true }).first().waitFor();
+        await shot('running', '半荘のページ（解析中。帯の Epsilon の欄が「解析中」）', { full: 'never' });
+      },
+    },
+    {
+      no: '17',
+      name: 'epsilon-settings',
+      open: { scenario: withResult, reads },
+      sizes,
+      skip,
+      async run({ page, shot }) {
+        await ensureSidebar(page);
+        await page.getByRole('button', { name: '設定', exact: true }).click();
+        await waitTitle(page, '設定');
+        const group = page.getByRole('group', { name: 'Epsilon の解析' });
+        await group.waitFor();
+        await group.scrollIntoViewIfNeeded();
+        await shot('', '設定（「Epsilon の解析」の欄。使える状態）', { full: 'never' });
       },
     },
   ];

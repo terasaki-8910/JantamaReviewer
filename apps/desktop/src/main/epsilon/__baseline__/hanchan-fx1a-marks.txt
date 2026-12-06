@@ -1,0 +1,591 @@
+<div>
+<header class="head session-head">
+<div class="head-l">
+<h1 class="title" id="<id0>" tabindex="-1">10月9日(金) 19:09 <span class="nowrap">· 玉の間・南</span>
+</h1>
+<p class="quiet">12局 · 西1局で終了</p>
+</div>
+<div class="metric-strip session-strip" role="group" aria-label="この半荘の数">
+<span class="ms-cell head-score">
+<span class="ms-label">段階・Rating</span> <span class="ms-value">
+<span class="grade lg" data-grade="A+">A+</span> <span class="rate-num">86.7</span>
+</span>
+</span>
+<div class="head-metrics">
+<span class="ms-cell">
+<span class="ms-label">AI 一致率</span> <span class="ms-value">75.8<span class="ms-unit">%</span>
+</span>
+</span>
+<span class="ms-cell">
+<span class="ms-label">類似度</span> <span class="ms-value">86.7</span>
+</span>
+<span class="ms-cell">
+<span class="ms-label">悪手率</span> <span class="ms-value">10.7<span class="ms-unit">%</span>
+</span>
+</span>
+<span class="infotip">
+<button type="button" class="infotip-btn" aria-label="AI 一致率・類似度・悪手率の説明" aria-describedby="<id1>">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10">
+</circle>
+<path d="M12 16v-4">
+</path>
+<path d="M12 8h.01">
+</path>
+</svg>
+</button>
+</span>
+</div>
+<span class="ms-cell">
+<span class="ms-label">迷い</span> <span class="ms-value">2</span>
+</span>
+</div>
+</header>
+<div class="page">
+<div class="detail">
+<section aria-labelledby="<id2>">
+<div class="sec-head">
+<h2 class="sec-title" id="<id2>">迷い（2）</h2>
+<span class="infotip">
+<button type="button" class="infotip-btn" aria-label="終局直後のメモの説明" aria-describedby="<id3>">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10">
+</circle>
+<path d="M12 16v-4">
+</path>
+<path d="M12 8h.01">
+</path>
+</svg>
+</button>
+</span>
+</div>
+<ul class="marks" aria-label="迷いマークの一覧">
+<li>
+<article class="mcard" id="mark-card-1" tabindex="-1" aria-labelledby="<id4>">
+<div class="mthumb-empty" title="試験の画像なし">画像なし</div>
+<div class="mbody">
+<div class="mtop">
+<h3 class="mlabel" id="<id4>">迷い1</h3>
+<span class="mclock">19:10:00</span>
+</div>
+<p class="mwhat">局面は決まっていません</p>
+<p class="mread">スクショを読めませんでした</p>
+<div class="mctl">
+<span class="mpick-lbl">手で選ぶ</span>
+<button type="button" class="sel-btn" aria-haspopup="menu" aria-expanded="false" aria-label="迷い1の局を選ぶ">
+<span class="sel-v sel-ph">局</span>
+<svg class="ic sel-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6">
+</path>
+</svg>
+</button>
+<button type="button" class="sel-btn" aria-haspopup="menu" aria-expanded="false" aria-label="迷い1の判断を選ぶ" disabled="">
+<span class="sel-v sel-ph">判断</span>
+<svg class="ic sel-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6">
+</path>
+</svg>
+</button>
+</div>
+<div class="memo" role="group" aria-label="迷い1のメモ">
+<div class="field">
+<label for="<id5>">候補</label>
+<input class="input sm" id="<id5>" autocomplete="off" spellcheck="false" maxlength="40" enterkeyhint="done" placeholder="例: 3m・6p" type="text" value="">
+</div>
+<div class="field">
+<label for="<id6>">理由（1行）</label>
+<input class="input sm" id="<id6>" autocomplete="off" spellcheck="false" maxlength="80" enterkeyhint="done" placeholder="考えたことを1行で" type="text" value="">
+</div>
+</div>
+</div>
+</article>
+</li>
+<li>
+<article class="mcard" id="mark-card-2" tabindex="-1" aria-labelledby="<id7>">
+<div class="mthumb-empty" title="試験の画像なし">画像なし</div>
+<div class="mbody">
+<div class="mtop">
+<h3 class="mlabel" id="<id7>">迷い2</h3>
+<span class="mclock">19:11:00</span>
+</div>
+<p class="mwhat">局面は決まっていません</p>
+<p class="mread">スクショを読めませんでした</p>
+<div class="mctl">
+<span class="mpick-lbl">手で選ぶ</span>
+<button type="button" class="sel-btn" aria-haspopup="menu" aria-expanded="false" aria-label="迷い2の局を選ぶ">
+<span class="sel-v sel-ph">局</span>
+<svg class="ic sel-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6">
+</path>
+</svg>
+</button>
+<button type="button" class="sel-btn" aria-haspopup="menu" aria-expanded="false" aria-label="迷い2の判断を選ぶ" disabled="">
+<span class="sel-v sel-ph">判断</span>
+<svg class="ic sel-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m6 9 6 6 6-6">
+</path>
+</svg>
+</button>
+</div>
+<div class="memo" role="group" aria-label="迷い2のメモ">
+<div class="field">
+<label for="<id8>">候補</label>
+<input class="input sm" id="<id8>" autocomplete="off" spellcheck="false" maxlength="40" enterkeyhint="done" placeholder="例: 3m・6p" type="text" value="">
+</div>
+<div class="field">
+<label for="<id9>">理由（1行）</label>
+<input class="input sm" id="<id9>" autocomplete="off" spellcheck="false" maxlength="80" enterkeyhint="done" placeholder="考えたことを1行で" type="text" value="">
+</div>
+</div>
+</div>
+</article>
+</li>
+</ul>
+<div class="memo-foot">
+<button type="button" class="btn sm">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="M5 12h14">
+</path>
+<path d="M12 5v14">
+</path>
+</svg>迷いマークの無い迷いを足す</button>
+</div>
+</section>
+<section aria-labelledby="<id10>">
+<div class="sec-head">
+<h2 class="sec-title" id="<id10>">局の評価</h2>
+</div>
+<div class="tbl-wrap">
+<p class="sr-only" id="<id11>">行を押すと、その局の結果の手が、行の下に開きます。</p>
+<table class="tbl data-table">
+<caption class="sr-only">局の評価</caption>
+<thead>
+<tr>
+<th scope="col">局</th>
+<th scope="col">結果</th>
+<th scope="col" class="num">点</th>
+<th scope="col">自分</th>
+<th scope="col">AI 基準</th>
+<th scope="col">MAKA</th>
+</tr>
+</thead>
+<tbody>
+<tr class="hx-row">
+<th scope="row" aria-label="東1局">
+<span class="hx-head">
+<button type="button" class="hx-open" aria-label="東1局の結果の手" aria-expanded="false" aria-describedby="<id11>">
+<svg class="ic hx-chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6">
+</path>
+</svg>
+</button>
+<span class="hx-name">東1局</span>
+</span>
+</th>
+<td>他家どうしのロン</td>
+<td class="num">0</td>
+<td data-label="自分">
+<span class="self">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="東1局の自分の評価を付ける">付ける</button>
+</span>
+</td>
+<td data-label="AI 基準">
+<span class="ai">
+<span class="grade" data-grade="E">E</span>
+<span class="mono">46.8</span>
+</span>
+</td>
+<td data-label="MAKA">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="東1局の MAKA を入力">入力</button>
+</td>
+</tr>
+<tr class="hx-row">
+<th scope="row" aria-label="東2局">
+<span class="hx-head">
+<button type="button" class="hx-open" aria-label="東2局の結果の手" aria-expanded="false" aria-describedby="<id11>">
+<svg class="ic hx-chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6">
+</path>
+</svg>
+</button>
+<span class="hx-name">東2局</span>
+</span>
+</th>
+<td>和了</td>
+<td class="num">+8,800</td>
+<td data-label="自分">
+<span class="self">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="東2局の自分の評価を付ける">付ける</button>
+</span>
+</td>
+<td data-label="AI 基準">
+<span class="ai">
+<span class="grade" data-grade="S+">S+</span>
+<span class="mono">97.2</span>
+</span>
+</td>
+<td data-label="MAKA">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="東2局の MAKA を入力">入力</button>
+</td>
+</tr>
+<tr class="hx-row">
+<th scope="row" aria-label="東2局1本場">
+<span class="hx-head">
+<button type="button" class="hx-open" aria-label="東2局1本場の結果の手" aria-expanded="false" aria-describedby="<id11>">
+<svg class="ic hx-chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6">
+</path>
+</svg>
+</button>
+<span class="hx-name">東2局1本場</span>
+</span>
+</th>
+<td>他家のツモ</td>
+<td class="num">−4,000</td>
+<td data-label="自分">
+<span class="self">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="東2局1本場の自分の評価を付ける">付ける</button>
+</span>
+</td>
+<td data-label="AI 基準">
+<span class="ai">
+<span class="grade" data-grade="S">S</span>
+<span class="mono">92.8</span>
+</span>
+</td>
+<td data-label="MAKA">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="東2局1本場の MAKA を入力">入力</button>
+</td>
+</tr>
+<tr class="hx-row">
+<th scope="row" aria-label="東3局">
+<span class="hx-head">
+<button type="button" class="hx-open" aria-label="東3局の結果の手" aria-expanded="false" aria-describedby="<id11>">
+<svg class="ic hx-chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6">
+</path>
+</svg>
+</button>
+<span class="hx-name">東3局</span>
+</span>
+</th>
+<td>放銃</td>
+<td class="num">−2,900</td>
+<td data-label="自分">
+<span class="self">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="東3局の自分の評価を付ける">付ける</button>
+</span>
+</td>
+<td data-label="AI 基準">
+<span class="ai">
+<span class="grade" data-grade="S">S</span>
+<span class="mono">94.2</span>
+</span>
+</td>
+<td data-label="MAKA">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="東3局の MAKA を入力">入力</button>
+</td>
+</tr>
+<tr class="hx-row">
+<th scope="row" aria-label="東3局1本場">
+<span class="hx-head">
+<button type="button" class="hx-open" aria-label="東3局1本場の結果の手" aria-expanded="false" aria-describedby="<id11>">
+<svg class="ic hx-chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6">
+</path>
+</svg>
+</button>
+<span class="hx-name">東3局1本場</span>
+</span>
+</th>
+<td>他家のツモ</td>
+<td class="num">−1,400</td>
+<td data-label="自分">
+<span class="self">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="東3局1本場の自分の評価を付ける">付ける</button>
+</span>
+</td>
+<td data-label="AI 基準">
+<span class="ai">
+<span class="grade" data-grade="S-">S-</span>
+<span class="mono">88.0</span>
+</span>
+</td>
+<td data-label="MAKA">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="東3局1本場の MAKA を入力">入力</button>
+</td>
+</tr>
+<tr class="hx-row">
+<th scope="row" aria-label="東4局">
+<span class="hx-head">
+<button type="button" class="hx-open" aria-label="東4局の結果の手" aria-expanded="false" aria-describedby="<id11>">
+<svg class="ic hx-chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6">
+</path>
+</svg>
+</button>
+<span class="hx-name">東4局</span>
+</span>
+</th>
+<td>流局</td>
+<td class="num">−3,000</td>
+<td data-label="自分">
+<span class="self">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="東4局の自分の評価を付ける">付ける</button>
+</span>
+</td>
+<td data-label="AI 基準">
+<span class="ai">
+<span class="grade" data-grade="C+">C+</span>
+<span class="mono">65.9</span>
+</span>
+</td>
+<td data-label="MAKA">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="東4局の MAKA を入力">入力</button>
+</td>
+</tr>
+<tr class="hx-row">
+<th scope="row" aria-label="東4局1本場">
+<span class="hx-head">
+<button type="button" class="hx-open" aria-label="東4局1本場の結果の手" aria-expanded="false" aria-describedby="<id11>">
+<svg class="ic hx-chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6">
+</path>
+</svg>
+</button>
+<span class="hx-name">東4局1本場</span>
+</span>
+</th>
+<td>和了</td>
+<td class="num">+5,500</td>
+<td data-label="自分">
+<span class="self">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="東4局1本場の自分の評価を付ける">付ける</button>
+</span>
+</td>
+<td data-label="AI 基準">
+<span class="ai">
+<span class="grade" data-grade="A">A</span>
+<span class="mono">81.9</span>
+</span>
+</td>
+<td data-label="MAKA">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="東4局1本場の MAKA を入力">入力</button>
+</td>
+</tr>
+<tr class="hx-row">
+<th scope="row" aria-label="南1局">
+<span class="hx-head">
+<button type="button" class="hx-open" aria-label="南1局の結果の手" aria-expanded="false" aria-describedby="<id11>">
+<svg class="ic hx-chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6">
+</path>
+</svg>
+</button>
+<span class="hx-name">南1局</span>
+</span>
+</th>
+<td>流局</td>
+<td class="num">−1,000</td>
+<td data-label="自分">
+<span class="self">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="南1局の自分の評価を付ける">付ける</button>
+</span>
+</td>
+<td data-label="AI 基準">
+<span class="ai">
+<span class="grade" data-grade="S+">S+</span>
+<span class="mono">95.2</span>
+</span>
+</td>
+<td data-label="MAKA">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="南1局の MAKA を入力">入力</button>
+</td>
+</tr>
+<tr class="hx-row">
+<th scope="row" aria-label="南2局1本場">
+<span class="hx-head">
+<button type="button" class="hx-open" aria-label="南2局1本場の結果の手" aria-expanded="false" aria-describedby="<id11>">
+<svg class="ic hx-chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6">
+</path>
+</svg>
+</button>
+<span class="hx-name">南2局1本場</span>
+</span>
+</th>
+<td>他家のツモ</td>
+<td class="num">−2,100</td>
+<td data-label="自分">
+<span class="self">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="南2局1本場の自分の評価を付ける">付ける</button>
+</span>
+</td>
+<td data-label="AI 基準">
+<span class="ai">
+<span class="grade" data-grade="S+">S+</span>
+<span class="mono">97.1</span>
+</span>
+</td>
+<td data-label="MAKA">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="南2局1本場の MAKA を入力">入力</button>
+</td>
+</tr>
+<tr class="hx-row">
+<th scope="row" aria-label="南3局">
+<span class="hx-head">
+<button type="button" class="hx-open" aria-label="南3局の結果の手" aria-expanded="false" aria-describedby="<id11>">
+<svg class="ic hx-chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6">
+</path>
+</svg>
+</button>
+<span class="hx-name">南3局</span>
+</span>
+</th>
+<td>他家どうしのロン</td>
+<td class="num">0</td>
+<td data-label="自分">
+<span class="self">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="南3局の自分の評価を付ける">付ける</button>
+</span>
+</td>
+<td data-label="AI 基準">
+<span class="ai">
+<span class="grade" data-grade="A">A</span>
+<span class="mono">80.7</span>
+</span>
+</td>
+<td data-label="MAKA">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="南3局の MAKA を入力">入力</button>
+</td>
+</tr>
+<tr class="hx-row">
+<th scope="row" aria-label="南4局">
+<span class="hx-head">
+<button type="button" class="hx-open" aria-label="南4局の結果の手" aria-expanded="false" aria-describedby="<id11>">
+<svg class="ic hx-chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6">
+</path>
+</svg>
+</button>
+<span class="hx-name">南4局</span>
+</span>
+</th>
+<td>他家のツモ</td>
+<td class="num">−700</td>
+<td data-label="自分">
+<span class="self">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="南4局の自分の評価を付ける">付ける</button>
+</span>
+</td>
+<td data-label="AI 基準">
+<span class="ai">
+<span class="grade" data-grade="S">S</span>
+<span class="mono">93.9</span>
+</span>
+</td>
+<td data-label="MAKA">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="南4局の MAKA を入力">入力</button>
+</td>
+</tr>
+<tr class="hx-row">
+<th scope="row" aria-label="西1局">
+<span class="hx-head">
+<button type="button" class="hx-open" aria-label="西1局の結果の手" aria-expanded="false" aria-describedby="<id11>">
+<svg class="ic hx-chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<path d="m9 18 6-6-6-6">
+</path>
+</svg>
+</button>
+<span class="hx-name">西1局</span>
+</span>
+</th>
+<td>他家のツモ</td>
+<td class="num">−500</td>
+<td data-label="自分">
+<span class="self">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="西1局の自分の評価を付ける">付ける</button>
+</span>
+</td>
+<td data-label="AI 基準">
+<span class="ai">
+<span class="grade" data-grade="S">S</span>
+<span class="mono">93.2</span>
+</span>
+</td>
+<td data-label="MAKA">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="西1局の MAKA を入力">入力</button>
+</td>
+</tr>
+</tbody>
+<tfoot>
+<tr>
+<th scope="row">半荘全体</th>
+<td>
+</td>
+<td>
+</td>
+<td>
+</td>
+<td data-label="AI 基準">
+<span class="ai">
+<span class="grade" data-grade="A+">A+</span>
+<span class="mono">86.7</span>
+</span>
+</td>
+<td data-label="MAKA">
+<button type="button" class="ghost" aria-haspopup="menu" aria-expanded="false" aria-label="半荘全体の MAKA を入力">入力</button>
+</td>
+</tr>
+</tfoot>
+</table>
+</div>
+<p class="tbl-note fit" id="fit-line">
+<span class="fit-ic">
+<span class="infotip">
+<button type="button" class="infotip-btn" aria-label="AI 基準の区切りの説明" aria-describedby="<id12>">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10">
+</circle>
+<path d="M12 16v-4">
+</path>
+<path d="M12 8h.01">
+</path>
+</svg>
+</button>
+</span>
+</span>
+<span class="fit-t">段階の区切りと MAKA の評価 <b>67</b>局: ぴったり <b>43%</b>・±1段階以内 <b>67%</b>
+<span class="fit-s">（区切りは決まった表です。MAKA の評価を入れると、その局も比べます）</span>
+</span>
+</p>
+</section>
+<section aria-labelledby="<id13>" class="naga">
+<div class="sec-head">
+<h2 class="sec-title" id="<id13>" tabindex="-1">NAGA の結果</h2>
+<span class="infotip">
+<button type="button" class="infotip-btn" aria-label="NAGA の結果の説明" aria-describedby="<id14>">
+<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<circle cx="12" cy="12" r="10">
+</circle>
+<path d="M12 16v-4">
+</path>
+<path d="M12 8h.01">
+</path>
+</svg>
+</button>
+</span>
+</div>
+<form class="naga-form" novalidate="">
+<input class="input" inputmode="url" autocomplete="off" spellcheck="false" aria-label="NAGA の結果の URL" placeholder="https://naga.dmv.nico/…" type="url" value="">
+<button type="submit" class="btn">保存</button>
+</form>
+</section>
+</div>
+</div>
+</div>
+<span class="infotip-pop" id="<id3>" role="tooltip" hidden="">AI の答えを見る前に、そのとき考えたことを書き留めます。局と巡目は、検討結果を取り込むときに画像から読むので、書かなくて構いません。</span>
+<span class="infotip-pop" id="<id14>" role="tooltip" hidden="">NAGA でこの半荘の牌譜を解析した結果のページの URL を貼っておくと、ここと半荘を通して見る画面から開けます。申し込みと支払いは、NAGA のページで行います。</span>
+<span class="infotip-pop" id="<id1>" role="tooltip" hidden="">AI（Mortal）と比べた数です。AI 一致率は、自分の判断のうち、AI の1位と同じだった割合（135/178）。類似度は、Mortal の Rating と同じ値で、AI の1位なら満点、違えば AI の評価に応じた部分点です（NAGA の類似度に当たります）。悪手率は、実戦の行動の AI の確率が 5% より低かった判断（悪手）の割合（19/178）で、NAGA の悪手と同じ線です。</span>
+<span class="infotip-pop" id="<id12>" role="tooltip" hidden="">AI 基準の段階は、Rating（画面と同じ小数 1 桁）を、次の区切りで決めます（下限を含みます）: S+ 95 以上、S 90〜95、S- 87〜90、A+ 83〜87、A 80〜83、A- 77〜80、B+ 73〜77、B 70〜73、B- 67〜70、C+ 63〜67、C 60〜63、C- 57〜60、D 50〜57、E 50 未満。MAKA の評価を入れても、区切りは変わりません。</span>

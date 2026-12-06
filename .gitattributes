@@ -19,3 +19,6 @@
 *.icns binary
 *.woff2 binary
 *.gz binary
+
+# Epsilon が使えないとき画面の HTML が変わらないことを比べる、足す前の HTML（改行が変わると比べが外れる）
+apps/desktop/src/main/epsilon/__baseline__/*.txt text eol=lf

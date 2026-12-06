@@ -224,6 +224,29 @@ export interface SyncScenario {
   enableError?: string;
 }
 
+/**
+ * Epsilon の解析（F26。下書き）への、偽物の答え。無ければ、エンジンは見つからず、結果は 1 つも無い。
+ * 解析（`epsilon_analyze`）は待ちに足すだけで、進み具合は、試験が `window.__jrEmit('epsilon-progress', …)` で送る（Rust 側と同じ作り）。
+ */
+export interface EpsilonScenario {
+  /** 半荘の名前 → 置いてある結果（`read_epsilon_result` の答え。`text` は、開いた文書の文字）。無い半荘は null。 */
+  results?: Record<string, { fileName: string; text: string }>;
+  /** `epsilon_status` の答え（足りない項目は、「エンジンが見つからない」の値で補う）。 */
+  status?: Partial<{
+    supported: boolean;
+    available: boolean;
+    engineDir: string | null;
+    source: 'setting' | 'env' | 'installed' | null;
+    model: { id: string; revision: string; displayName: string; version: string } | null;
+    reason: string | null;
+    auto: boolean;
+    running: boolean;
+    busy: number;
+  }>;
+  /** `choose_epsilon_engine_dir` が失敗する理由（使えないフォルダ）。 */
+  chooseError?: string;
+}
+
 export interface Scenario {
   label: 'main' | 'widget';
   state: unknown;
@@ -265,6 +288,8 @@ export interface Scenario {
   records?: RecordsScenario;
   /** 同期（F15）への答え。無ければ、同期は未設定。 */
   sync?: SyncScenario;
+  /** Epsilon の解析（F26）への答え。無ければ、エンジンは見つからず、結果は 1 つも無い。 */
+  epsilon?: EpsilonScenario;
   /**
    * 前の作り方で読んだ半荘の読み直し（F11、E-27）への答え。無ければ、読み直しは要らない（`needs_ocr_reread` は false）。
    * 写しの決まりの名前が `currentGeometry` と違う半荘だけ、要る。読み直しは、写しを `fresh` に置き換えて true を返す
@@ -318,6 +343,18 @@ export function tauriMockScript(scenario: Scenario): string {
       syncStatus.can_allow_mass_delete = false;
       syncEmit();
     }, 120);
+  }
+  // Epsilon の解析（F26）の偽物。Rust 側と同じ決まり: 解析は待ちに足すだけ（進み具合は、試験が epsilon-progress で送る）。
+  // 結果のある半荘・待っている半荘は、もう一度足さない
+  var epsilonScenario = scenario.epsilon || {};
+  var epsilonResults = epsilonScenario.results || {};
+  var epsilonWaiting = [];
+  var epsilonStatus = Object.assign(
+    { supported: true, available: false, engineDir: null, source: null, model: null, reason: 'Epsilon の解析エンジンが見つかりません', auto: true, running: false, busy: 0 },
+    JSON.parse(JSON.stringify(epsilonScenario.status || {}))
+  );
+  function epsilonCurrentStatus() {
+    return Object.assign({}, epsilonStatus, { running: epsilonWaiting.length > 0, busy: epsilonWaiting.length });
   }
   // 答えの記録（study.sqlite）の偽物。Rust 側と同じ決まり: 答えには番号が付き、今日の組は、その日に 1 回だけ保存される
   var answers = JSON.parse(JSON.stringify(scenario.answers || []));
@@ -489,6 +526,36 @@ export function tauriMockScript(scenario: Scenario): string {
         if (records.importError) throw records.importError;
         return records.imported || records.inspect || { sessions: 12, answers: 84, held: 0 };
       }
+      case 'epsilon_status': return epsilonCurrentStatus();
+      case 'choose_epsilon_engine_dir':
+        if (epsilonScenario.chooseError) throw epsilonScenario.chooseError;
+        epsilonStatus.engineDir = args.path;
+        epsilonStatus.source = args.path === null ? null : 'setting';
+        return epsilonCurrentStatus();
+      case 'epsilon_analyze': {
+        // Rust 側と同じ決まり: 名前を指したときは、半荘が無ければ unknown、待っていれば alreadyQueued、そうでなければ待ちに足す（結果があっても、解析し直す）。
+        // 指さないとき（結果の無い半荘すべて）は、新しい順に、取り込んだ結果（report）が無ければ withoutReport、結果があれば alreadyDone と数えるだけ
+        var named = args.sessionIds !== null && args.sessionIds !== undefined;
+        var wanted = named
+          ? args.sessionIds
+          : sessions.map(function (s) { return s.id; }).sort().reverse();
+        var queued = [];
+        var already = 0;
+        var done = 0;
+        var noReport = 0;
+        var unknown = [];
+        wanted.forEach(function (id) {
+          if (!sessions.some(function (s) { return s.id === id; })) unknown.push(id);
+          else if (!named && reports[id] === undefined) noReport += 1;
+          else if (!named && epsilonResults[id] !== undefined) done += 1;
+          else if (epsilonWaiting.indexOf(id) >= 0 || queued.indexOf(id) >= 0) already += 1;
+          else queued.push(id);
+        });
+        epsilonWaiting = epsilonWaiting.concat(queued);
+        return { queued: queued, alreadyQueued: already, alreadyDone: done, withoutReport: noReport, unknown: unknown };
+      }
+      case 'epsilon_cancel': epsilonWaiting = []; return null;
+      case 'read_epsilon_result': return epsilonResults[args.sessionId] === undefined ? null : JSON.parse(JSON.stringify(epsilonResults[args.sessionId]));
       case 'get_sync_status': return JSON.parse(JSON.stringify(syncStatus));
       case 'save_sync_connection': {
         if (syncScenario.saveError) throw syncScenario.saveError;

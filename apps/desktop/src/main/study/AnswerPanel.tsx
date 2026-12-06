@@ -23,6 +23,8 @@ import {
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 
 import type { AnswerMode, AnswerRow } from '../../api/types';
+import { AgreementTag } from '../epsilon/AgreementTag';
+import { EpsilonEvaluation } from '../epsilon/EpsilonEvaluation';
 import { Icon } from '../Icon';
 import type { ShownMemo } from '../memos';
 import { isDoraTile } from './dora';
@@ -377,7 +379,7 @@ export function verdictRuleText(model: Pick<RevealModel, 'matchesTop' | 'topProb
 export const LEGACY_VERDICT_TEXT = 'この答えは、前の決まり（AI の確率 5% 以上で正解）で判定しました';
 
 /** 答え合わせの結果（正解か・次の予定）。 */
-function Verdict({ decision, quiz, model }: { decision: Decision; quiz: QuizAnswer; model: RevealModel }) {
+function Verdict({ decision, quiz, model, agreement }: { decision: Decision; quiz: QuizAnswer; model: RevealModel; agreement?: ReactNode }) {
   const verdict = quiz.verdict;
   if (verdict === null || quiz.choice === null) return null;
   const what = choiceText(decision, quiz.choice);
@@ -402,6 +404,7 @@ function Verdict({ decision, quiz, model }: { decision: Decision; quiz: QuizAnsw
           )}
         </span>
       </p>
+      {agreement}
       {verdict.practice ? (
         <div className="v-next">
           <p className="v-why">
@@ -523,7 +526,12 @@ function Reveal({ decision, quiz, model, row, dora, nextLabel, onNext, focusOnMo
         {shots}
         {above}
         <div className="only-revealed q-review" id="review">
-      <Verdict decision={decision} quiz={quiz} model={model} />
+      <Verdict
+        decision={decision}
+        quiz={quiz}
+        model={model}
+        agreement={<AgreementTag decision={decision} choice={choice} mortalCorrect={quiz.verdict?.correct ?? false} />}
+      />
       <CloseCallNote decision={decision} />
       <div className="q-sec">
         <h2 className="sec-title sr-only" id="reveal-h" tabIndex={-1} ref={headingRef}>
@@ -552,6 +560,7 @@ function Reveal({ decision, quiz, model, row, dora, nextLabel, onNext, focusOnMo
       ) : (
         (!discard || past) && <Evaluation bars={model.bars} discard={discard} dora={dora} />
       )}
+      <EpsilonEvaluation decision={decision} choice={choice} dora={dora} />
       {extraTabs.length === 0 ? (
         defaultSections
       ) : (
