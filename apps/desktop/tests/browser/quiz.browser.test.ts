@@ -1942,6 +1942,66 @@ describe('U-43: 手牌の上の AI の評価の棒（実ブラウザ）', () => 
     }
   });
 
+  it('3 つの印（自分・実戦・AI）が 1 枚に重なる行（出題 3 問目のツモ牌。牌の下の 1 行で、牌より約 44px 広い）は、卓の列の中に収まり、窓は横にスクロールしない（列が 480px を超えた直後の窓・768px・1280px。左端の牌でも）', { timeout: 120_000 }, async () => {
+    const rowBox = (page: Page, side: 'right' | 'left') =>
+      page.evaluate((where) => {
+        const slots = [...document.querySelectorAll<HTMLElement>('.hand .slot')];
+        const triple = slots.find((slot) => slot.querySelectorAll('.mks .mk').length === 3);
+        if (triple === undefined) return null;
+        const mks = triple.querySelector('.mks') as HTMLElement;
+        // 左端の牌の検査: 3 つの印の行を、左端の牌（先頭の枠）へ移す（この問題で 3 つが重なるのは、右端のツモ牌だけなので）
+        if (where === 'left') {
+          (slots[0] as HTMLElement).setAttribute('data-mark', 'you act top');
+          (slots[0] as HTMLElement).append(mks);
+        }
+        const r = mks.getBoundingClientRect();
+        const board = (document.querySelector('.board-col') as HTMLElement).getBoundingClientRect();
+        const cs = getComputedStyle(mks);
+        return {
+          left: r.left,
+          right: r.right,
+          boardLeft: board.left,
+          boardRight: board.right,
+          boardWidth: board.width,
+          row: cs.flexDirection === 'row',
+          scrollWidth: document.documentElement.scrollWidth,
+          clientWidth: document.documentElement.clientWidth,
+        };
+      }, side);
+    // 513px の窓は、卓の列が 481px（> 480px）で、窓の左右の余白は 16px だけ。ここが、行の幅が窓から出るいちばん狭い場所
+    for (const [width, height] of [
+      [513, 900],
+      [560, 900],
+      [768, 1024],
+      [800, 900],
+      [1280, 800],
+    ] as const) {
+      for (const side of ['right', 'left'] as const) {
+        const { context, page } = await open({ width, height });
+        try {
+          await openRow(page, 3);
+          await answerCurrent(page);
+          const where = `${width}×${height} ${side === 'right' ? '右端のツモ牌' : '左端の牌'}`;
+          const m = await rowBox(page, side);
+          expect(m, `${where}: 3 つの印が 1 枚に重なる牌がある`).not.toBeNull();
+          if (width === 513) {
+            expect(m!.boardWidth, `${where}: 卓の列は 480px を超えた直後`).toBeGreaterThan(480);
+            expect(m!.boardWidth, `${where}: 卓の列は 480px を超えた直後`).toBeLessThanOrEqual(482);
+            expect(m!.row, `${where}: 1 行の配置`).toBe(true);
+          }
+          if (width === 768) expect(m!.row, `${where}: 列が 480px 以下なので、縦に重ねる配置`).toBe(false);
+          expect(m!.left, `${where}: 行の左端が卓の列の中`).toBeGreaterThanOrEqual(m!.boardLeft - 0.5);
+          expect(m!.right, `${where}: 行の右端が卓の列の中`).toBeLessThanOrEqual(m!.boardRight + 0.5);
+          expect(m!.left, `${where}: 行の左端が窓の中`).toBeGreaterThanOrEqual(0);
+          expect(m!.right, `${where}: 行の右端が窓の中`).toBeLessThanOrEqual(m!.clientWidth);
+          expect(m!.scrollWidth, `${where}: 横にスクロールしない`).toBeLessThanOrEqual(m!.clientWidth);
+        } finally {
+          await context.close();
+        }
+      }
+    }
+  });
+
   it('鳴きの判断: 手牌の上の帯は同じように取ってある（棒は無い）。答え合わせの前後で、卓は動かない', { timeout: 90_000 }, async () => {
     const { context, page } = await open({ width: 1280, height: 800 });
     try {
