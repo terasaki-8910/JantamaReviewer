@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest';
 import type { LogPhase } from '../log/logModel';
 import {
   CAUSES,
-  EMPTY_WEEK_LEDE,
   RESULTS,
   WEEK_COUNT,
   loseMean,
@@ -20,6 +19,7 @@ import {
   summarizeWeeks,
   weekBounds,
   weekLede,
+  weekLedeSentences,
   weekNameText,
   weekOfInstant,
   weekRangeText,
@@ -349,9 +349,11 @@ describe('U-30 小さな図の縦の範囲', () => {
 describe('UI の一新 5.7 週の頭の「ひとこと」（数から作る決まった文。判断ごとの AI の答えは入れない）', () => {
   const lede = (answers: WeekAnswer[]) => weekLede(summarizeWeeks([W], source({ answers })).get(W) as WeekSummary);
 
-  it('答えの無い週は、決まった 1 文', () => {
-    expect(lede([])).toBe('この週はまだ問題を解いていません。');
-    expect(EMPTY_WEEK_LEDE).toBe('この週はまだ問題を解いていません。');
+  it('答えの無い週は、文を持たない（空の週の言葉は、各区画の「この週は、…がありません。」が言う）', () => {
+    expect(weekLedeSentences(summarizeWeeks([W], source({ answers: [] })).get(W) as WeekSummary)).toEqual([]);
+    expect(lede([])).toBe('');
+    // 別の週にだけ答えがあるときも、この週は空
+    expect(lede([answer(PREV, { causes: ['shape'] })])).toBe('');
   });
 
   it('解いた問題の数と正解の数。原因がどの局面にも付いていなければ、原因の文は付けない', () => {

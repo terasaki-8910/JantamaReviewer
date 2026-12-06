@@ -1147,14 +1147,25 @@ fieldset.setting.split:not(:first-child) {
   単位は、その中に .ms-unit で置く）・補足 1 行（.ms-sub。12px 薄墨）。カードを並べない。
   div・span・dl の dt・dd のどれに付けても同じ見た目になるように、display と余白を、どの部品にも書く
   （半荘のページの div.head-metrics の中は div を使えず、span か dt・dd を使うため）。
-  欄は --ms-min より狭くならず、足りなければ折り返す。区切りの罫は、欄の左と上に box-shadow で描き、
-  端の分は、外枠の overflow: hidden で切る（折り返しても、縦と横の罫が欄の間にだけ出る）。
+
+  並べ方（週の集計・成績・半荘のページの帯が、同じ並べ方）: 欄を列にそろえる。欄の数ぶんの列（--cols。初めは 5）。
+  本文の幅が 700px 未満なら --cols-mid 列（初めは 3）、420px 未満なら --cols-sm 列（初めは 2）。行が折り返しても、
+  縦の罫は行をまたいで同じ位置に通る（欄の幅が行ごとに変わらない）。最後の行が余るときは、右が空く（帯の面のまま）。
+  欄が 3 つの帯（成績の順位・AI との比較）は --cols: 3 にして、本文の幅が 700px 以上のときは 5 欄の帯の 3/5 の幅にすると、列が帯をまたいでそろう。
+  欄の数が 5 でないときは、余りが出ない列の数を、その帯が --cols・--cols-mid・--cols-sm で決める。
+
+  罫は、欄の左と上に box-shadow で描き、端の分は、外枠の overflow: hidden で切る（縦と横の罫が欄の間にだけ出る）。
+  空いた所の上にある欄は、下の罫を、自分のいちばん下の 1px（内側）に足す: 下の欄の上の罫（欄の外の 1px）と同じ高さに、
+  空いた所の上にも罫が通る。直下の欄が 5 つの帯の 3 列では 3 つ目、2 列では（欄が奇数のとき）最後の 1 つ前。
+  div.head-metrics の中に欄がある半荘のページの帯は、hanchan.css が同じ規則を欄の位置で書く。
 */
 .metric-strip {
-  --ms-min: 8.5rem;
+  --cols: 5;
+  --cols-mid: 3;
+  --cols-sm: 2;
 
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -1165,9 +1176,36 @@ fieldset.setting.split:not(:first-child) {
   border-radius: var(--r3);
 }
 
+@container main (width < 700px) {
+  .metric-strip {
+    grid-template-columns: repeat(var(--cols-mid), minmax(0, 1fr));
+  }
+
+  .metric-strip > .ms-cell:nth-child(3):nth-last-child(3) {
+    box-shadow:
+      -1px -1px 0 0 var(--line),
+      inset 0 -1px 0 0 var(--line);
+  }
+}
+
+@container main (width < 420px) {
+  .metric-strip {
+    grid-template-columns: repeat(var(--cols-sm), minmax(0, 1fr));
+  }
+
+  .metric-strip > .ms-cell:nth-child(3):nth-last-child(3) {
+    box-shadow: -1px -1px 0 0 var(--line);
+  }
+
+  .metric-strip > .ms-cell:nth-child(even):nth-last-child(2) {
+    box-shadow:
+      -1px -1px 0 0 var(--line),
+      inset 0 -1px 0 0 var(--line);
+  }
+}
+
 .ms-cell {
   display: grid;
-  flex: 1 1 var(--ms-min);
   align-content: start;
   gap: 2px;
   min-width: 0;

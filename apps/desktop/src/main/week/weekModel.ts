@@ -283,9 +283,6 @@ export function loseMean(summary: WeekSummary): { mean: number; n: number } | nu
 
 // ---- ページの頭のひとこと ----
 
-/** 答えの無い週の「ひとこと」。 */
-export const EMPTY_WEEK_LEDE = 'この週はまだ問題を解いていません。';
-
 /** 「ひとこと」が名前を挙げる原因の数の上限。これより多くの原因が同じ数で並ぶときは、目立つ原因が無いので、原因の文は付けない。 */
 const LEDE_CAUSE_MAX = 3;
 
@@ -294,10 +291,12 @@ const LEDE_CAUSE_MAX = 3;
  * 判断ごとの AI の答え（候補・確率・順位）は入れない。呼び名は、今週でも「この週」で固定する。
  * 原因の文は、いちばん多くの局面に付いた原因（同じ数で並べば、答え合わせの画面の並びで、全部）を挙げる。
  * 原因がどの局面にも付いていないとき、または 4 つ以上が同じ数で並ぶとき（目立つ原因が無い）は、付けない。
+ * 答えの無い週は、文を持たない（空の配列）。空の週の言葉は、各区画の「この週は、…がありません。」が言うので、ここでは繰り返さない
+ * （画面は、「ひとこと」の段ごと出さない）。
  * 画面は、文ごとに分けて並べる（行が折り返すとき、文の切れ目で折り返せるように）。
  */
 export function weekLedeSentences(summary: WeekSummary): string[] {
-  if (summary.answers === 0) return [EMPTY_WEEK_LEDE];
+  if (summary.answers === 0) return [];
   const head = `この週は${summary.answers}問を解き、正解は${summary.correct}問でした。`;
   const top = Math.max(...CAUSES.map((c) => summary.causeCounts[c.id]));
   if (top === 0) return [head];
@@ -306,7 +305,7 @@ export function weekLedeSentences(summary: WeekSummary): string[] {
   return [head, `差の原因は${leaders.map((c) => `「${c.label}」`).join('と')}が多めです。`];
 }
 
-/** 「ひとこと」の全文。 */
+/** 「ひとこと」の全文（答えの無い週は空の文字）。 */
 export const weekLede = (summary: WeekSummary): string => weekLedeSentences(summary).join('');
 
 // ---- 小さな図の目盛り ----
