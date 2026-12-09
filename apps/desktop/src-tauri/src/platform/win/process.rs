@@ -21,8 +21,8 @@ pub fn background_process(command: &mut Command) {
     command.creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS);
 }
 
-/// 今のユーザーへのインストール先（`%LOCALAPPDATA%\Programs`）。Epsilon AI Reviewer を探す場所（F26）。
-pub fn programs_dir() -> Option<std::path::PathBuf> {
+/// 今のユーザーへのインストール先（`%LOCALAPPDATA%\Programs`）。Epsilon AI Reviewer を探す場所（F26）。設定のフォルダは使わない。
+pub fn epsilon_install_root(_config_dir: &std::path::Path) -> Option<std::path::PathBuf> {
     let base = std::env::var_os("LOCALAPPDATA").filter(|value| !value.is_empty())?;
     Some(std::path::PathBuf::from(base).join("Programs"))
 }

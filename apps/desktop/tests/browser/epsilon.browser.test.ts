@@ -827,7 +827,7 @@ async function openSettings(
 }
 
 describe('F26 設定の「Epsilon の解析」の欄（実ブラウザ）', () => {
-  it('使える・使えない・Mac の 3 つの状態の 1 行。使えるときは、フォルダ・自動のチェック・まとめての解析が出る', { timeout: 90_000 }, async () => {
+  it('使える・使えない・使えない OS の 3 つの状態の 1 行。使えるときは、フォルダ・自動のチェック・まとめての解析が出る', { timeout: 90_000 }, async () => {
     const usable = await openSettings({ status: ENGINE_OK });
     try {
       expect(await usable.group.textContent()).toContain('使えます: Epsilon-Prism v760（環境変数）');
@@ -845,12 +845,14 @@ describe('F26 設定の「Epsilon の解析」の欄（実ブラウザ）', () =
     } finally {
       await missing.close();
     }
-    const mac = await openSettings({ status: { supported: false, reason: 'この OS では使えません' } });
+    // Windows と macOS は使える（2026-12-09 から Mac も）。使えない OS の 1 行に「Windows だけ」は書かない
+    const unsupported = await openSettings({ status: { supported: false, reason: 'この OS では使えません' } });
     try {
-      expect(await mac.group.textContent()).toContain('この OS では使えません（Windows だけ）');
-      expect(await mac.group.getByRole('checkbox').count()).toBe(0);
+      expect(await unsupported.group.textContent()).toContain('この OS では使えません');
+      expect(await unsupported.group.textContent()).not.toContain('Windows だけ');
+      expect(await unsupported.group.getByRole('checkbox').count()).toBe(0);
     } finally {
-      await mac.close();
+      await unsupported.close();
     }
   });
 

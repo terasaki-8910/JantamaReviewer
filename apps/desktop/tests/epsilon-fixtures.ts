@@ -35,6 +35,14 @@ export function epsilonTextOf(report: ReportKey): string {
   return gunzipSync(readFileSync(resolve(FIXTURES, 'epsilon', `${REPORT_IDS[report]}.json.gz`))).toString('utf8');
 }
 
+/**
+ * macOS の bot（Akagi 用の Epsilon-Prism）で解析し、本体が組み立てた結果の文書（形 7）の文字。固定データは FX-4 と FX-5 だけ
+ * （packages/engine/tests/fixtures/epsilon-mac）。
+ */
+export function epsilonMacTextOf(report: 'fx4' | 'fx5'): string {
+  return gunzipSync(readFileSync(resolve(FIXTURES, 'epsilon-mac', `${REPORT_IDS[report]}.json.gz`))).toString('utf8');
+}
+
 /** FX-4 の取り込み済みの半荘。 */
 export function fx4Game(): ImportedGame {
   const imported = importReportText(FX4_TEXT);

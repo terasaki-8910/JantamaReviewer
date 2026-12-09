@@ -8,7 +8,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { epsilonTextOf } from '../../../tests/epsilon-fixtures';
+import { epsilonMacTextOf, epsilonTextOf } from '../../../tests/epsilon-fixtures';
 import { local, seedSession, type ReportKey } from '../../../tests/fake-sessions';
 import { SESSION_ID, partition, studyValue } from '../../../tests/replay-harness';
 import { installTauriMock, baseSettings } from '../../../tests/tauri-mock';
@@ -123,6 +123,24 @@ describe('F26 通して見る画面: 答える場面でない判断の Epsilon �
     expect(panel().querySelector('[data-ai="epsilon-verdict"]')).toBeNull();
     // 手牌の上の棒（Mortal の打牌の評価）は、そのまま出ている
     expect(document.querySelector('.hand')).not.toBeNull();
+  });
+
+  it('macOS の bot の結果（本体が組み立てた形 7）でも、打牌の判断の行は牌ごとの確率（%）', async () => {
+    const part = partition('fx4', false);
+    const decision = part.browse('discard');
+    if (decision === undefined) throw new Error('場面でない打牌の判断が無い');
+    open('fx4', decision, {
+      read_epsilon_result: () => ({ fileName: 'epsilon-prism@v760.json.gz', text: epsilonMacTextOf('fx4') }),
+    });
+    await waitFor(() => expect(epsilon()).not.toBeNull());
+    const rows = Array.from((epsilon() as HTMLElement).querySelectorAll('[data-ai="epsilon-row"]'));
+    expect(rows.length).toBeGreaterThan(0);
+    const values = rows.map((row) => row.querySelector('.v')?.textContent ?? '');
+    for (const value of values) expect(value).toMatch(/^(\d{1,3}\.\d{2}%|<0\.01%)$/);
+    // 行は確率の大きい順で、最初の行は 0% ではない
+    const numbers = values.map((value) => (value.startsWith('<') ? 0 : Number.parseFloat(value)));
+    expect(numbers[0]).toBeGreaterThan(0);
+    expect([...numbers].sort((a, b) => b - a)).toEqual(numbers.slice(0, numbers.length));
   });
 
   it('打牌の判断で Epsilon の結果が無いとき・待ちにも入っていないときは、右の欄に何も足さない', async () => {

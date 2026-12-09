@@ -4595,10 +4595,13 @@ fn d8_neither_the_sync_nor_the_export_names_the_reads_file_or_the_models() {
 
 // ---- F26（2026-12-06 の確認シート 18 回目、R18-5 で承認）: Epsilon の解析エンジンを動かす層の線引き ----
 //
-// Epsilon AI Reviewer（GPL-3.0 の別のプログラム）の解析エンジンを、インストール済みのものを探して、別のプロセスとして呼ぶ（`src/epsilon/`）。
+// Epsilon（GPL-3.0 の別のプログラム）の解析エンジンを、インストール済みのものを探して、別のプロセスとして呼ぶ（`src/epsilon/`）。
 // これは、S-5 の「本体がプロセスを起こす所」の一覧への、2 つ目の足し込み（1 つ目は F24 の `reads/engine_runner.rs`）。
-// 足したのは `epsilon/runner.rs` の 1 か所で、起こすのは、探したエンジンの `runtime\bin\java.exe` だけ。引数は決まった 8 つ、環境は決まった 12 の
-// 変数だけ（本体の環境から JVM の設定 3 つを除く）。この一覧は、2026-12-06 の確認シート 18 回目（R18-5）で承認された。
+// 足したのは `epsilon/runner.rs` の 1 か所（`spawn`）で、起こすのは、探したエンジンの Java だけ。この一覧は、2026-12-06 の確認シート 18 回目（R18-5）で承認された。
+// - Windows（Epsilon AI Reviewer）: `runtime\bin\java.exe`。引数は決まった 8 つ、環境は決まった 12 の変数だけ（本体の環境から JVM の設定 3 つを除く）。
+// - macOS（Akagi 用の Epsilon-Prism の bot。2026-12-09 の依頼「Epsilon の解析が Mac だと OFF … ON にしてください」で足した）:
+//   同梱の `runtime/java/bin/java`。引数は決まった並び（Java の設定 7 つ・一時のフォルダの設定 2 つ・jar・`serve` とその設定）と、
+//   値がパスの 3 つ（一時のフォルダ 2 つ・モデルのフォルダ）だけ。環境は決まった 10 の変数だけ（JVM の設定 3 つ・`CLASSPATH`・`DYLD_` で始まる変数を除く）。
 
 /// `const NAME: ... = [ ... ];` の中の、文字（`"..."`）を、書いてある順にすべて取り出す（`\\` は 1 つの `\` として読む）。
 fn string_literals_of_const(text: &str, name: &str) -> Vec<String> {
@@ -4606,10 +4609,15 @@ fn string_literals_of_const(text: &str, name: &str) -> Vec<String> {
         .find(&format!("const {name}:"))
         .unwrap_or_else(|| panic!("{name} の定数が無い"));
     let rest = &text[at..];
-    let open = rest
-        .find("= [")
-        .unwrap_or_else(|| panic!("{name} の = [ が無い"));
-    let body = &rest[open + 3..];
+    // 型（`[&str; 3]`）のあとの `=` から、値の `[` を探す（rustfmt が `=` のあとで改行しても読める）
+    let equals = rest
+        .find('=')
+        .unwrap_or_else(|| panic!("{name} の = が無い"));
+    let open = rest[equals..]
+        .find('[')
+        .map(|at| equals + at)
+        .unwrap_or_else(|| panic!("{name} の [ が無い"));
+    let body = &rest[open + 1..];
     let close = body
         .find("];")
         .unwrap_or_else(|| panic!("{name} の ]; が無い"));
@@ -4638,13 +4646,21 @@ fn f26_the_epsilon_runner_starts_only_the_located_java_with_the_fixed_arguments_
     let file = "src/epsilon/runner.rs";
     let text = read(&crate_dir().join(file));
     let product = product_part(&text);
-    // プロセスを起こすのは 1 か所で、起こすのは、探したエンジンのフォルダの Java（`runtime\bin\java.exe`）だけ。
+    // プロセスを起こすのは 1 か所で、起こすのは、探したエンジンのフォルダの Java（Windows は `runtime\bin\java.exe`、macOS の bot は
+    // `runtime/java/bin/java`）だけ。
     assert_eq!(product.matches("Command::new(").count(), 1, "{file}");
     assert!(
-        product.contains("Command::new(java_path(engine_dir))"),
+        product.contains("Command::new(java_of(engine_dir, kind))"),
         "{file}"
     );
-    // 引数は `engine_args` の 1 か所、作業のフォルダはエンジンのフォルダ、環境は「3 つを取り除く」と「`engine_env` を足す」の 2 か所だけ。
+    let java_of = function_text(product, "fn java_of(");
+    assert!(java_of.contains("EpsilonEngineKind::Reviewer => java_path(engine_dir),"));
+    assert!(java_of.contains("EpsilonEngineKind::Bridge => bridge_java_path(engine_dir),"));
+    // 起こす関数は 1 つ（`spawn`）で、Epsilon AI Reviewer のエンジンも bot も、そこを通る
+    assert_eq!(product.matches("spawn(engine_dir, ").count(), 2, "{file}");
+    assert!(product.contains("spawn(engine_dir, EpsilonEngineKind::Reviewer, None, dirs)?"));
+    assert!(product.contains("spawn(engine_dir, EpsilonEngineKind::Bridge, Some(model), dirs)?"));
+    // 引数は `engine_args` の 1 か所、作業のフォルダはエンジンのフォルダ、環境は「取り除く」と「`engine_env` を足す」の 2 か所だけ。
     // 1 つずつ足す書き方（`.arg(`・`.env(`）・環境を空にする書き方・窓の設定の直書き・shell は使わない。
     for (needle, count) in [
         (".args(", 1),
@@ -4655,11 +4671,11 @@ fn f26_the_epsilon_runner_starts_only_the_located_java_with_the_fixed_arguments_
         assert_eq!(product.matches(needle).count(), count, "{file}: {needle}");
     }
     for needle in [
-        ".args(engine_args())",
+        ".args(engine_args(kind, model, dirs))",
         ".current_dir(engine_dir)",
-        "for name in ENV_REMOVED {",
+        "for name in removed_env(kind, std::env::vars_os().map(|(name, _)| name)) {",
         "command.env_remove(name);",
-        "command.envs(engine_env(engine_dir, dirs));",
+        "command.envs(engine_env(engine_dir, kind, dirs));",
         ".stdin(Stdio::piped())",
         ".stdout(Stdio::piped())",
         ".stderr(Stdio::from(stderr_log))",
@@ -4746,6 +4762,65 @@ fn f26_the_epsilon_runner_starts_only_the_located_java_with_the_fixed_arguments_
             "DJL_CACHE_DIR",
         ],
         "{file}"
+    );
+    // macOS の bot: Java の設定・一時のフォルダの設定・jar・`serve` の設定は、この並びだけ（このあとに、モデルのフォルダ 1 つ）。
+    assert_eq!(
+        string_literals_of_const(product, "BRIDGE_JAVA_ARGS"),
+        [
+            "-Xms32m",
+            "-Xmx1g",
+            "-XX:+UseSerialGC",
+            "-Dfile.encoding=UTF-8",
+            "-Dstdout.encoding=UTF-8",
+            "-Dstderr.encoding=UTF-8",
+            "--enable-native-access=ALL-UNNAMED",
+        ],
+        "{file}"
+    );
+    assert_eq!(
+        string_literals_of_const(product, "BRIDGE_TMP_PROPERTIES"),
+        ["-Djna.tmpdir=", "-Djava.io.tmpdir="],
+        "{file}"
+    );
+    assert!(product.contains("const BRIDGE_JAR_ARGS: [&str; 2] = [\"-jar\", BRIDGE_JAR];"));
+    let locate = read(&crate_dir().join("src").join("epsilon").join("locate.rs"));
+    assert!(product_part(&locate).contains(
+        "pub const BRIDGE_JAR: &str = \"runtime/bridge/epsilon-prism-akagi-bridge.jar\";"
+    ));
+    assert_eq!(
+        string_literals_of_const(product, "BRIDGE_SERVE_ARGS"),
+        [
+            "serve",
+            "--device",
+            "cpu",
+            "--precision",
+            "FLOAT32",
+            "--model"
+        ],
+        "{file}"
+    );
+    let bridge_args = function_text(product, "pub fn engine_args(");
+    assert!(bridge_args.contains("args.push(OsString::from(model.unwrap_or(\"\")));"));
+    assert!(bridge_args.contains("arg.push(dirs.tmp().as_os_str());"));
+    // macOS の bot の環境: 取り除くのは、上の 3 つと CLASSPATH と DYLD_ で始まる変数。足すのは、値が決まった 7 つと、値がパスの 3 つ。
+    assert_eq!(
+        string_literals_of_const(product, "BRIDGE_ENV_REMOVED"),
+        ["CLASSPATH"],
+        "{file}"
+    );
+    assert!(product.contains("const BRIDGE_ENV_REMOVED_PREFIX: &str = \"DYLD_\";"));
+    let fixed = string_literals_of_const(product, "BRIDGE_ENV_FIXED");
+    assert_eq!(fixed.len(), 2, "{file}");
+    assert_eq!(fixed[0], "PYTORCH_LIBRARY_EXCLUSION");
+    assert_eq!(
+        string_literals_of_const(product, "BRIDGE_ENV_PATH_KEYS"),
+        ["PYTORCH_LIBRARY_PATH", "ENGINE_CACHE_DIR", "DJL_CACHE_DIR"],
+        "{file}"
+    );
+    // bot を起こすのは `BridgeProcess::start` だけで、呼べるのは命令の層の、裏の担当の 1 つの関数だけ（下の f26_only_* と同じ決まり）
+    assert_eq!(
+        main_src_files_containing("BridgeProcess::start("),
+        vec!["epsilon/commands.rs"]
     );
     // 時間とログの上限: 半荘 1 つ 5 分・入力を閉じて 5 秒待ってから止める（その子だけ）・標準エラーのログは 1 MiB を超えたら空にする。
     for needle in [

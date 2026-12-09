@@ -1,7 +1,8 @@
 //! 半荘をまとめて Epsilon で解析する（F26）。エンジンのプロセスは、まとめて解析する間は 1 つを使い回す。
 //!
 //! 「まだ結果の無い半荘」を数える（`plan_missing`）のと、順に解析する（`run_batch`）のが、ここ。エンジンを起こす道具は、呼ぶ側が渡す
-//! （`start`。`Rpc` を返せばよい。本体では `commands.rs` が本物のエンジンを起こし、試験では偽のエンジンを渡す）。
+//! （`start`。`GameAnalyzer` を返せばよい。Epsilon AI Reviewer のエンジン（`Rpc`）は、そのまま `GameAnalyzer` になる。macOS の bot は `bridge`。
+//! 本体では `commands.rs` が本物のエンジンを起こし、試験では偽のエンジンを渡す）。
 //! 失敗の扱い: 半荘ごとの失敗（牌譜が読めない・エンジンが断った・結果が使えない）は、その半荘だけ失敗にして、次へ進む。エンジンのプロセスが使えない
 //! 失敗（時間切れ・やり取りの破れ・途中で終わった）は、その半荘を失敗にして、エンジンを止め、次の半荘のときに起こし直す。起こせなければ、残りも失敗にする。
 //! 取り消されたら、いま動いている半荘と残りを「取り消し」にして、エンジンを止める。
@@ -142,6 +143,35 @@ pub fn check_model(rpc: &mut dyn Rpc, model: &ModelKey) -> Result<(), EpsilonErr
     }
 }
 
+/// 半荘を 1 つずつ解析するもの（動いているエンジンのプロセス 1 つ）。
+pub trait GameAnalyzer {
+    /// 起こしたエンジンが、頼むモデルを使えるか確かめる。
+    fn check_model(&mut self, model: &ModelKey) -> Result<(), EpsilonError>;
+    /// 半荘 1 つを解析して、結果を置く。置いたファイルの場所を返す。失敗の理由が `is_fatal` なら、このエンジンはもう使えない。
+    fn analyze(
+        &mut self,
+        ctx: &Context<'_>,
+        session_id: &str,
+        session_dir: &Path,
+    ) -> Result<PathBuf, EpsilonError>;
+}
+
+/// Epsilon AI Reviewer のエンジン（命令と答えのやり取り）は、`models` と `analyze_game` で解析する。
+impl<T: Rpc> GameAnalyzer for T {
+    fn check_model(&mut self, model: &ModelKey) -> Result<(), EpsilonError> {
+        check_model(self, model)
+    }
+
+    fn analyze(
+        &mut self,
+        ctx: &Context<'_>,
+        session_id: &str,
+        session_dir: &Path,
+    ) -> Result<PathBuf, EpsilonError> {
+        analyze_game(self, ctx, session_id, session_dir)
+    }
+}
+
 /// 進み具合と結果を集める。
 struct Tracker<'a> {
     done: usize,
@@ -174,7 +204,7 @@ impl Tracker<'_> {
 }
 
 /// 順に解析する。結果は、`targets` と同じ順の `Outcome`。進み具合は `on_progress` に知らせる（待ち → 解析中 → 終わり）。
-pub fn run_batch<E: Rpc>(
+pub fn run_batch<E: GameAnalyzer>(
     start: &mut dyn FnMut() -> Result<E, EpsilonError>,
     ctx: &BatchContext<'_>,
     targets: &[Target],
@@ -211,7 +241,7 @@ pub fn run_batch<E: Rpc>(
         tracker.notify(target, GameState::Running, None);
         if engine.is_none() {
             let started = start().and_then(|mut started| {
-                check_model(&mut started, ctx.model)?;
+                started.check_model(ctx.model)?;
                 Ok(started)
             });
             match started {
@@ -237,7 +267,7 @@ pub fn run_batch<E: Rpc>(
             poll: ctx.poll,
             cancel: ctx.cancel,
         };
-        match analyze_game(running, &analyze, &target.session_id, &target.dir) {
+        match running.analyze(&analyze, &target.session_id, &target.dir) {
             Ok(_) => tracker.finish(target, GameState::Done, None),
             Err(EpsilonError::Cancelled) => {
                 halted = Some(EpsilonError::Cancelled);

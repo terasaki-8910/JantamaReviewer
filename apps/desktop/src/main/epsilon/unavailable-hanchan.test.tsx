@@ -32,7 +32,7 @@ const STATUS = { supported: true, available: false, engineDir: null, source: nul
 
 const UNAVAILABLE: Record<string, Record<string, (args: unknown) => unknown>> = {
   '命令に答えが無い': {},
-  'この OS で使えない（Mac）': { epsilon_status: () => ({ ...STATUS, supported: false, reason: 'この OS では使えません' }), read_epsilon_result: () => null },
+  'この OS で使えない': { epsilon_status: () => ({ ...STATUS, supported: false, reason: 'この OS では使えません' }), read_epsilon_result: () => null },
   'エンジンが無く、自動も切': { epsilon_status: () => ({ ...STATUS, auto: false }), read_epsilon_result: () => null },
   'エンジンはあるが、自動が切で、結果が無い': {
     epsilon_status: () => ({ ...STATUS, available: true, auto: false, engineDir: 'C:/engine', source: 'env', reason: null }),

@@ -33,16 +33,23 @@ pub use trash::recycler;
 /// 子のプロセス（解析エンジン）が、コンソールの窓を出さないようにする。macOS には、そのような窓は無いので、何もしない。
 pub fn hide_console_window(_command: &mut std::process::Command) {}
 
-/// 子のプロセスを、裏で動かす形にする（F26）。macOS では、Epsilon の解析エンジンを呼ばないので、何もしない。
+/// 子のプロセスを、裏で動かす形にする（F26）。macOS には、コンソールの窓が無く、解析は 1 局面あたり数ミリ秒なので、何もしない。
 pub fn background_process(_command: &mut std::process::Command) {}
 
-/// Epsilon AI Reviewer を探す、今のユーザーへのインストール先（F26）。macOS には無い。
-pub fn programs_dir() -> Option<std::path::PathBuf> {
-    None
+/// Epsilon-Prism の macOS 版（Akagi 用の bot の ZIP を展開したフォルダ）を探す場所（F26）: 設定のフォルダの `epsilon/engine/` の下。
+/// アプリの外（`~/Library/Application Support` の下）なので、アプリを入れ直しても、そのまま見つかる。
+pub fn epsilon_install_root(config_dir: &std::path::Path) -> Option<std::path::PathBuf> {
+    Some(config_dir.join("epsilon").join("engine"))
 }
 
-/// Epsilon AI Reviewer の解析エンジン（F26）を呼べるか。Windows の版だけを探して使うので、macOS は呼べない。
-pub const EPSILON_SUPPORTED: bool = false;
+/// Epsilon の解析エンジン（F26）を呼べるか。
+pub const EPSILON_SUPPORTED: bool = true;
+
+/// Epsilon の解析エンジンの形: Akagi 用の Epsilon-Prism の bot（`epsilon-prism-macos-arm64`）。
+pub const EPSILON_ENGINE: super::EpsilonEngineKind = super::EpsilonEngineKind::Bridge;
+
+/// エンジンが準備の途中で終わったときに添える、macOS で多い原因の説明（ZIP を Finder で展開すると、同梱の Java を macOS が止める）。
+pub const EPSILON_START_HINT: &str = "ZIP を Finder で展開したフォルダでは、macOS が同梱の Java を止めることがあります。ZIP を ditto か unzip で展開し直してください";
 
 /// OS の名前。
 pub const OS: Os = Os::Macos;
