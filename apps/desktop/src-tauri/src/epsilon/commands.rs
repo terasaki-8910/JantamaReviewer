@@ -12,13 +12,18 @@ use std::thread;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
-use super::analyze::POLL_INTERVAL;
-use super::batch::{plan_missing, run_batch, BatchContext, GameState, Progress, Target};
+use super::analyze::{Context, POLL_INTERVAL};
+use super::batch::{
+    plan_missing, run_batch, BatchContext, GameAnalyzer, GameState, Progress, Target,
+};
+use super::bridge::BridgeAnalyzer;
+use super::error::EpsilonError;
 use super::locate::{
-    locate_epsilon_engine, validate_engine_dir, Located, ModelInfo, ModelKey, ENGINE_DIR_ENV,
+    locate_epsilon_engine, validate_engine_dir, EpsilonEngineKind, Located, ModelInfo, ModelKey,
+    ENGINE_DIR_ENV,
 };
 use super::result_file;
-use super::runner::{Dirs, Engine, GAME_TIMEOUT};
+use super::runner::{BridgeProcess, Dirs, Engine, GAME_TIMEOUT};
 use super::state::EpsilonState;
 use crate::commands::{set_settings_now, SharedCore};
 use crate::platform;
@@ -53,7 +58,7 @@ impl From<&ModelInfo> for EpsilonModel {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EpsilonStatus {
-    /// この OS で使えるか（Windows だけ）。
+    /// この OS で使えるか（Windows と macOS）。
     pub supported: bool,
     /// 解析できる状態か（エンジンが見つかり、モデルを読めた）。
     pub available: bool,
@@ -156,18 +161,46 @@ fn settings_of(app: &AppHandle) -> Settings {
 /// エンジンを探す。この OS で使えなければ、その理由。
 fn locate_now(app: &AppHandle) -> Result<Located, String> {
     if !platform::EPSILON_SUPPORTED {
-        return Err("Epsilon の解析は、Windows の版だけで使えます".to_string());
+        return Err("Epsilon の解析は、この OS では使えません".to_string());
     }
     let settings = settings_of(app);
     let env = std::env::var_os(ENGINE_DIR_ENV);
-    let programs = platform::programs_dir();
+    let programs = platform::epsilon_install_root(&config_dir(app));
     // 設定で選んだモデルに合わせる（無い・一覧に無いときは、エンジンの既定）。状態・解析・結果の読みは、どれもこの結果を使うので、同じモデルを指す
     locate_epsilon_engine(
         settings.epsilon_engine_dir.as_deref(),
         env.as_deref(),
         programs.as_deref(),
+        platform::EPSILON_ENGINE,
     )
     .map(|located| located.choosing(settings.epsilon_model.as_deref()))
+}
+
+/// 動いているエンジン（OS ごとの形のどちらか）。
+enum RunningEngine {
+    Reviewer(Engine),
+    Bridge(BridgeAnalyzer<BridgeProcess>),
+}
+
+impl GameAnalyzer for RunningEngine {
+    fn check_model(&mut self, model: &ModelKey) -> Result<(), EpsilonError> {
+        match self {
+            RunningEngine::Reviewer(engine) => engine.check_model(model),
+            RunningEngine::Bridge(engine) => engine.check_model(model),
+        }
+    }
+
+    fn analyze(
+        &mut self,
+        ctx: &Context<'_>,
+        session_id: &str,
+        session_dir: &std::path::Path,
+    ) -> Result<PathBuf, EpsilonError> {
+        match self {
+            RunningEngine::Reviewer(engine) => engine.analyze(ctx, session_id, session_dir),
+            RunningEngine::Bridge(engine) => engine.analyze(ctx, session_id, session_dir),
+        }
+    }
 }
 
 fn status_of(app: &AppHandle) -> EpsilonStatusView {
@@ -338,7 +371,23 @@ fn run_one_batch(app: &AppHandle, ids: &[String]) {
         poll: POLL_INTERVAL,
         cancel: &cancel,
     };
-    let mut start = || Engine::start(&located.dir, &dirs, Arc::clone(&cancel));
+    // エンジンを起こすのは、ここだけ（形は OS ごと。macOS の bot には、使うモデルのフォルダを渡す）
+    let mut start = || -> Result<RunningEngine, EpsilonError> {
+        match located.kind {
+            EpsilonEngineKind::Reviewer => {
+                Engine::start(&located.dir, &dirs, Arc::clone(&cancel)).map(RunningEngine::Reviewer)
+            }
+            EpsilonEngineKind::Bridge => {
+                let model_dir = located.model.dir.as_deref().ok_or_else(|| {
+                    EpsilonError::Unavailable("モデルのフォルダが分かりません".to_string())
+                })?;
+                let (process, ready) =
+                    BridgeProcess::start(&located.dir, model_dir, &dirs, Arc::clone(&cancel))?;
+                BridgeAnalyzer::new(process, located.model.clone(), &ready)
+                    .map(RunningEngine::Bridge)
+            }
+        }
+    };
     let outcomes = run_batch(&mut start, &ctx, &targets, &mut |progress: &Progress<
         '_,
     >| {
@@ -402,7 +451,7 @@ pub async fn choose_epsilon_engine_dir(
             .filter(|text| !text.trim().is_empty())
             .map(PathBuf::from);
         if let Some(dir) = &chosen {
-            validate_engine_dir(dir)?;
+            validate_engine_dir(dir, platform::EPSILON_ENGINE)?;
         }
         let current = settings_of(&app);
         set_settings_now(
@@ -548,7 +597,8 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         fake_engine(tmp.path(), TWO_MODELS);
         let found = |wanted: Option<&str>| {
-            locate_epsilon_engine(Some(tmp.path()), None, None).map(|l| l.choosing(wanted))
+            locate_epsilon_engine(Some(tmp.path()), None, None, EpsilonEngineKind::Reviewer)
+                .map(|l| l.choosing(wanted))
         };
         // 選んでいない: エンジンの既定を使い、2 つの一覧と既定を渡す
         let view = view_of(base(), found(None));
@@ -588,7 +638,9 @@ mod tests {
         // その鍵が、選びに従うことを確かめる（結果は、モデルごとのファイル名で置くので、切り替えても、前の結果が残る）。
         let tmp = tempfile::tempdir().unwrap();
         fake_engine(tmp.path(), TWO_MODELS);
-        let default = locate_epsilon_engine(Some(tmp.path()), None, None).unwrap();
+        let default =
+            locate_epsilon_engine(Some(tmp.path()), None, None, EpsilonEngineKind::Reviewer)
+                .unwrap();
         let chosen = default.clone().choosing(Some("epsilon-prism@v800"));
         assert_ne!(default.model.key, chosen.model.key);
         assert_ne!(

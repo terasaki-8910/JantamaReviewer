@@ -76,6 +76,8 @@ keyring = "4"
 # report.json の圧縮（gzip）と、内容の指紋（SHA-256）。
 flate2 = "1"
 sha2 = "0.10"
+# Epsilon-Prism の macOS 版（Akagi 用の bot）のモデルの一覧（config/models.toml・modes.toml）を読む（F26。src/epsilon/locate.rs）。
+toml = "1"
 # 端末をまたいで重ならない id の乱数。
 getrandom = "0.3"
 

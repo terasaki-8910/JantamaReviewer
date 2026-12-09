@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { baseSettings, installTauriMock, type TauriMock } from '../../../tests/tauri-mock';
 import type { EpsilonStatus } from '../../api/epsilon';
 import { SettingsPage } from '../SettingsPage';
-import { EPSILON_HELP, SECTION_TITLE, queuedText, statusText } from './EpsilonSettings';
+import { EPSILON_HELP, EPSILON_HELP_MAC, SECTION_TITLE, epsilonHelp, queuedText, statusText } from './EpsilonSettings';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), convertFileSrc: (path: string) => path }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
@@ -37,7 +37,7 @@ const AVAILABLE: EpsilonStatus = {
   busy: 0,
 };
 const MISSING: EpsilonStatus = { ...AVAILABLE, available: false, engineDir: null, source: null, model: null, reason: 'Epsilon の解析エンジンが見つかりません' };
-const MAC: EpsilonStatus = { ...MISSING, supported: false, reason: 'この OS では使えません' };
+const UNSUPPORTED: EpsilonStatus = { ...MISSING, supported: false, reason: 'この OS では使えません' };
 
 type Handlers = NonNullable<Parameters<typeof installTauriMock>[0]>['handlers'];
 
@@ -79,10 +79,11 @@ describe('F26 設定: Epsilon の解析の欄', () => {
     expect(within(group).getByRole('button', { name: '結果の無い半荘を解析する' })).toBeDisabled();
   });
 
-  it('Mac: 「この OS では使えません（Windows だけ）」の 1 行だけ。ボタンもチェックも無い', async () => {
-    setup({ epsilon_status: () => MAC });
+  it('使えない OS: 「この OS では使えません」の 1 行だけ。ボタンもチェックも無い（Windows と macOS は使える）', async () => {
+    setup({ epsilon_status: () => UNSUPPORTED });
     const group = await openSection();
-    expect(group.textContent).toContain('この OS では使えません（Windows だけ）');
+    expect(group.textContent).toContain('この OS では使えません');
+    expect(group.textContent).not.toContain('Windows だけ');
     expect(within(group).queryAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Epsilon の解析の説明']);
     expect(within(group).queryByRole('checkbox')).toBeNull();
   });
@@ -105,6 +106,14 @@ describe('F26 設定: Epsilon の解析の欄', () => {
     expect(EPSILON_HELP).toBe(
       'Epsilon AI Reviewer（KoutaChan 作、GPL-3.0）を別にインストールして使います。JantamaReviewer には入っていません。解析はこの PC の中だけで動き、通信しません。モデルが新しくなったら、結果の無い半荘を解析し直します。',
     );
+  });
+
+  it('macOS の説明の文は、Akagi 用の bot の ZIP と、その置き場と、Finder で展開しないことを書く', () => {
+    expect(epsilonHelp('windows')).toBe(EPSILON_HELP);
+    expect(epsilonHelp('macos')).toBe(EPSILON_HELP_MAC);
+    for (const words of ['epsilon-prism-macos-arm64.zip', 'epsilon/engine', 'Finder', 'GPL-3.0', '通信しません']) {
+      expect(EPSILON_HELP_MAC).toContain(words);
+    }
   });
 
   it('フォルダを選ぶ: ダイアログで選んだパスを本体に渡し、返った状態に替わる（「選びを外す」が出る）。ダイアログをやめたら、何もしない', async () => {

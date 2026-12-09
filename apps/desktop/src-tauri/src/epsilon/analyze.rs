@@ -48,22 +48,42 @@ impl Drop for TempFile {
     }
 }
 
-/// `report.json` の文字から、エンジンに渡す mjai の文（1 行に 1 つの出来事）を作る。
-pub fn mjai_text(report: &str) -> Result<String, EpsilonError> {
+/// `report.json` の文字から、牌譜（`mjai_log` の出来事の並び）を取り出す。どれも JSON のオブジェクト。
+pub fn mjai_events(report: &str) -> Result<Vec<Value>, EpsilonError> {
     let value: Value = serde_json::from_str(report)
         .map_err(|e| EpsilonError::BadReport(format!("JSON として読めません: {e}")))?;
-    let log = value
-        .get("mjai_log")
-        .and_then(Value::as_array)
-        .filter(|log| !log.is_empty())
-        .ok_or_else(|| EpsilonError::BadReport("mjai_log がありません".to_string()))?;
-    let mut text = String::new();
-    for event in log {
-        if !event.is_object() {
-            return Err(EpsilonError::BadReport(
-                "mjai_log に、出来事でないものがあります".to_string(),
-            ));
+    let log = match value {
+        Value::Object(mut object) => object.remove("mjai_log"),
+        _ => None,
+    };
+    let Some(Value::Array(log)) = log.filter(|log| log.as_array().is_some_and(|a| !a.is_empty()))
+    else {
+        return Err(EpsilonError::BadReport("mjai_log がありません".to_string()));
+    };
+    if log.iter().any(|event| !event.is_object()) {
+        return Err(EpsilonError::BadReport(
+            "mjai_log に、出来事でないものがあります".to_string(),
+        ));
+    }
+    Ok(log)
+}
+
+/// 半荘のフォルダの `report.json` を読む。無ければ `NoReport`。
+pub fn read_report(session_id: &str, session_dir: &Path) -> Result<String, EpsilonError> {
+    let report_path = session_dir.join(REPORT_FILE);
+    match fs::read_to_string(&report_path) {
+        Ok(text) => Ok(text),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            Err(EpsilonError::NoReport(session_id.to_string()))
         }
+        Err(e) => Err(EpsilonError::Io(format!("{}: {e}", report_path.display()))),
+    }
+}
+
+/// `report.json` の文字から、エンジンに渡す mjai の文（1 行に 1 つの出来事）を作る。
+pub fn mjai_text(report: &str) -> Result<String, EpsilonError> {
+    let mut text = String::new();
+    for event in mjai_events(report)? {
         // 日本語などは、そのまま（\u の形にしない）書く
         text.push_str(&event.to_string());
         text.push('\n');
@@ -113,14 +133,7 @@ pub fn analyze_game(
     session_id: &str,
     session_dir: &Path,
 ) -> Result<PathBuf, EpsilonError> {
-    let report_path = session_dir.join(REPORT_FILE);
-    let report = match fs::read_to_string(&report_path) {
-        Ok(text) => text,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            return Err(EpsilonError::NoReport(session_id.to_string()))
-        }
-        Err(e) => return Err(EpsilonError::Io(format!("{}: {e}", report_path.display()))),
-    };
+    let report = read_report(session_id, session_dir)?;
     let mjai = mjai_text(&report)?;
     fs::create_dir_all(ctx.work_dir)
         .map_err(|e| EpsilonError::Io(format!("{}: {e}", ctx.work_dir.display())))?;

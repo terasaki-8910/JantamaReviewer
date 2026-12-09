@@ -23,7 +23,7 @@ export type EpsilonEngineSource = 'setting' | 'env' | 'installed';
 
 /** エンジンの状態。通信しない（フォルダの中のファイルを調べるだけ）。 */
 export interface EpsilonStatus {
-  /** この OS で使えるか（Windows だけ）。 */
+  /** この OS で使えるか（Windows と macOS）。 */
   supported: boolean;
   /** 解析できる状態か（エンジンが見つかり、モデルを読めた）。 */
   available: boolean;

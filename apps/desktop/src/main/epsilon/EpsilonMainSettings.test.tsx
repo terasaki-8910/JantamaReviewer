@@ -1,6 +1,6 @@
 /**
  * R19 設定の「Epsilon の解析」の欄に足した 2 つ（docs/epsilon-ui.md の 10 章）: 「判定に使う AI」の選び（設定 main_ai）と、「モデル」の行（設定 epsilon_model）。
- * 選びは Epsilon の欄の中にだけ出る（欄が出ないとき＝Mac・本体の状態が読めないときは出ない）。使えないときは、理由つきで押せない。
+ * 選びは Epsilon の欄の中にだけ出る（欄が出ないとき＝使えない OS・本体の状態が読めないときは出ない）。使えないときは、理由つきで押せない。
  * モデルの行は、使っているモデルを出し、エンジンの一覧に 2 つ以上あるときだけ選べる。
  */
 import { cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
@@ -42,7 +42,7 @@ const ONE_MODEL: EpsilonStatus = {
 };
 const TWO_MODELS: EpsilonStatus = { ...ONE_MODEL, models: [PRISM, NEXT], defaultModel: PRISM };
 const MISSING: EpsilonStatus = { ...ONE_MODEL, available: false, engineDir: null, source: null, model: null, reason: 'Epsilon の解析エンジンが見つかりません', models: [], defaultModel: null };
-const MAC: EpsilonStatus = { ...MISSING, supported: false, reason: 'この OS では使えません' };
+const UNSUPPORTED: EpsilonStatus = { ...MISSING, supported: false, reason: 'この OS では使えません' };
 
 type Handlers = NonNullable<Parameters<typeof installTauriMock>[0]>['handlers'];
 
@@ -131,8 +131,8 @@ describe('R19 設定: 判定に使う AI', () => {
     expect(mainAiDisabled(true, 'mortal', 'epsilon')).toBe(false);
   });
 
-  it('Epsilon の欄が出ないとき（Mac・本体の状態が読めない間）は、選びも出ない', async () => {
-    setup({ epsilon_status: () => MAC });
+  it('Epsilon の欄が出ないとき（使えない OS・本体の状態が読めない間）は、選びも出ない', async () => {
+    setup({ epsilon_status: () => UNSUPPORTED });
     const group = await openSection();
     expect(within(group).queryByRole('group', { name: MAIN_AI_TITLE })).toBeNull();
     expect(within(group).queryByRole('radio')).toBeNull();

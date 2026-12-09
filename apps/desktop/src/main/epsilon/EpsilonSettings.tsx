@@ -2,7 +2,8 @@
  * 設定の「Epsilon の解析」の欄（F26。docs/epsilon-ui.md の 6 章）。Epsilon AI Reviewer の解析エンジンの状態と出どころ・エンジンのフォルダの選び・
  * 使うモデル（使っているモデルと、エンジンが 2 つ以上並べているときの選び。10 章）・取り込んだら自動で解析するかの入切・判定に使う AI の選び
  * （Mortal か Epsilon。10 章）・結果の無い半荘のまとめての解析（進み具合と止める）を出す。見つける・動かすのは本体（Rust）で、ここはコマンドを呼ぶだけ。
- * 本体の状態が読めない間（試験の偽物など）は、何も出さない（読みのモデルの欄と同じ）。Mac は、使えない旨の 1 行だけ。
+ * 本体の状態が読めない間（試験の偽物など）は、何も出さない（読みのモデルの欄と同じ）。使えない OS では、使えない旨の 1 行だけ。
+ * エンジンは、Windows は Epsilon AI Reviewer、macOS は Akagi 用の Epsilon-Prism の bot（説明の文だけが OS で替わる）。
  */
 import type { MainAi } from '@jantama/engine';
 import { open } from '@tauri-apps/plugin-dialog';
@@ -20,6 +21,8 @@ import {
   type EpsilonStatus,
 } from '../../api/epsilon';
 import { errorMessage } from '../../api/tauri';
+import type { Os } from '../../api/types';
+import { platform } from '../../shared/platform';
 import { Icon } from '../Icon';
 import { InfoTip } from '../InfoTip';
 import { MenuSelect } from '../MenuSelect';
@@ -35,9 +38,18 @@ const SOURCE_NAME: Readonly<Record<EpsilonEngineSource, string>> = {
 export const EPSILON_HELP =
   'Epsilon AI Reviewer（KoutaChan 作、GPL-3.0）を別にインストールして使います。JantamaReviewer には入っていません。解析はこの PC の中だけで動き、通信しません。モデルが新しくなったら、結果の無い半荘を解析し直します。';
 
+/** macOS の説明の文（エンジンは Akagi 用の Epsilon-Prism の bot。置き場は、設定のフォルダの epsilon/engine）。 */
+export const EPSILON_HELP_MAC =
+  'Epsilon-Prism の macOS 版（Akagi 用の bot の ZIP「epsilon-prism-macos-arm64.zip」。KoutaChan 作の Epsilon、GPL-3.0）を別に入れて使います。JantamaReviewer には入っていません。ZIP は ditto か unzip で展開し（Finder で展開すると、macOS が同梱の Java を止めます）、設定のフォルダの epsilon/engine に置くか、「フォルダを選ぶ」で選びます。解析はこの Mac の中だけで動き、通信しません。打牌の確率は、Windows の版と同じく、損失から作ります。モデルが新しくなったら、結果の無い半荘を解析し直します。';
+
+/** OS ごとの説明の文。 */
+export function epsilonHelp(os: Os): string {
+  return os === 'macos' ? EPSILON_HELP_MAC : EPSILON_HELP;
+}
+
 /** 状態の 1 行。 */
 export function statusText(status: EpsilonStatus): string {
-  if (!status.supported) return 'この OS では使えません（Windows だけ）';
+  if (!status.supported) return 'この OS では使えません';
   if (!status.available) return status.reason === null ? '使えません' : `使えません: ${status.reason}`;
   const model = status.model === null ? 'Epsilon' : `${status.model.displayName} ${status.model.version}`;
   const source = status.source === null ? '' : `（${SOURCE_NAME[status.source]}）`;
@@ -218,7 +230,7 @@ export function EpsilonSettings({ auto, onAuto, mainAi = 'mortal', onMainAi, onM
           {SECTION_TITLE}
         </span>
         <InfoTip label="Epsilon の解析の説明" id="epsilon-help">
-          {EPSILON_HELP}
+          {epsilonHelp(platform().os)}
         </InfoTip>
       </div>
 
